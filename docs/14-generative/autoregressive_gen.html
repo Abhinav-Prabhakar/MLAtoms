@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autoregressive generation · MLAtoms</title>
+<meta name="description" content="PixelCNN-style masked likelihoods. Every density can be written as a product of conditionals. Pick an order for the variables, and the joint becomes one…">
+<meta name="author" content="Abhinav Prabhakar">
+<meta name="generator" content="tools/site.py">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0e10" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://abhinav-prabhakar.github.io/MLAtoms/14-generative/autoregressive_gen.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="sitemap" href="../sitemap.xml" type="application/xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MLAtoms">
+<meta property="og:title" content="Autoregressive generation">
+<meta property="og:description" content="PixelCNN-style masked likelihoods. Every density can be written as a product of conditionals. Pick an order for the variables, and the joint becomes one…">
+<meta property="og:url" content="https://abhinav-prabhakar.github.io/MLAtoms/14-generative/autoregressive_gen.html">
+<meta property="og:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MLAtoms — the periodic table of machine learning">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Autoregressive generation">
+<meta name="twitter:description" content="PixelCNN-style masked likelihoods. Every density can be written as a product of conditionals. Pick an order for the variables, and the joint becomes one…">
+<meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta name="twitter:image:alt" content="The MLAtoms wordmark and tagline">
+<script type="application/ld+json">{"@type": "TechArticle", "headline": "Autoregressive generation", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/14-generative/autoregressive_gen.html", "description": "PixelCNN-style masked likelihoods. Every density can be written as a product of conditionals. Pick an order for the variables, and the joint becomes one\u2026", "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
+<link rel="stylesheet" href="../assets/style.css?v=c30b083d">
+<script>
+  try {
+    var t = localStorage.getItem("mlatoms-theme");
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+<script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]],displayMath:[["\\[","\\]"]] ,tags:"none",processEscapes:true},options:{skipHtmlTags:["script","noscript","style","textarea","pre","code"]},svg:{fontCache:"global"}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+</head>
+<body data-root="../">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="../index.html">
+      <img src="../assets/favicon.svg" alt="" width="22" height="22">
+      <span>MLAtoms</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html#contents" aria-current="page">Chapters</a><a href="../docs/index.html">Docs</a><a href="https://github.com/Abhinav-Prabhakar/MLAtoms">GitHub</a></nav>
+    <button class="icon-btn" type="button" data-search-open aria-label="Search">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg></span>
+      <span class="icon-btn__label">Search</span>
+      <kbd class="search-key">/</kbd>
+    </button>
+    <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg></span>
+    </button>
+  </div>
+</header>
+<dialog class="search" aria-label="Search MLAtoms">
+  <form class="search__form" method="dialog" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>
+    <input type="search" name="q" placeholder="Search atoms, variants, chapters…" autocomplete="off" spellcheck="false" aria-label="Search query">
+    <kbd class="search-key">esc</kbd>
+  </form>
+  <ul class="search__results"></ul>
+  <p class="search__status search__hint">Type to search atoms, variants, chapters and docs.</p>
+</dialog>
+<main id="main" class="shell">
+<div class="layout"><div><div class="prose"><p class="page-meta"><a href="index.html">14 · Generative models</a><span class="page-meta__sep">/</span><span class="pill pill--t3">tier 3</span><span class="page-meta__sep">/</span><span>4 variants</span><span class="page-meta__sep">/</span><a href="autoregressive_gen.py.html">source</a></p><h1>Autoregressive generation — the mask is the model</h1>
+<p>Every density can be written as a product of conditionals. Pick an order for
+the variables, and the joint becomes one prediction problem per variable, each
+conditioned on the ones before it. For images the order is raster: top-left to
+bottom-right, one pixel at a time.</p>
+<p>What makes this a family of architectures rather than one algorithm is the
+constraint that a prediction may not see the future. That constraint is
+enforced structurally — with a mask on the weights, or a triangular mask on the
+attention scores — not with a penalty in the loss. A model that cheats during
+training gets a beautiful likelihood and produces garbage, because at sampling
+time the future does not exist yet.</p>
+<p>The demo builds four causal networks over 4x4 binary images that hold one bar
+of two pixels. There are only 24 such images, so the best possible
+negative log-likelihood is <span class="math inline">\(\log 24 = 3.178\)</span>, and every conditional probability
+the model is asked for can be computed exactly by counting. That turns the
+usual vague &quot;the samples look plausible&quot; into three hard numbers: how far the
+likelihood is from the entropy, how far each conditional is from the counted
+one, and how often an ancestral sample is a legal image.</p>
+<h2 id="intuition">Intuition <a class="header-anchor" href="#intuition">#</a></h2>
+<p>Unrolling the image into a sequence is the whole trick. Pixel 7 is predicted
+from pixels 1 to 6, pixel 8 from 1 to 7, and the network that does the
+predicting is the same at every step. In the convolutional variants it is
+literally the same filter everywhere, so &quot;the pixel above&quot; and &quot;the pixel to
+the left&quot; mean the same thing in every corner of the image.</p>
+<pre class="highlight"><code>   1  2  3  4        to predict 11, the model may read
+   5  6  7  8        1..10 and nothing else
+   9 10 11 12        the mask removes 12..16 from every filter
+  13 14 15 16
+
+   type A mask        type B mask        two streams
+   # # #              # # #              . # .
+   # . .              # # #              # . .
+   . . .              # # #              . . .
+   sees 4 pixels      sees 9 taps        above + left
+</code></pre>
+<p>Three consequences follow, and they are the reason the family is still in use.</p>
+<p><strong>Likelihood is exact.</strong> No bound, no ELBO, no discriminator: the model assigns
+a number to every image, and training maximises it directly. That makes it the
+natural likelihood baseline for generative modelling, and the reason it appears
+inside normalising flows (MAF, MADE) as the conditioner.</p>
+<p><strong>Sampling is the training procedure run forwards.</strong> Draw one pixel from its
+conditional, write it into the image, and ask for the next. No noise schedule,
+no reverse process, no extra network.</p>
+<p><strong>The mask is a promise about what the model cannot know.</strong> Whether it is kept
+is a property of the computation graph, so it can be tested exactly: flip a
+pixel and check that every earlier logit is bit-for-bit unchanged. The demo
+does that and gets <span class="math inline">\(0.0\)</span> for all four variants, not <span class="math inline">\(10^{-9}\)</span>.</p>
+<h2 id="variants">Variants <a class="header-anchor" href="#variants">#</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Variant</th>
+<th style="text-align:left">Block</th>
+<th style="text-align:left">What it adds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>pixelcnn</code></td>
+<td style="text-align:left">3x3 masked convolutions</td>
+<td style="text-align:left">the baseline: type A then type B</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>gated_pixelcnn</code></td>
+<td style="text-align:left">gated convolutions</td>
+<td style="text-align:left">multiplicative units instead of ReLU</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>pixelcnn_pp</code></td>
+<td style="text-align:left">two streams</td>
+<td style="text-align:left">3x1 vertical, 1x3 horizontal, 1x1 centre</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>masked_attention</code></td>
+<td style="text-align:left">causal attention</td>
+<td style="text-align:left">one layer sees the whole prefix</td>
+</tr>
+</tbody>
+</table>
+<h3 id="pixelcnn"><code>pixelcnn</code> <a class="header-anchor" href="#pixelcnn">#</a></h3>
+<p>The original. A stack of 3x3 convolutions whose weights are multiplied by a
+0/1 mask before use: the first layer sees the four neighbours strictly before
+the pixel, later layers may also see the centre because the centre of a
+<em>hidden</em> feature is not the pixel itself. ReLU between layers, one 1x1
+convolution to a logit per pixel.</p>
+<h3 id="gated_pixelcnn"><code>gated_pixelcnn</code> <a class="header-anchor" href="#gated_pixelcnn">#</a></h3>
+<p>Same masks, different nonlinearity:</p>
+<div class="math block">
+\[h=\tanh(W_a h)\odot\sigma(W_b h) \qquad (1)\]
+</div>
+<p>Two convolutions per layer instead of one, elementwise multiplied. The sigmoid
+factor acts as a learned, input-dependent gate, which is what WaveNet and
+PixelCNN++ use. It doubles the parameter count and, on this toy, buys nothing:
+<span class="math inline">\(3.420\)</span> against <span class="math inline">\(3.423\)</span>.</p>
+<h3 id="pixelcnn_pp"><code>pixelcnn_pp</code> <a class="header-anchor" href="#pixelcnn_pp">#</a></h3>
+<p>PixelCNN++ replaces the 3x3 type-A mask with a factorisation into a vertical
+stream and a horizontal stream. Each layer applies a 3x1 convolution over the
+rows above and a 1x3 convolution along the current row, adds them, and at later
+layers adds a 1x1 convolution of the centre. The point is that a bar's
+orientation is easier to reason about when &quot;above&quot; and &quot;left&quot; are separate
+channels rather than taps of one filter.</p>
+<p>It is also the variant that loses here. Part of that is reach: each layer adds
+one row and one column instead of two, so covering a 4x4 image takes five
+layers where the plain mask takes three. But the depth table in the
+failure-modes section shows that depth alone does not close the gap.</p>
+<h3 id="masked_attention"><code>masked_attention</code> <a class="header-anchor" href="#masked_attention">#</a></h3>
+<p>The transformer route: flatten the image to 16 tokens, embed each pixel, and
+let a single causal self-attention layer mix the prefix, followed by a small
+MLP. Positional embeddings stand in for the convolution's translation
+invariance. One layer can reach every earlier pixel, so its conditional error is
+the smallest of the four — <span class="math inline">\(0.015\)</span> on average — at quadratic cost in the number
+of pixels.</p>
+<h2 id="derivation">Derivation <a class="header-anchor" href="#derivation">#</a></h2>
+<h3 id="the-factorisation-and-its-loss">The factorisation and its loss <a class="header-anchor" href="#the-factorisation-and-its-loss">#</a></h3>
+<p>For a fixed order <span class="math inline">\(x_1,\dots,x_n\)</span> the chain rule is exact:</p>
+<div class="math block">
+\[p(x)=\prod_{t=1}^{n}p(x_t\mid x_{<t}) \qquad (2)\]
+</div>
+<p>so maximum likelihood is a sum of per-pixel classification losses:</p>
+<div class="math block">
+\[\mathcal{L}(\theta)=-\frac{1}{N}\sum_{i=1}^{N}\sum_{t=1}^{n}
+\log p_\theta(x_{i,t}\mid x_{i,<t}) \qquad (3)\]
+</div>
+<p>For binary pixels the head is a Bernoulli with logit <span class="math inline">\(z_t\)</span>:</p>
+<div class="math block">
+\[p_\theta(x_t=1\mid x_{<t})=\sigma(z_t),\qquad
+\log p_\theta(x_t\mid x_{<t})=x_t\log\sigma(z_t)
++(1-x_t)\log\sigma(-z_t) \qquad (4)\]
+</div>
+<p>The gradient with respect to the logit is the familiar residual,
+<span class="math inline">\(\sigma(z_t)-x_t\)</span>, and the code divides it by the batch size times the pixel
+count so that the learning rate does not depend on the image size.</p>
+<h3 id="the-mask">The mask <a class="header-anchor" href="#the-mask">#</a></h3>
+<p>A convolution with kernel <span class="math inline">\(K\)</span> computes, at output position <span class="math inline">\(o\)</span>,</p>
+<div class="math block">
+\[y_o=b+\sum_{k\in K}W_k\,x_{o+k} \qquad (5)\]
+</div>
+<p>and a masked convolution inserts a 0/1 factor:</p>
+<div class="math block">
+\[y_o=b+\sum_{k\in K}M_o(k)\,W_k\,x_{o+k} \qquad (6)\]
+</div>
+<p>with <span class="math inline">\(M_o(k)=1\)</span> exactly when <span class="math inline">\(o+k\)</span> precedes <span class="math inline">\(o\)</span> in raster order. The type-A
+mask is this rule applied at the input; the type-B mask is the same rule plus
+the centre, which is legal only once the tensor holds hidden features. Both are
+built from one predicate in <code>_mask</code>, which is why the two masks in the demo
+print as <code>###/#../...</code> and <code>###/##./...</code>.</p>
+<p>The cost is receptive field. An odd kernel <span class="math inline">\(k\)</span> reaches <span class="math inline">\((k-1)/2\)</span> pixels in
+each direction, so a stack of <span class="math inline">\(L\)</span> of them has a side of</p>
+<div class="math block">
+\[r_L=1+L\,(k-1)/2 \qquad (7)\]
+</div>
+<p>pixels: a 3x3 stack grows by one pixel per layer each way. That single number
+explains most of the differences below.</p>
+<h3 id="the-gated-block">The gated block <a class="header-anchor" href="#the-gated-block">#</a></h3>
+<p>WaveNet's gated activation replaces the ReLU:</p>
+<div class="math block">
+\[h=\tanh(W_a h+b_a)\odot\sigma(W_b h+b_b) \qquad (8)\]
+</div>
+<p>The backward pass multiplies by both factors' derivatives; nothing else
+changes. The interesting part is not accuracy but conditioning: the gate is a
+function of the input, so the same filter can pass or block depending on
+context. At 4x4 with 4096 examples there is not enough context for that to pay
+off.</p>
+<h3 id="the-two-streams">The two streams <a class="header-anchor" href="#the-two-streams">#</a></h3>
+<p>PixelCNN++ splits the masked convolution into a vertical and a horizontal part.
+With <span class="math inline">\(\ast_v\)</span> a 3x1 correlation over rows above and <span class="math inline">\(\ast_h\)</span> a 1x3 correlation
+over the current row's left neighbour,</p>
+<div class="math block">
+\[z^{(l)}=W_v^{(l)}\ast_v h^{(l-1)}+W_h^{(l)}\ast_h h^{(l-1)}
++\mathbf{1}_{l>0}\,W_c^{(l)}h^{(l-1)} \qquad (9)\]
+</div>
+<div class="math block">
+\[h^{(l)}=\mathrm{ReLU}\big(z^{(l)}\big) \qquad (10)\]
+</div>
+<p>The centre term is present only for <span class="math inline">\(l>0\)</span>: at the input it would be the pixel
+itself. Each layer therefore adds one row and one column of reach, half the
+plain mask's rate, which is the trade the paper accepts in exchange for
+downsampling the vertical stream at higher resolutions. The demo has no
+downsampling, so the trade is a pure loss.</p>
+<h3 id="causal-attention">Causal attention <a class="header-anchor" href="#causal-attention">#</a></h3>
+<p>Flatten the image to <span class="math inline">\(n\)</span> tokens with embeddings <span class="math inline">\(E\)</span> and positions <span class="math inline">\(P\)</span>. With
+<span class="math inline">\(Q=TW_q\)</span>, <span class="math inline">\(K=TW_k\)</span>, <span class="math inline">\(V=TW_v\)</span> and a mask that forbids the future,</p>
+<div class="math block">
+\[A=\mathrm{softmax}\!\left(\frac{QK^\top}{\sqrt{d}}+M\right),
+\qquad M_{ij}=\begin{cases}0&j\le i\\-\infty&j>i\end{cases} \qquad (11)\]
+</div>
+<div class="math block">
+\[T'=\mathrm{ReLU}\big(AVW_1+b_1\big)W_2+b_2 \qquad (12)\]
+</div>
+<p>Here each row of <span class="math inline">\(A\)</span> is a learned, content-dependent average over the whole
+prefix, so the receptive field is the entire past after one layer. The price is
+that the weights no longer encode &quot;one pixel to the left&quot;; the model has to
+learn locality from positional embeddings and data. Production transformers add
+a residual connection and layer normalisation around (12); at this size the
+plain version trains and the extra machinery would only lengthen the file.</p>
+<h3 id="sampling">Sampling <a class="header-anchor" href="#sampling">#</a></h3>
+<p>Ancestral sampling runs the same conditionals forwards, feeding each draw back
+in:</p>
+<div class="math block">
+\[x_t\sim\mathrm{Bernoulli}\big(\sigma(z_t(x_{<t}))\big),
+\qquad t=1,\dots,n \qquad (13)\]
+</div>
+<p>If each conditional puts at least <span class="math inline">\(1-\varepsilon_t\)</span> of its mass on a legal next
+pixel, a union bound gives</p>
+<div class="math block">
+\[\Pr[\text{sample is not in the support}]\le\sum_{t=1}^{n}\varepsilon_t
+\le n\max_t\varepsilon_t \qquad (14)\]
+</div>
+<p>which is why a mean conditional error of <span class="math inline">\(0.076\)</span> is not a 7.6% defect. Over 16
+pixels the bound is loose but the direction is right: PixelCNN++ produces a
+legal bar 41% of the time, while the models with error near <span class="math inline">\(0.02\)</span> are above
+84%.</p>
+<h3 id="the-exact-conditional">The exact conditional <a class="header-anchor" href="#the-exact-conditional">#</a></h3>
+<p>Because the support is finite, the best possible conditional is a count. Let
+<span class="math inline">\(S_t\)</span> be the training images whose first <span class="math inline">\(t-1\)</span> pixels equal the prefix; then</p>
+<div class="math block">
+\[q_t(1)=\frac{1}{\lvert S_t\rvert}\sum_{s\in S_t}s_t \qquad (15)\]
+</div>
+<p>For this data <span class="math inline">\(q_t\)</span> is <span class="math inline">\(0\)</span>, <span class="math inline">\(1\)</span> or <span class="math inline">\(1/2\)</span>: after the first pixel of a bar the
+direction is still open, and after two the rest of the image is forced. The
+demo evaluates the model on all 216 reachable prefixes and compares.</p>
+<h2 id="code-walkthrough">Code walkthrough <a class="header-anchor" href="#code-walkthrough">#</a></h2>
+<h3 id="the-mask-1">The mask <a class="header-anchor" href="#the-mask-1">#</a></h3>
+<p>One predicate builds every mask in the file:</p>
+<pre class="highlight"><code>    <span class="n">ph</span><span class="p">,</span> <span class="n">pw</span> <span class="o">=</span> <span class="n">kh</span> <span class="o">//</span> <span class="mi">2</span><span class="p">,</span> <span class="n">kw</span> <span class="o">//</span> <span class="mi">2</span>
+    <span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">dy</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">kh</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">dx</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">kw</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"vertical"</span><span class="p">:</span>
+                <span class="n">ok</span> <span class="o">=</span> <span class="n">dy</span> <span class="o">&lt;</span> <span class="n">ph</span>
+            <span class="k">elif</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"horizontal"</span><span class="p">:</span>
+                <span class="n">ok</span> <span class="o">=</span> <span class="n">dy</span> <span class="o">==</span> <span class="n">ph</span> <span class="ow">and</span> <span class="n">dx</span> <span class="o">&lt;</span> <span class="n">pw</span>
+            <span class="k">elif</span> <span class="n">dy</span> <span class="o">&lt;</span> <span class="n">ph</span><span class="p">:</span>
+                <span class="n">ok</span> <span class="o">=</span> <span class="kc">True</span>
+            <span class="k">elif</span> <span class="n">dy</span> <span class="o">&gt;</span> <span class="n">ph</span><span class="p">:</span>
+                <span class="n">ok</span> <span class="o">=</span> <span class="kc">False</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">ok</span> <span class="o">=</span> <span class="n">dx</span> <span class="o">&lt;</span> <span class="n">pw</span> <span class="ow">or</span> <span class="p">(</span><span class="n">kind</span> <span class="o">==</span> <span class="s2">"B"</span> <span class="ow">and</span> <span class="n">dx</span> <span class="o">==</span> <span class="n">pw</span><span class="p">)</span>
+            <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">c</span><span class="p">,</span> <span class="mf">1.0</span> <span class="k">if</span> <span class="n">ok</span> <span class="k">else</span> <span class="mf">0.0</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">rows</span><span class="p">)[:,</span> <span class="kc">None</span><span class="p">]</span>
+</code></pre>
+<p>The three cases are the same rule: a tap is kept when its offset is negative in
+row, or zero in row and negative in column. <code>&quot;B&quot;</code> adds the centre. The
+<code>vertical</code> and <code>horizontal</code> kinds keep only the tap straight above and the tap
+straight left, the two directions PixelCNN++ splits into separate streams; they
+drop the diagonals that the type-A mask uses. Returning a column of length
+<span class="math inline">\(k_h k_w c\)</span> means the caller can broadcast it over the weight matrix directly.</p>
+<h3 id="masks-as-matrix-multiplications">Masks as matrix multiplications <a class="header-anchor" href="#masks-as-matrix-multiplications">#</a></h3>
+<p>A convolution is written as a gather — every patch becomes a row — so that the
+forward pass is one matrix product:</p>
+<pre class="highlight"><code>    <span class="n">n</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="n">w</span><span class="p">,</span> <span class="n">c</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span>
+    <span class="n">ph</span><span class="p">,</span> <span class="n">pw</span> <span class="o">=</span> <span class="n">kh</span> <span class="o">//</span> <span class="mi">2</span><span class="p">,</span> <span class="n">kw</span> <span class="o">//</span> <span class="mi">2</span>
+    <span class="n">xp</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">pad</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span> <span class="p">(</span><span class="n">ph</span><span class="p">,</span> <span class="n">ph</span><span class="p">),</span> <span class="p">(</span><span class="n">pw</span><span class="p">,</span> <span class="n">pw</span><span class="p">),</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">)))</span>
+    <span class="n">cols</span> <span class="o">=</span> <span class="p">[</span><span class="n">xp</span><span class="p">[:,</span> <span class="n">dy</span><span class="p">:</span><span class="n">dy</span> <span class="o">+</span> <span class="n">h</span><span class="p">,</span> <span class="n">dx</span><span class="p">:</span><span class="n">dx</span> <span class="o">+</span> <span class="n">w</span><span class="p">,</span> <span class="p">:]</span>
+            <span class="k">for</span> <span class="n">dy</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">kh</span><span class="p">)</span> <span class="k">for</span> <span class="n">dx</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">kw</span><span class="p">)]</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">stack</span><span class="p">(</span><span class="n">cols</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="n">w</span><span class="p">,</span> <span class="n">kh</span> <span class="o">*</span> <span class="n">kw</span> <span class="o">*</span> <span class="n">c</span><span class="p">)</span>
+</code></pre>
+<p>The patch index is major and the channel index minor, which is the order
+<code>_mask</code> assumes. Padding first makes the boundary behave like the interior: a
+pixel at the top row sees zeros above it, exactly as the mask promises.</p>
+<pre class="highlight"><code>    <span class="n">cols</span> <span class="o">=</span> <span class="n">_im2col</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">kh</span><span class="p">,</span> <span class="n">kw</span><span class="p">)</span>
+    <span class="n">z</span> <span class="o">=</span> <span class="n">cols</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">w</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">@</span> <span class="p">(</span><span class="n">w</span> <span class="o">*</span> <span class="n">m</span><span class="p">)</span> <span class="o">+</span> <span class="n">b</span>
+    <span class="n">n</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="n">wd</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span>
+    <span class="k">return</span> <span class="n">z</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="n">wd</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">),</span> <span class="p">(</span><span class="n">cols</span><span class="p">,</span> <span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">,</span> <span class="n">w</span><span class="p">,</span> <span class="n">m</span><span class="p">,</span> <span class="n">kh</span><span class="p">,</span> <span class="n">kw</span><span class="p">)</span>
+</code></pre>
+<p>Multiplying the weights by the mask once per call, rather than zeroing the
+patches, is what makes the mask a property of the parameters. The backward pass
+is the transpose, with the same mask on the weight gradient:</p>
+<pre class="highlight"><code>    <span class="n">dw</span> <span class="o">=</span> <span class="n">cols</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">w</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">flat</span> <span class="o">*</span> <span class="n">m</span>
+    <span class="n">db</span> <span class="o">=</span> <span class="n">flat</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="n">dcols</span> <span class="o">=</span> <span class="p">(</span><span class="n">flat</span> <span class="o">@</span> <span class="p">(</span><span class="n">w</span> <span class="o">*</span> <span class="n">m</span><span class="p">)</span><span class="o">.</span><span class="n">T</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">cols</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_col2im</span><span class="p">(</span><span class="n">dcols</span><span class="p">,</span> <span class="n">shape</span><span class="p">,</span> <span class="n">kh</span><span class="p">,</span> <span class="n">kw</span><span class="p">),</span> <span class="n">dw</span><span class="p">,</span> <span class="n">db</span>
+</code></pre>
+<p><code>_col2im</code> is the adjoint of <code>_im2col</code>: scatter-add each patch gradient back to
+the pixels it came from, summing the overlaps. The pair is a small
+implementation of what every framework's convolution backward does.</p>
+<h3 id="the-gated-block-1">The gated block <a class="header-anchor" href="#the-gated-block-1">#</a></h3>
+<p>Only the activation changes, and the cache has to keep both pre-activations:</p>
+<pre class="highlight"><code>                <span class="k">if</span> <span class="n">cfg</span><span class="p">[</span><span class="s2">"gated"</span><span class="p">]:</span>
+                    <span class="n">za</span><span class="p">,</span> <span class="n">ca</span> <span class="o">=</span> <span class="n">_conv</span><span class="p">(</span><span class="n">hidden</span><span class="p">,</span> <span class="n">p</span><span class="p">[</span><span class="sa">f</span><span class="s2">"W</span><span class="si">{</span><span class="n">j</span><span class="si">}</span><span class="s2">"</span><span class="p">],</span> <span class="n">p</span><span class="p">[</span><span class="sa">f</span><span class="s2">"b</span><span class="si">{</span><span class="n">j</span><span class="si">}</span><span class="s2">"</span><span class="p">],</span> <span class="n">m</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
+                    <span class="n">zb</span><span class="p">,</span> <span class="n">cb</span> <span class="o">=</span> <span class="n">_conv</span><span class="p">(</span><span class="n">hidden</span><span class="p">,</span> <span class="n">p</span><span class="p">[</span><span class="sa">f</span><span class="s2">"V</span><span class="si">{</span><span class="n">j</span><span class="si">}</span><span class="s2">"</span><span class="p">],</span> <span class="n">p</span><span class="p">[</span><span class="sa">f</span><span class="s2">"c</span><span class="si">{</span><span class="n">j</span><span class="si">}</span><span class="s2">"</span><span class="p">],</span> <span class="n">m</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
+                    <span class="n">hidden</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">tanh</span><span class="p">(</span><span class="n">za</span><span class="p">)</span> <span class="o">*</span> <span class="n">_sigmoid</span><span class="p">(</span><span class="n">zb</span><span class="p">)</span>
+                    <span class="n">caches</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="s2">"gate"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">j</span><span class="p">),</span> <span class="n">za</span><span class="p">,</span> <span class="n">zb</span><span class="p">,</span> <span class="n">ca</span><span class="p">,</span> <span class="n">cb</span><span class="p">))</span>
+</code></pre>
+<p>The backward pass reconstructs the two factors from <code>za</code> and <code>zb</code> rather than
+storing <code>tanh</code> and <code>sigma</code>; recomputing costs two elementwise operations and
+halves the memory.</p>
+<h3 id="the-two-stream-block">The two-stream block <a class="header-anchor" href="#the-two-stream-block">#</a></h3>
+<p>The vertical and horizontal convolutions read the same hidden state with two
+different masks, and the centre enters separately:</p>
+<pre class="highlight"><code>            <span class="n">hidden</span> <span class="o">=</span> <span class="n">x</span>
+            <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">layers</span><span class="p">):</span>
+                <span class="n">tag</span> <span class="o">=</span> <span class="s2">""</span> <span class="k">if</span> <span class="n">j</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="nb">str</span><span class="p">(</span><span class="n">j</span><span class="p">)</span>
+                <span class="n">cin</span> <span class="o">=</span> <span class="n">hidden</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+                <span class="n">mv</span> <span class="o">=</span> <span class="n">_mask</span><span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">cin</span><span class="p">,</span> <span class="s2">"vertical"</span><span class="p">)</span>
+                <span class="n">mh</span> <span class="o">=</span> <span class="n">_mask</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="n">cin</span><span class="p">,</span> <span class="s2">"horizontal"</span><span class="p">)</span>
+                <span class="n">zv</span><span class="p">,</span> <span class="n">cv</span> <span class="o">=</span> <span class="n">_conv</span><span class="p">(</span><span class="n">hidden</span><span class="p">,</span> <span class="n">p</span><span class="p">[</span><span class="sa">f</span><span class="s2">"Wv</span><span class="si">{</span><span class="n">tag</span><span class="si">}</span><span class="s2">"</span><span class="p">],</span> <span class="n">p</span><span class="p">[</span><span class="sa">f</span><span class="s2">"bv</span><span class="si">{</span><span class="n">tag</span><span class="si">}</span><span class="s2">"</span><span class="p">],</span> <span class="n">mv</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+                <span class="n">zh</span><span class="p">,</span> <span class="n">ch</span> <span class="o">=</span> <span class="n">_conv</span><span class="p">(</span><span class="n">hidden</span><span class="p">,</span> <span class="n">p</span><span class="p">[</span><span class="sa">f</span><span class="s2">"Wh</span><span class="si">{</span><span class="n">tag</span><span class="si">}</span><span class="s2">"</span><span class="p">],</span> <span class="n">p</span><span class="p">[</span><span class="sa">f</span><span class="s2">"bh</span><span class="si">{</span><span class="n">tag</span><span class="si">}</span><span class="s2">"</span><span class="p">],</span> <span class="n">mh</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
+                <span class="n">z</span> <span class="o">=</span> <span class="n">zv</span> <span class="o">+</span> <span class="n">zh</span>
+                <span class="n">cc</span> <span class="o">=</span> <span class="kc">None</span>
+                <span class="k">if</span> <span class="n">j</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+                    <span class="n">zc</span><span class="p">,</span> <span class="n">cc</span> <span class="o">=</span> <span class="n">_conv</span><span class="p">(</span><span class="n">hidden</span><span class="p">,</span> <span class="n">p</span><span class="p">[</span><span class="sa">f</span><span class="s2">"Wc</span><span class="si">{</span><span class="n">tag</span><span class="si">}</span><span class="s2">"</span><span class="p">],</span> <span class="n">p</span><span class="p">[</span><span class="sa">f</span><span class="s2">"bc</span><span class="si">{</span><span class="n">tag</span><span class="si">}</span><span class="s2">"</span><span class="p">],</span>
+                                   <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">channels</span><span class="p">,</span> <span class="mi">1</span><span class="p">)),</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+                    <span class="n">z</span> <span class="o">=</span> <span class="n">z</span> <span class="o">+</span> <span class="n">zc</span>
+                <span class="n">hidden</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">z</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+                <span class="n">caches</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="s2">"vh"</span><span class="p">,</span> <span class="n">tag</span><span class="p">,</span> <span class="n">z</span><span class="p">,</span> <span class="n">cc</span><span class="p">,</span> <span class="n">cv</span><span class="p">,</span> <span class="n">ch</span><span class="p">))</span>
+</code></pre>
+<p>Note the mask sizes follow <code>cin</code>: the first layer reads the single input
+channel, later layers read <code>channels</code>. Getting that wrong produces a shape
+error on the first batch rather than a wrong model, which is the good kind of
+bug.</p>
+<h3 id="causal-attention-1">Causal attention <a class="header-anchor" href="#causal-attention-1">#</a></h3>
+<p>The token at position <span class="math inline">\(t\)</span> is the pixel at <span class="math inline">\(t-1\)</span>, prefixed by a start token, so
+the model never needs a mask on the input side — the shift does it:</p>
+<pre class="highlight"><code>        <span class="n">seq</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">((</span><span class="n">n</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span> <span class="n">START</span><span class="p">),</span> <span class="n">bits</span><span class="p">[:,</span> <span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]],</span>
+                             <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
+        <span class="n">tokens</span> <span class="o">=</span> <span class="n">p</span><span class="p">[</span><span class="s2">"E"</span><span class="p">][</span><span class="n">seq</span><span class="p">]</span> <span class="o">+</span> <span class="n">p</span><span class="p">[</span><span class="s2">"P"</span><span class="p">][</span><span class="kc">None</span><span class="p">]</span>
+        <span class="n">q</span> <span class="o">=</span> <span class="n">tokens</span> <span class="o">@</span> <span class="n">p</span><span class="p">[</span><span class="s2">"Wq"</span><span class="p">]</span>
+        <span class="n">k</span> <span class="o">=</span> <span class="n">tokens</span> <span class="o">@</span> <span class="n">p</span><span class="p">[</span><span class="s2">"Wk"</span><span class="p">]</span>
+        <span class="n">v</span> <span class="o">=</span> <span class="n">tokens</span> <span class="o">@</span> <span class="n">p</span><span class="p">[</span><span class="s2">"Wv"</span><span class="p">]</span>
+        <span class="n">scores</span> <span class="o">=</span> <span class="n">q</span> <span class="o">@</span> <span class="n">k</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">d_model</span><span class="p">)</span>
+        <span class="n">future</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">triu</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">((</span><span class="n">h</span> <span class="o">*</span> <span class="n">w</span><span class="p">,</span> <span class="n">h</span> <span class="o">*</span> <span class="n">w</span><span class="p">)),</span> <span class="n">k</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">bool</span><span class="p">)</span>
+        <span class="n">scores</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">future</span><span class="p">[</span><span class="kc">None</span><span class="p">],</span> <span class="o">-</span><span class="mf">1e30</span><span class="p">,</span> <span class="n">scores</span><span class="p">)</span>
+</code></pre>
+<p><code>-1e30</code> rather than <code>-inf</code> keeps the score matrix finite: after subtracting the
+row maximum the exponent underflows to exactly zero, so the masked entries
+contribute nothing to the forward pass or its gradient.</p>
+<h3 id="sampling-1">Sampling <a class="header-anchor" href="#sampling-1">#</a></h3>
+<p>Sixteen forward passes, each reading the pixels written so far:</p>
+<pre class="highlight"><code>        <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">size</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">size</span><span class="p">):</span>
+            <span class="n">logit</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_forward</span><span class="p">(</span><span class="n">x</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)[:,</span> <span class="n">p</span><span class="p">]</span>
+            <span class="n">flat</span><span class="p">[:,</span> <span class="n">p</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">random</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">_sigmoid</span><span class="p">(</span><span class="n">logit</span><span class="p">))</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>
+</code></pre>
+<p>The logits at position <span class="math inline">\(p\)</span> depend only on positions before <span class="math inline">\(p\)</span>, so the zeros
+still sitting in the future do not affect the draw. That is the whole sampling
+algorithm, and it is also the place where a leak shows up as garbage rather
+than as a suspiciously good loss.</p>
+<h3 id="the-causality-check">The causality check <a class="header-anchor" href="#the-causality-check">#</a></h3>
+<pre class="highlight"><code>        <span class="n">base</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_forward</span><span class="p">(</span><span class="n">x</span><span class="p">)[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">,</span> <span class="n">r</span><span class="p">,</span> <span class="n">c</span><span class="p">]</span>
+        <span class="n">count</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="k">for</span> <span class="n">q</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">size</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">size</span><span class="p">):</span>
+            <span class="n">rr</span><span class="p">,</span> <span class="n">cc</span> <span class="o">=</span> <span class="nb">divmod</span><span class="p">(</span><span class="n">q</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">size</span><span class="p">)</span>
+            <span class="n">y</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+            <span class="n">y</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="n">rr</span><span class="p">,</span> <span class="n">cc</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="n">y</span><span class="p">[</span><span class="mi">0</span><span class="p">,</span> <span class="n">rr</span><span class="p">,</span> <span class="n">cc</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span>
+            <span class="k">if</span> <span class="nb">abs</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_forward</span><span class="p">(</span><span class="n">y</span><span class="p">)[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">,</span> <span class="n">r</span><span class="p">,</span> <span class="n">c</span><span class="p">]</span> <span class="o">-</span> <span class="n">base</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mf">1e-9</span><span class="p">:</span>
+                <span class="n">count</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="k">return</span> <span class="n">count</span>
+</code></pre>
+<p>Two uses of the same loop. As a dependency count it measures the receptive
+field of one logit — flip each input, see which flips move the output — and
+that is how the depth table is produced. The causality test uses the same idea
+with the opposite assertion: flip one pixel and require every logit at or
+before it to stay exactly the same. The demo asserts equality with <code>0.0</code>, not a
+tolerance, because a correct mask changes nothing at all.</p>
+<h3 id="the-exact-conditional-1">The exact conditional <a class="header-anchor" href="#the-exact-conditional-1">#</a></h3>
+<pre class="highlight"><code>    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">p</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">seen</span><span class="o">.</span><span class="n">items</span><span class="p">()):</span>
+        <span class="n">x</span><span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="o">...</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)[:</span><span class="n">p</span><span class="p">]</span> <span class="o">=</span> <span class="n">key</span>
+        <span class="n">pos</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">p</span>
+        <span class="n">want</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="n">seqs</span><span class="p">[(</span><span class="n">seqs</span><span class="p">[:,</span> <span class="p">:</span><span class="n">p</span><span class="p">]</span> <span class="o">==</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">key</span><span class="p">))</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span> <span class="n">p</span><span class="p">]</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+</code></pre>
+<p>Every prefix of every training image, deduplicated, then the next pixel
+averaged over the images that share it. The result is a batch of contexts that
+can be scored in one forward pass — the same convention as sampling, with zeros
+in the unknown future.</p>
+<h2 id="complexity">Complexity <a class="header-anchor" href="#complexity">#</a></h2>
+<p>With <span class="math inline">\(n\)</span> pixels, <span class="math inline">\(C\)</span> channels, kernel <span class="math inline">\(k\)</span>, and <span class="math inline">\(L\)</span> layers:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Quantity</th>
+<th style="text-align:left">Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">parameters, conv stack</td>
+<td style="text-align:left"><span class="math inline">\(O(Lk^2C^2)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">one training step</td>
+<td style="text-align:left"><span class="math inline">\(O(nk^2C^2)\)</span> per image</td>
+</tr>
+<tr>
+<td style="text-align:left">one conditional pass</td>
+<td style="text-align:left"><span class="math inline">\(O(nk^2C^2)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">sampling <span class="math inline">\(n\)</span> pixels</td>
+<td style="text-align:left"><span class="math inline">\(O(n^2k^2C^2)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">attention layer</td>
+<td style="text-align:left"><span class="math inline">\(O(n^2d)\)</span> time, <span class="math inline">\(O(n^2)\)</span> memory</td>
+</tr>
+<tr>
+<td style="text-align:left">attention sampling</td>
+<td style="text-align:left"><span class="math inline">\(O(n^3d)\)</span></td>
+</tr>
+</tbody>
+</table>
+<p>The sampling cost is the tax on exact likelihood: every pixel is a fresh
+forward pass, so generation is quadratic in the number of pixels for the
+convolutional models and cubic for the attention model. A 32x32 image is 1024
+passes; a 256x256 image is 65536, which is why autoregressive image models are
+slow samplers and why the field moved to diffusion for high resolution.</p>
+<p>The demo's networks are small enough that the constants dominate: 4817
+parameters for <code>pixelcnn</code>, 7505 for <code>pixelcnn_pp</code> at five layers, 4769 for the
+attention model.</p>
+<h2 id="failure-modes">Failure modes <a class="header-anchor" href="#failure-modes">#</a></h2>
+<p><strong>Leakage looks like success.</strong> If the centre tap is left on at the input — a
+type-B mask on the raw pixels — the model reads the answer and the training
+loss collapses. Nothing in the loss complains. The symptom is a likelihood far
+below the entropy and samples that are noise, because at generation time the
+centre is zero. The flip test is the only cheap way to catch it, and it costs
+one forward pass per pixel.</p>
+<p><strong>A small conditional error compounds.</strong> The mean absolute error in <span class="math inline">\(P(\text{on})\)</span>
+is <span class="math inline">\(0.023\)</span> for <code>pixelcnn</code> and <span class="math inline">\(0.015\)</span> for attention, but the worst prefix is off
+by <span class="math inline">\(0.61\)</span> and <span class="math inline">\(0.33\)</span>. Sampling multiplies sixteen conditionals, and a mistake
+at one pixel changes the context for all the rest. That is the gap between a
+likelihood within <span class="math inline">\(0.15\)</span> nats of the entropy and a validity rate of <span class="math inline">\(0.93\)</span>.</p>
+<p><strong>The two-stream block trades reach for locality.</strong> On this image
+<code>pixelcnn_pp</code> needs five layers to see 14 of the 15 causal pixels, while the
+plain mask sees all 15 at three. Yet depth does not recover the likelihood:</p>
+<pre class="highlight"><code>  layers  params    nll   valid
+       3    3825  4.392   0.316
+       6    9345  4.173   0.400
+</code></pre>
+<p>The gap to the entropy falls from <span class="math inline">\(1.21\)</span> nats at three layers to <span class="math inline">\(0.995\)</span> at six
+and stops there. Its train and test losses agree to three decimals, so this is
+not a variance problem: the functions the narrow taps can express are poorer
+here, and the optimum it finds is smoother than the task allows. In the paper
+this is offset by downsampling the vertical stream over large images, which the
+demo does not do.</p>
+<p><strong>Attention has to learn locality.</strong> One layer reaches everything, so there is
+no built-in assumption that nearby pixels matter more; the model must infer
+from data that position 5 predicts position 6. Here, with 4096 images and 16
+tokens, that is cheap and it wins. At larger images the same architecture needs
+more data and more steps before the convolution's prior stops being an
+advantage, which is the empirical question behind every conv-or-attention
+benchmark.</p>
+<p><strong>Rare prefixes carry the hard cases.</strong> The worst conditional in the demo sits
+on the last row, where the prefix forces a pixel on and <code>pixelcnn</code> answers
+<span class="math inline">\(0.39\)</span>; attention's worst is an ambiguous first step, where the truth is <span class="math inline">\(0.5\)</span>
+and it answers <span class="math inline">\(0.83\)</span>. Few of the 24 images pass through any one prefix, so the
+contexts that decide the image's structure are the ones with the fewest
+examples. A masked model shares weights across positions but not across
+prefixes, and that long tail is what makes autoregressive models data-hungry at
+scale.</p>
+<p><strong>Sampling temperature is not free.</strong> Dividing the logits by <span class="math inline">\(T<1\)</span> sharpens
+every conditional, which raises the valid fraction and biases the distribution
+towards the modes — the same trade as any tempered sampler, and the reason a
+&quot;95% valid&quot; claim needs the temperature next to it.</p>
+<h2 id="applications">Applications <a class="header-anchor" href="#applications">#</a></h2>
+<ul>
+<li><strong>Audio.</strong> WaveNet's dilated causal convolutions made autoregressive
+generation practical for 16 kHz waveforms; the gated block in this atom is its
+unit. Codecs such as SoundStream and EnCodec use the same factorisation over
+discrete codes.</li>
+<li><strong>Images.</strong> PixelCNN, PixelCNN++, PixelSNAIL and Image Transformer are the
+direct line; ImageGPT showed that a GPT-style causal transformer over pixels
+learns useful representations as well as a sampler.</li>
+<li><strong>Discrete latent generation.</strong> VQ-VAE and DALL·E model a grid of codebook
+indices autoregressively; the atom's <code>masked_attention</code> variant is the
+conditioner used there.</li>
+<li><strong>Density estimation.</strong> MADE and MAF are masked autoregressive networks used
+as the conditioner inside normalising flows, where exact likelihood is the
+point.</li>
+<li><strong>Sequences with a natural order.</strong> Time series, event streams, and
+row-level models for tabular data all use the same chain rule with a
+different mask shape.</li>
+</ul>
+<h2 id="references">References <a class="header-anchor" href="#references">#</a></h2>
+<ol>
+<li>Bengio &amp; Bengio (2000). Modeling high-dimensional discrete data with
+multi-layer neural networks.</li>
+<li>Larochelle &amp; Murray (2011). The neural autoregressive distribution
+estimator.</li>
+<li>Uria, Côté, Gregor, Murray &amp; Larochelle (2014). Neural autoregressive
+distribution estimation.</li>
+<li>Germain, Gregor, Murray &amp; Larochelle (2015). MADE: masked autoencoder for
+distribution estimation.</li>
+<li>van den Oord, Kalchbrenner &amp; Kavukcuoglu (2016). Pixel recurrent neural
+networks.</li>
+<li>van den Oord et al. (2016). WaveNet: a generative model for raw audio.</li>
+<li>Salimans, Karpathy, Chen &amp; Kingma (2017). PixelCNN++: improving the
+PixelCNN with discretized logistic mixture likelihood and other
+modifications.</li>
+<li>Chen et al. (2018). PixelSNAIL: an improved autoregressive generative model.</li>
+<li>Parmar et al. (2018). Image transformer.</li>
+<li>Child, Gray, Radford &amp; Sutskever (2019). Generating long sequences with
+sparse transformers.</li>
+<li>Chen et al. (2020). Generative pretraining from pixels.</li>
+<li>Ramesh et al. (2021). Zero-shot text-to-image generation.</li>
+<li>Papamakarios, Pavlakou &amp; Murray (2017). Masked autoregressive flow for
+density estimation.</li>
+<li>Zeghidour, Luebs, Omran, Skoglund &amp; Tagliasacchi (2021). SoundStream: an
+end-to-end neural audio codec.</li>
+</ol>
+</div><nav class="pager" aria-label="Pagination"><a class="prev" href="score_sde.html"><small>Previous</small><span>Score-based models</span></a><a class="next" href="flow_matching.html"><small>Next</small><span>Flow matching</span></a></nav></div><aside class="layout__rail" aria-label="Section"><div class="rail-inner"><p class="rail-title">14 · Generative models</p><ul class="rail-list"><li><a href="vae.html"><span class="tick">✓</span><span>Variational autoencoder</span></a></li><li><a href="gan.html"><span class="tick">✓</span><span>GAN</span></a></li><li><a href="diffusion.html"><span class="tick">✓</span><span>Diffusion (DDPM)</span></a></li><li><a href="wgan.html"><span class="tick">✓</span><span>Wasserstein GAN</span></a></li><li><a href="ddim.html"><span class="tick">✓</span><span>DDIM</span></a></li><li><a href="guidance.html"><span class="tick">✓</span><span>Guidance</span></a></li><li><a href="flows.html"><span class="tick">✓</span><span>Normalising flows</span></a></li><li><a href="vq_vae.html"><span class="tick">✓</span><span>VQ-VAE</span></a></li><li><a href="beta_vae.html"><span class="tick">✓</span><span>Beta-VAE</span></a></li><li><a href="score_sde.html"><span class="tick">✓</span><span>Score-based models</span></a></li><li><a href="autoregressive_gen.html" aria-current="page"><span class="tick">✓</span><span>Autoregressive generation</span></a></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Energy-based models</span></span></li><li><a href="flow_matching.html"><span class="tick">✓</span><span>Flow matching</span></a></li></ul><div class="rail-sub"><p class="rail-title">Chapters</p><ul class="rail-list"><li><a href="../13-training/index.html"><span class="jump">← 13 · Training</span></a></li><li><a href="../15-graphs/index.html"><span class="jump">15 · Graphs&nbsp;→</span></a></li></ul></div><div class="rail-sub rail-toc"><p class="rail-title">On this page</p><ul class="rail-list"><li class="lvl2"><a href="#intuition">Intuition</a></li><li class="lvl2"><a href="#variants">Variants</a></li><li class="lvl3"><a href="#pixelcnn">pixelcnn</a></li><li class="lvl3"><a href="#gated_pixelcnn">gatedpixelcnn</a></li><li class="lvl3"><a href="#pixelcnn_pp">pixelcnnpp</a></li><li class="lvl3"><a href="#masked_attention">maskedattention</a></li><li class="lvl2"><a href="#derivation">Derivation</a></li><li class="lvl3"><a href="#the-factorisation-and-its-loss">The factorisation and its loss</a></li><li class="lvl3"><a href="#the-mask">The mask</a></li><li class="lvl3"><a href="#the-gated-block">The gated block</a></li><li class="lvl3"><a href="#the-two-streams">The two streams</a></li><li class="lvl3"><a href="#causal-attention">Causal attention</a></li><li class="lvl3"><a href="#sampling">Sampling</a></li><li class="lvl3"><a href="#the-exact-conditional">The exact conditional</a></li><li class="lvl2"><a href="#code-walkthrough">Code walkthrough</a></li><li class="lvl3"><a href="#the-mask-1">The mask</a></li><li class="lvl3"><a href="#masks-as-matrix-multiplications">Masks as matrix multiplications</a></li><li class="lvl3"><a href="#the-gated-block-1">The gated block</a></li><li class="lvl3"><a href="#the-two-stream-block">The two-stream block</a></li><li class="lvl3"><a href="#causal-attention-1">Causal attention</a></li><li class="lvl3"><a href="#sampling-1">Sampling</a></li><li class="lvl3"><a href="#the-causality-check">The causality check</a></li><li class="lvl3"><a href="#the-exact-conditional-1">The exact conditional</a></li><li class="lvl2"><a href="#complexity">Complexity</a></li></ul></div></div></aside></div>
+</main>
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <span>MLAtoms · MIT · built from Markdown</span>
+    <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/14-generative/autoregressive_gen.md">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../index.html">Home</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js?v=c30b083d" defer></script>
+</body>
+</html>
