@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Score-based models · MLAtoms</title>
+<meta name="description" content="Score matching, probability-flow ODEs, predictors and correctors. A diffusion model is usually described as a chain of denoisers. This atom describes the…">
+<meta name="author" content="Abhinav Prabhakar">
+<meta name="generator" content="tools/site.py">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0e10" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://abhinav-prabhakar.github.io/MLAtoms/14-generative/score_sde.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="sitemap" href="../sitemap.xml" type="application/xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MLAtoms">
+<meta property="og:title" content="Score-based models">
+<meta property="og:description" content="Score matching, probability-flow ODEs, predictors and correctors. A diffusion model is usually described as a chain of denoisers. This atom describes the…">
+<meta property="og:url" content="https://abhinav-prabhakar.github.io/MLAtoms/14-generative/score_sde.html">
+<meta property="og:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MLAtoms — the periodic table of machine learning">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Score-based models">
+<meta name="twitter:description" content="Score matching, probability-flow ODEs, predictors and correctors. A diffusion model is usually described as a chain of denoisers. This atom describes the…">
+<meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta name="twitter:image:alt" content="The MLAtoms wordmark and tagline">
+<script type="application/ld+json">{"@type": "TechArticle", "headline": "Score-based models", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/14-generative/score_sde.html", "description": "Score matching, probability-flow ODEs, predictors and correctors. A diffusion model is usually described as a chain of denoisers. This atom describes the\u2026", "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
+<link rel="stylesheet" href="../assets/style.css?v=c30b083d">
+<script>
+  try {
+    var t = localStorage.getItem("mlatoms-theme");
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+<script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]],displayMath:[["\\[","\\]"]] ,tags:"none",processEscapes:true},options:{skipHtmlTags:["script","noscript","style","textarea","pre","code"]},svg:{fontCache:"global"}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+</head>
+<body data-root="../">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="../index.html">
+      <img src="../assets/favicon.svg" alt="" width="22" height="22">
+      <span>MLAtoms</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html#contents" aria-current="page">Chapters</a><a href="../docs/index.html">Docs</a><a href="https://github.com/Abhinav-Prabhakar/MLAtoms">GitHub</a></nav>
+    <button class="icon-btn" type="button" data-search-open aria-label="Search">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg></span>
+      <span class="icon-btn__label">Search</span>
+      <kbd class="search-key">/</kbd>
+    </button>
+    <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg></span>
+    </button>
+  </div>
+</header>
+<dialog class="search" aria-label="Search MLAtoms">
+  <form class="search__form" method="dialog" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>
+    <input type="search" name="q" placeholder="Search atoms, variants, chapters…" autocomplete="off" spellcheck="false" aria-label="Search query">
+    <kbd class="search-key">esc</kbd>
+  </form>
+  <ul class="search__results"></ul>
+  <p class="search__status search__hint">Type to search atoms, variants, chapters and docs.</p>
+</dialog>
+<main id="main" class="shell">
+<div class="layout"><div><div class="prose"><p class="page-meta"><a href="index.html">14 · Generative models</a><span class="page-meta__sep">/</span><span class="pill pill--t3">tier 3</span><span class="page-meta__sep">/</span><span>5 variants</span><span class="page-meta__sep">/</span><a href="score_sde.py.html">source</a></p><h1>Score-based models — learn <span class="math inline">\(\nabla\log p\)</span>, then run it backwards</h1>
+<p>A diffusion model is usually described as a chain of denoisers. This atom
+describes the same object as a <em>field</em>: one network <span class="math inline">\(s_\theta(x,\sigma)\)</span> that
+estimates the gradient of the log density of the data smoothed by Gaussian
+noise of scale <span class="math inline">\(\sigma\)</span>. The gradient is enough to generate — push samples along
+it with Langevin dynamics, integrate the reverse-time SDE, or solve the
+probability-flow ODE — and the same field is what a conditional model needs, one
+gradient term away.</p>
+<p>The advantage over a density model is that no normalising constant appears.
+<span class="math inline">\(\nabla_x\log p(x)=\nabla_x\log \tilde p(x)\)</span> for any unnormalised
+<span class="math inline">\(\tilde p\)</span>; the integral that makes likelihoods hard is annihilated by the
+derivative. The whole modelling problem becomes a regression: at noise level
+<span class="math inline">\(\sigma\)</span>, the score of the smoothed density is the average of
+<span class="math inline">\(-(x-x_0)/\sigma^2\)</span> over the data that could have produced <span class="math inline">\(x\)</span>.</p>
+<p>The demo trains that regression two ways on 2048 points from eight Gaussians on
+a ring. Reweighting every noise level by <span class="math inline">\(\sigma^2\)</span> — the NCSN objective — gives
+a score that tracks the exact smoothed-empirical score with cosine <span class="math inline">\(0.992\)</span> at
+<span class="math inline">\(\sigma=3\)</span>. Leaving the objective unweighted gives cosine <span class="math inline">\(-0.603\)</span> at the same
+<span class="math inline">\(\sigma\)</span>, because the term at <span class="math inline">\(\sigma=0.06\)</span> is <span class="math inline">\(277\)</span> times larger than the term
+at <span class="math inline">\(\sigma=6\)</span>. Both
+still produce samples that hit all eight modes — which is the other lesson: a
+generative sampler is a weak test of a score.</p>
+<h2 id="intuition">Intuition <a class="header-anchor" href="#intuition">#</a></h2>
+<p>The score is a vector field, and the data is a set of attractors in it.</p>
+<pre class="highlight"><code>   density (8 modes)              score at sigma = 0.3
+        .  .                       -&gt;  &lt;-      -&gt;  &lt;-
+      .      .                    ^   .  .   ^      ^
+      .      .        ==&gt;          ^ .      . ^
+      .      .                     v  .  .  v      v
+        .  .                       &lt;-  -&gt;      &lt;-  -&gt;
+   peaks on a ring            arrows point to the nearest mode
+</code></pre>
+<p>Two facts make this workable.</p>
+<p><strong>Blurring removes the singularity.</strong> The empirical distribution of 2048 points
+is a sum of delta functions; its log-density is <span class="math inline">\(-\infty\)</span> everywhere except at
+the points, and the score points from everywhere to the nearest data point with
+infinite magnitude. Convolve with <span class="math inline">\(\mathcal{N}(0,\sigma^2)\)</span> and the density is
+smooth, the score is bounded by roughly <span class="math inline">\(\|x\|/\sigma^2\)</span>, and it can be learned
+by a network. The price is that the model only ever sees the blurred
+distribution, so generation must end at a small but nonzero <span class="math inline">\(\sigma\)</span> — the
+reason the distance floor below is <span class="math inline">\(0.125\)</span> rather than <span class="math inline">\(0\)</span>.</p>
+<p><strong>A single <span class="math inline">\(\sigma\)</span> cannot do both jobs.</strong> At <span class="math inline">\(\sigma\)</span> large compared with the
+ring radius the eight modes have merged into one blob and the score is
+essentially <span class="math inline">\(-x/(\text{var}+\sigma^2)\)</span>: it knows the coarse shape and nothing
+else. At <span class="math inline">\(\sigma\)</span> small the score points precisely, but only locally, and a
+Langevin chain started from noise never reaches it. The fix is to use every
+<span class="math inline">\(\sigma\)</span> in sequence, from large to small, which is why the model is
+<em>time-dependent</em>, why the sampler has a schedule, and why the variants below are
+mostly about the schedule.</p>
+<p>One field, three uses:</p>
+<pre class="highlight"><code>                       -a sigma^2 s   (probability-flow ODE: deterministic)
+   noise  ---------&gt;  data
+                       -2 a sigma^2 s dt + sqrt(2 a sigma^2) dw   (reverse SDE)
+                       eta s + sqrt(2 eta) z  at each sigma      (Langevin)
+</code></pre>
+<p>The ODE is invertible and gives exact likelihoods. The SDE injects noise and is
+more forgiving of a bad score. Langevin needs no time discretisation at all, just
+a list of temperatures. The demo runs all three on the same network and they land
+in the same place.</p>
+<h2 id="variants">Variants <a class="header-anchor" href="#variants">#</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">variant</th>
+<th style="text-align:left">what changes</th>
+<th style="text-align:left">when to pick it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>score_matching</code></td>
+<td style="text-align:left">weight <span class="math inline">\(1\)</span> on every level</td>
+<td style="text-align:left">textbook DSM; low <span class="math inline">\(\sigma\)</span> only</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>denoising_score</code></td>
+<td style="text-align:left">weight <span class="math inline">\(\sigma^2\)</span> (NCSN)</td>
+<td style="text-align:left">default; accurate everywhere</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>predictor_corrector</code></td>
+<td style="text-align:left">SDE + one Langevin step</td>
+<td style="text-align:left">best quality per call</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>ode_solver</code></td>
+<td style="text-align:left">probability-flow ODE</td>
+<td style="text-align:left">likelihoods, inversion</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>annealed_langevin</code></td>
+<td style="text-align:left">Langevin per level</td>
+<td style="text-align:left">simplest sampler</td>
+</tr>
+</tbody>
+</table>
+<h3 id="score_matching-and-denoising_score"><code>score_matching</code> and <code>denoising_score</code> <a class="header-anchor" href="#score_matching-and-denoising_score">#</a></h3>
+<p>These are two <em>trainings</em>, differing only in the per-sample weight. The first is
+the objective of Song et al. (2021), eq. 7: the plain <span class="math inline">\(L^2\)</span> distance between the
+model's score and the score of the conditional density. The second is Song &amp;
+Ermon's NCSN objective, which multiplies level <span class="math inline">\(\sigma_i\)</span>'s term by
+<span class="math inline">\(\sigma_i^2\)</span> — exactly enough to cancel the <span class="math inline">\(1/\sigma^2\)</span> that the conditional
+score carries.</p>
+<p>The consequence is visible in the first table of the demo. With weight <span class="math inline">\(1\)</span> the
+loss at <span class="math inline">\(\sigma=0.06\)</span> is <span class="math inline">\(277\)</span> times larger than at <span class="math inline">\(\sigma=6\)</span>, so the network
+optimises the smallest scale and lets the rest drift: relative error <span class="math inline">\(5.99\)</span> and
+cosine <span class="math inline">\(-0.10\)</span> at <span class="math inline">\(\sigma=6\)</span>. With weight <span class="math inline">\(\sigma^2\)</span> the per-level terms have
+comparable size and every scale is fit to within <span class="math inline">\(\pm0.1\)</span> in cosine until the
+empirical score becomes spiky.</p>
+<h3 id="predictor_corrector-ode_solver-annealed_langevin"><code>predictor_corrector</code>, <code>ode_solver</code>, <code>annealed_langevin</code> <a class="header-anchor" href="#predictor_corrector-ode_solver-annealed_langevin">#</a></h3>
+<p>Three samplers over one trained field.</p>
+<p><code>predictor_corrector</code> alternates one reverse-SDE step with one Langevin step at
+the same <span class="math inline">\(\sigma\)</span>. The predictor moves the samples between noise levels; the
+corrector re-equilibrates them at the current one, which fixes the drift error
+the predictor accumulates. It is the most accurate sampler per unit of
+wall-clock time and the one to use for images.</p>
+<p><code>ode_solver</code> drops the noise and integrates the probability-flow ODE, which has
+the same marginals as the reverse SDE but is deterministic and invertible. The
+demo's round trip — 200 Heun steps down and 200 back — returns the starting
+points to <span class="math inline">\(4.3\times10^{-5}\)</span>. Determinism buys exact likelihoods (via the
+instantaneous change of variables) and lets a 200-step sampler be distilled into
+a 4-step one.</p>
+<p><code>annealed_langevin</code> ignores the SDE entirely: at each level run a fixed number of
+Langevin steps with step size <span class="math inline">\(\propto\sigma_i^2\)</span>. It is the easiest to reason
+about and the easiest to break, because the step size and the level spacing are
+both hand-set.</p>
+<h2 id="derivation">Derivation <a class="header-anchor" href="#derivation">#</a></h2>
+<h3 id="the-objective">The objective <a class="header-anchor" href="#the-objective">#</a></h3>
+<p>Let <span class="math inline">\(p_\sigma(x)=\int p(x_0)\,\mathcal{N}(x;x_0,\sigma^2 I)\,dx_0\)</span>. The score
+matching objective is</p>
+<div class="math block">
+\[\mathcal{J}(\theta)=\mathbb{E}_{p_\sigma(x)}
+  \big\|s_\theta(x,\sigma)-\nabla_x\log p_\sigma(x)\big\|^2 \qquad (1)\]
+</div>
+<p>and it is not computable, because <span class="math inline">\(\nabla\log p_\sigma\)</span> is the thing being
+learned. Denoising score matching (Vincent 2011) replaces it with a conditional
+expectation that is:</p>
+<div class="math block">
+\[\mathcal{J}(\theta)=\mathbb{E}_{p(x_0)p_\sigma(x|x_0)}
+  \big\|s_\theta(x,\sigma)-\nabla_x\log p_\sigma(x|x_0)\big\|^2+C \qquad (2)\]
+</div>
+<p>The two differ by a constant that does not involve <span class="math inline">\(\theta\)</span>, so the minimisers
+coincide. For a Gaussian kernel the conditional score is available in closed
+form,</p>
+<div class="math block">
+\[\nabla_x\log p_\sigma(x|x_0)=-\frac{x-x_0}{\sigma^2}
+  =-\frac{\varepsilon}{\sigma},\qquad x=x_0+\sigma\varepsilon \qquad (3)\]
+</div>
+<p>so training needs nothing but samples: draw <span class="math inline">\(x_0\)</span>, draw <span class="math inline">\(\varepsilon\)</span>, form
+<span class="math inline">\(x\)</span>, and regress.</p>
+<h3 id="the-networks-parameterisation-and-why-">The network's parameterisation, and why <span class="math inline">\(\sigma^2\)</span> <a class="header-anchor" href="#the-networks-parameterisation-and-why-">#</a></h3>
+<p>Write <span class="math inline">\(s_\theta(x,\sigma)=f_\theta(x,\sigma)/\sigma\)</span> and let <span class="math inline">\(f_\theta\)</span> regress
+<span class="math inline">\(-\varepsilon\)</span>. Then (2) becomes <span class="math inline">\(\|f_\theta+\varepsilon\|^2/\sigma^2\)</span>: the
+<span class="math inline">\(1/\sigma^2\)</span> is the difficulty of the problem at that scale, and it is the
+reason the loss must be reweighted.</p>
+<div class="math block">
+\[w(\sigma)=1:\ \frac{\|f+\varepsilon\|^2}{\sigma^2},\qquad
+  w(\sigma)=\sigma^2:\ \|f+\varepsilon\|^2 \qquad (4)\]
+</div>
+<p>The first column is <code>score_matching</code>; the second is <code>denoising_score</code>. Because
+the two networks share everything else, the demo's first table isolates the
+weight's effect with no confound.</p>
+<p>The same parameterisation is why a DDPM <span class="math inline">\(\varepsilon\)</span>-predictor <em>is</em> a score
+model: <span class="math inline">\(\varepsilon_\theta(x_t,t)=-\sigma_t\,s_\theta(x_t,\sigma_t)\)</span>.</p>
+<h3 id="the-forward-sde-and-its-reverse">The forward SDE and its reverse <a class="header-anchor" href="#the-forward-sde-and-its-reverse">#</a></h3>
+<p>Choose the variance-exploding process</p>
+<div class="math block">
+\[dx=g(t)\,dw,\qquad g(t)^2=\frac{d\sigma^2(t)}{dt}
+  \qquad (5)\]
+</div>
+<p>whose marginals are exactly <span class="math inline">\(p_{\sigma(t)}\)</span>. Any increasing <span class="math inline">\(\sigma(t)\)</span> works;
+the code uses the geometric schedule <span class="math inline">\(\sigma(u)=\sigma_{\max}
+(\sigma_{\min}/\sigma_{\max})^u\)</span> so that <span class="math inline">\(d\log\sigma/du\)</span> is the constant
+<span class="math inline">\(\alpha=\log(\sigma_{\max}/\sigma_{\min})\)</span>.</p>
+<p>Anderson's reverse-time result gives a process that runs from
+<span class="math inline">\(\sigma_{\max}\)</span> back to <span class="math inline">\(\sigma_{\min}\)</span> and has the same marginals:</p>
+<div class="math block">
+\[dx=-g(t)^2\,\nabla_x\log p_t(x)\,dt+g(t)\,d\bar w \qquad (6)\]
+</div>
+<p>with <span class="math inline">\(t\)</span> decreasing. Discretising in <span class="math inline">\(u\)</span> with step <span class="math inline">\(\Delta u>0\)</span>:</p>
+<div class="math block">
+\[x\leftarrow x+2\alpha\sigma^2\,s_\theta(x,\sigma)\,\Delta u
+  +\sigma\sqrt{2\alpha\,\Delta u}\;z,\qquad z\sim\mathcal{N}(0,I)
+  \qquad (7)\]
+</div>
+<p>which is <code>reverse_sde</code> in six lines. Both coefficients scale with
+<span class="math inline">\(g^2=2\alpha\sigma^2\)</span>: the drift is what pulls the sample to the data, the
+diffusion is what keeps the trajectory distributed as <span class="math inline">\(p_\sigma\)</span> rather than
+collapsed onto it.</p>
+<h3 id="the-probability-flow-ode">The probability-flow ODE <a class="header-anchor" href="#the-probability-flow-ode">#</a></h3>
+<p>Setting the diffusion to zero while compensating with half the drift leaves the
+marginals unchanged:</p>
+<div class="math block">
+\[\frac{dx}{dt}=-\tfrac12 g(t)^2\,\nabla_x\log p_t(x)
+  \quad\Longrightarrow\quad \frac{dx}{du}=\alpha\sigma^2\,s_\theta(x,\sigma)
+  \qquad (8)\]
+</div>
+<p>Integrating (8) from <span class="math inline">\(u=0\)</span> to <span class="math inline">\(u=1\)</span> maps the prior to the data, and because the
+right-hand side has no noise the map is a deterministic function of the start
+point — invertible when the score is smooth.</p>
+<p>For a Gaussian data distribution the solution is available in closed form, which
+is what the demo's analytic check exploits. If <span class="math inline">\(p_0=\mathcal{N}(0,vI)\)</span> then
+<span class="math inline">\(p_\sigma=\mathcal{N}(0,(v+\sigma^2)I)\)</span> and (8) is linear:</p>
+<div class="math block">
+\[\frac{dx}{du}=-\frac{\alpha\sigma^2(u)}{v+\sigma^2(u)}\,x
+  \quad\Longrightarrow\quad
+  x(1)=x(0)\sqrt{\frac{v+\sigma_{\min}^2}{v+\sigma_{\max}^2}} \qquad (9)\]
+</div>
+<p>so starting from <span class="math inline">\(x(0)\sim\mathcal{N}(0,(v+\sigma_{\max}^2)I)\)</span> ends at
+<span class="math inline">\(\mathcal{N}(0,(v+\sigma_{\min}^2)I)\)</span> exactly. The demo starts there rather than
+at <span class="math inline">\(\mathcal{N}(0,\sigma_{\max}^2 I)\)</span> — the model's own prior — and gets variance
+<span class="math inline">\(1.0094\)</span> against the target <span class="math inline">\(1.0036\)</span>.</p>
+<h3 id="annealed-langevin">Annealed Langevin <a class="header-anchor" href="#annealed-langevin">#</a></h3>
+<p>At a single noise level the Langevin chain</p>
+<div class="math block">
+\[x\leftarrow x+\eta\,s_\theta(x,\sigma)+\sqrt{2\eta}\;z \qquad (10)\]
+</div>
+<p>has stationary distribution <span class="math inline">\(p_\sigma\)</span> for step <span class="math inline">\(\eta\)</span> small enough that
+<span class="math inline">\(\eta/\sigma^2<2\)</span>. So run it at <span class="math inline">\(\sigma_{\max}\)</span> until it mixes, then lower the
+temperature and run again, ending at <span class="math inline">\(\sigma_{\min}\)</span>. The demo uses
+<span class="math inline">\(\eta=0.2\sigma^2\)</span> and ten geometric levels, thirty steps each. No SDE, no
+discretisation of <span class="math inline">\(g\)</span>; the error is entirely in the schedule.</p>
+<h2 id="code-walkthrough">Code walkthrough <a class="header-anchor" href="#code-walkthrough">#</a></h2>
+<h3 id="the-data-and-the-metric">The data and the metric <a class="header-anchor" href="#the-data-and-the-metric">#</a></h3>
+<p>Eight modes, uniformly, so that a sampler cannot pass by learning the
+frequencies of a skewed design:</p>
+<pre class="highlight"><code>    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">vstack</span><span class="p">([</span><span class="n">c</span> <span class="o">+</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">SPREAD</span><span class="p">,</span> <span class="p">(</span><span class="n">per_mode</span><span class="p">,</span> <span class="n">DIM</span><span class="p">))</span>
+                   <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">centres</span><span class="p">()])</span>
+    <span class="n">y</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">repeat</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">MODES</span><span class="p">),</span> <span class="n">per_mode</span><span class="p">)</span>
+    <span class="n">order</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">permutation</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">y</span><span class="p">))</span>
+</code></pre>
+<pre class="highlight"><code>    <span class="n">s</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">samples</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+    <span class="n">d</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">s</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">:]</span> <span class="o">-</span> <span class="n">centres</span><span class="p">()[</span><span class="kc">None</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+    <span class="n">share</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">bincount</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">argmin</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span> <span class="n">minlength</span><span class="o">=</span><span class="n">MODES</span><span class="p">)</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">s</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">share</span> <span class="o">&gt;</span> <span class="mf">0.03</span><span class="p">)),</span> <span class="nb">float</span><span class="p">(</span><span class="n">share</span><span class="o">.</span><span class="n">max</span><span class="p">()),</span> <span class="nb">float</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">min</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">())</span>
+</code></pre>
+<p><code>share</code> is the fraction of samples that fall nearest each centre. Reporting the
+largest share and the mean distance catches the two failure modes that coverage
+alone hides: a mode can be &quot;covered&quot; by three samples while 40% of the mass sits
+on one, and a sampler can cover all eight while placing every sample at distance
+<span class="math inline">\(0.5\)</span> from them.</p>
+<h3 id="the-exact-score--the-reference-the-model-is-graded-against">The exact score — the reference the model is graded against <a class="header-anchor" href="#the-exact-score--the-reference-the-model-is-graded-against">#</a></h3>
+<p>This is the most useful function in the file. The data is a finite sample, so its
+convolution with a Gaussian is a finite mixture, and the score of that mixture is
+closed form:</p>
+<pre class="highlight"><code>    <span class="n">diff</span> <span class="o">=</span> <span class="n">x</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">:]</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:]</span>
+    <span class="n">log_w</span> <span class="o">=</span> <span class="o">-</span><span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="n">diff</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span> <span class="o">/</span> <span class="n">sigma</span> <span class="o">**</span> <span class="mi">2</span>
+    <span class="n">log_w</span> <span class="o">=</span> <span class="n">log_w</span> <span class="o">-</span> <span class="n">log_w</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">w</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">log_w</span><span class="p">)</span>
+    <span class="n">w</span> <span class="o">=</span> <span class="n">w</span> <span class="o">/</span> <span class="n">w</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">w</span><span class="p">[:,</span> <span class="p">:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="o">-</span><span class="n">diff</span> <span class="o">/</span> <span class="n">sigma</span> <span class="o">**</span> <span class="mi">2</span><span class="p">))</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+</code></pre>
+<p><code>w</code> is the posterior responsibility of each data point for the sample, and the
+returned vector is the responsibility-weighted average of
+<span class="math inline">\(-(x-x_i)/\sigma^2\)</span>. No training, no approximation beyond the empirical sample
+itself. Every score number in the demo is a comparison against it, so a bug in
+the network cannot hide behind a bug in the metric. The same function appears in
+the integrity check, where its finite differences agree with the gradient of the
+log mixture to <span class="math inline">\(8\times10^{-9}\)</span>.</p>
+<h3 id="time-features-and-the-network">Time features and the network <a class="header-anchor" href="#time-features-and-the-network">#</a></h3>
+<pre class="highlight"><code>    <span class="n">u</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">u</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)[:,</span> <span class="kc">None</span><span class="p">]</span>
+    <span class="n">freq</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">pi</span> <span class="o">*</span> <span class="p">(</span><span class="mf">2.0</span> <span class="o">**</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">WAVES</span><span class="p">))[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:]</span> <span class="o">*</span> <span class="n">u</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">np</span><span class="o">.</span><span class="n">sin</span><span class="p">(</span><span class="n">freq</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">cos</span><span class="p">(</span><span class="n">freq</span><span class="p">)],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+</code></pre>
+<p><span class="math inline">\(u\in[0,1]\)</span> is log-noise, not noise: level <span class="math inline">\(0.06\)</span> and level <span class="math inline">\(6\)</span> are two decades
+apart, and a linear embedding of <span class="math inline">\(\sigma\)</span> would spend almost all its resolution
+near the top. Four octaves of sine and cosine over <span class="math inline">\(u\)</span> give the two-layer MLP
+enough resolution to tell adjacent scales apart without degenerating into a
+lookup table.</p>
+<h3 id="the-training-step">The training step <a class="header-anchor" href="#the-training-step">#</a></h3>
+<pre class="highlight"><code>            <span class="n">x0</span> <span class="o">=</span> <span class="n">x</span><span class="p">[</span><span class="n">rng</span><span class="o">.</span><span class="n">integers</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">batch</span><span class="p">)]</span>
+            <span class="n">u</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">batch</span><span class="p">)</span>
+            <span class="n">sd</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">sigma_max</span> <span class="o">*</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sigma_min</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">sigma_max</span><span class="p">)</span> <span class="o">**</span> <span class="n">u</span>
+            <span class="n">eps</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="n">x0</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+            <span class="n">out</span><span class="p">,</span> <span class="n">cache</span> <span class="o">=</span> <span class="n">_forward</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">net</span><span class="p">,</span> <span class="n">x0</span> <span class="o">+</span> <span class="n">sd</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="n">eps</span><span class="p">,</span> <span class="n">_features</span><span class="p">(</span><span class="n">u</span><span class="p">))</span>
+            <span class="n">scale</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">batch</span><span class="p">)</span> <span class="k">if</span> <span class="n">weighted</span> <span class="k">else</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="n">sd</span> <span class="o">**</span> <span class="mi">2</span>
+            <span class="n">dout</span> <span class="o">=</span> <span class="mf">2.0</span> <span class="o">*</span> <span class="n">scale</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="n">out</span> <span class="o">+</span> <span class="n">eps</span><span class="p">)</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">batch</span>
+</code></pre>
+<p>Each point gets its own noise level, drawn log-uniformly. That is the continuous
+version of a fixed ladder of levels and it means the network sees a different
+grid every step, which costs nothing and removes the ladder as a design choice.
+<code>out + eps</code> is the residual of (4); <code>scale</code> is the variant. The factor <span class="math inline">\(2\)</span> is the
+derivative of the square and the <span class="math inline">\(1/\text{batch}\)</span> makes <code>dout</code> the gradient of a
+mean — the one line where a stray factor of two silently halves the learning
+rate.</p>
+<h3 id="the-score">The score <a class="header-anchor" href="#the-score">#</a></h3>
+<pre class="highlight"><code>        <span class="n">u</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sigma_max</span> <span class="o">/</span> <span class="n">sigma</span><span class="p">)</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">sigma_max</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">sigma_min</span><span class="p">)</span>
+        <span class="n">u</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">u</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)))</span>
+        <span class="k">return</span> <span class="n">_forward</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">net</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="n">_features</span><span class="p">(</span><span class="n">u</span><span class="p">))[</span><span class="mi">0</span><span class="p">]</span> <span class="o">/</span> <span class="n">sigma</span>
+</code></pre>
+<p>The clip matters. The network was trained on <span class="math inline">\(u\in[0,1]\)</span>; asking it for
+<span class="math inline">\(\sigma=100\)</span> evaluates features at an extrapolated phase where the answer is
+arbitrary, and the sampler asks for exactly that if <span class="math inline">\(\sigma_{\max}\)</span> is set
+wrong. Clamping turns an extrapolation into a saturation.</p>
+<h3 id="the-reverse-sde">The reverse SDE <a class="header-anchor" href="#the-reverse-sde">#</a></h3>
+<pre class="highlight"><code>    <span class="n">a</span> <span class="o">=</span> <span class="n">alpha</span><span class="p">(</span><span class="n">sigma_min</span><span class="p">,</span> <span class="n">sigma_max</span><span class="p">)</span>
+    <span class="n">grid</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="n">steps</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">steps</span><span class="p">):</span>
+        <span class="n">sd</span> <span class="o">=</span> <span class="n">sigma_at</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">grid</span><span class="p">[</span><span class="n">i</span><span class="p">]),</span> <span class="n">sigma_min</span><span class="p">,</span> <span class="n">sigma_max</span><span class="p">)</span>
+        <span class="n">tau</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">grid</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">grid</span><span class="p">[</span><span class="n">i</span><span class="p">])</span>
+        <span class="n">drift</span> <span class="o">=</span> <span class="mf">2.0</span> <span class="o">*</span> <span class="n">a</span> <span class="o">*</span> <span class="n">sd</span> <span class="o">**</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">score</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">sd</span><span class="p">)</span> <span class="o">*</span> <span class="n">tau</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="n">x</span> <span class="o">+</span> <span class="n">drift</span> <span class="o">+</span> <span class="n">sd</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mf">2.0</span> <span class="o">*</span> <span class="n">a</span> <span class="o">*</span> <span class="n">tau</span><span class="p">)</span> <span class="o">*</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+</code></pre>
+<p>This is (7) with <code>tau</code> <span class="math inline">\(=\Delta u\)</span>. The factor <code>2*a*sd**2</code> must appear in <em>both</em>
+the drift and the noise; using it in one and not the other produces samples
+whose variance is wrong by the same factor, and the error is invisible in a
+scatter plot until it is large. Note that the loop runs <span class="math inline">\(u\)</span> from <span class="math inline">\(0\)</span> to <span class="math inline">\(1\)</span>,
+i.e. <span class="math inline">\(\sigma\)</span> from <span class="math inline">\(\sigma_{\max}\)</span> down: reversing time reverses the direction
+of the grid, not the sign of the drift.</p>
+<h3 id="the-probability-flow-ode-1">The probability-flow ODE <a class="header-anchor" href="#the-probability-flow-ode-1">#</a></h3>
+<pre class="highlight"><code>        <span class="n">u0</span><span class="p">,</span> <span class="n">u1</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">grid</span><span class="p">[</span><span class="n">i</span><span class="p">]),</span> <span class="nb">float</span><span class="p">(</span><span class="n">grid</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">])</span>
+        <span class="n">s0</span><span class="p">,</span> <span class="n">s1</span> <span class="o">=</span> <span class="p">(</span><span class="n">sigma_at</span><span class="p">(</span><span class="n">u0</span><span class="p">,</span> <span class="n">sigma_min</span><span class="p">,</span> <span class="n">sigma_max</span><span class="p">),</span>
+                  <span class="n">sigma_at</span><span class="p">(</span><span class="n">u1</span><span class="p">,</span> <span class="n">sigma_min</span><span class="p">,</span> <span class="n">sigma_max</span><span class="p">))</span>
+        <span class="n">h</span> <span class="o">=</span> <span class="n">u1</span> <span class="o">-</span> <span class="n">u0</span>
+        <span class="n">f0</span> <span class="o">=</span> <span class="n">a</span> <span class="o">*</span> <span class="n">s0</span> <span class="o">**</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">score</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">s0</span><span class="p">)</span>
+        <span class="n">guess</span> <span class="o">=</span> <span class="n">x</span> <span class="o">+</span> <span class="n">h</span> <span class="o">*</span> <span class="n">f0</span>
+        <span class="n">f1</span> <span class="o">=</span> <span class="n">a</span> <span class="o">*</span> <span class="n">s1</span> <span class="o">**</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">score</span><span class="p">(</span><span class="n">guess</span><span class="p">,</span> <span class="n">s1</span><span class="p">)</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="n">x</span> <span class="o">+</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="n">h</span> <span class="o">*</span> <span class="p">(</span><span class="n">f0</span> <span class="o">+</span> <span class="n">f1</span><span class="p">)</span>
+</code></pre>
+<p>Heun's method: an Euler predictor, a second evaluation at the predicted point,
+and the average of the two slopes. It is second order for one extra network
+call, and the ODE is stiff near <span class="math inline">\(u=0\)</span> where <span class="math inline">\(\sigma\)</span> changes fastest in absolute
+terms, which is where the second order pays. The <code>forward=False</code> branch reverses
+<code>grid</code>, which is the entire difference between sampling and inversion.</p>
+<h3 id="annealed-langevin-1">Annealed Langevin <a class="header-anchor" href="#annealed-langevin-1">#</a></h3>
+<pre class="highlight"><code>    <span class="n">total</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">geomspace</span><span class="p">(</span><span class="n">sigma_max</span><span class="p">,</span> <span class="n">sigma_min</span><span class="p">,</span> <span class="n">levels</span><span class="p">)</span>
+    <span class="n">per_level</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">steps</span> <span class="o">//</span> <span class="n">levels</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">sd</span> <span class="ow">in</span> <span class="n">total</span><span class="p">:</span>
+        <span class="n">step</span> <span class="o">=</span> <span class="mf">0.2</span> <span class="o">*</span> <span class="n">sd</span> <span class="o">**</span> <span class="mi">2</span>
+        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">per_level</span><span class="p">):</span>
+            <span class="n">x</span> <span class="o">=</span> <span class="p">(</span><span class="n">x</span> <span class="o">+</span> <span class="n">step</span> <span class="o">*</span> <span class="n">score</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">sd</span><span class="p">))</span>
+                 <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mf">2.0</span> <span class="o">*</span> <span class="n">step</span><span class="p">)</span> <span class="o">*</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">))</span>
+</code></pre>
+<p><code>step = 0.2 * sd**2</code> keeps <span class="math inline">\(\eta/\sigma^2=0.2\)</span> at every level, so the chain is
+stable and mixes at the same rate everywhere. A constant step size would be too
+large at the first level and too small at the last. <code>np.geomspace</code> spaces the
+levels evenly in <span class="math inline">\(\log\sigma\)</span>, matching the training distribution.</p>
+<h2 id="complexity">Complexity <a class="header-anchor" href="#complexity">#</a></h2>
+<p><span class="math inline">\(T\)</span> training steps, batch <span class="math inline">\(n\)</span>, network width <span class="math inline">\(h\)</span>, input width <span class="math inline">\(d+2W\)</span> with <span class="math inline">\(d=2\)</span>
+and <span class="math inline">\(W=4\)</span>.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">stage</th>
+<th style="text-align:left">cost</th>
+<th style="text-align:left">here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">one training step</td>
+<td style="text-align:left"><span class="math inline">\(O(n(Wh+h^2+hd))\)</span></td>
+<td style="text-align:left"><span class="math inline">\(9.2\times10^6\)</span> flops</td>
+</tr>
+<tr>
+<td style="text-align:left">score at one <span class="math inline">\(\sigma\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(n\,h^2)\)</span></td>
+<td style="text-align:left">4.6M multiply-adds</td>
+</tr>
+<tr>
+<td style="text-align:left">reverse SDE</td>
+<td style="text-align:left"><span class="math inline">\(O(\text{steps}\cdot n h^2)\)</span></td>
+<td style="text-align:left">200 evaluations</td>
+</tr>
+<tr>
+<td style="text-align:left">flow ODE (Heun)</td>
+<td style="text-align:left"><span class="math inline">\(O(2\,\text{steps}\cdot n h^2)\)</span></td>
+<td style="text-align:left">400 evaluations</td>
+</tr>
+<tr>
+<td style="text-align:left">annealed Langevin</td>
+<td style="text-align:left"><span class="math inline">\(O(\text{steps}\cdot n h^2)\)</span></td>
+<td style="text-align:left">200 evaluations</td>
+</tr>
+</tbody>
+</table>
+<p>The model is 18178 parameters (<span class="math inline">\((2+8)\cdot128\)</span>, two <span class="math inline">\(128^2\)</span> layers, <span class="math inline">\(128\cdot2\)</span>)
+and each fit is 4000 steps. The demo fits five networks — <code>score_matching</code> and
+<code>denoising_score</code> separately, and one for each remaining sampler, which is
+wasteful but keeps every variant self-contained — plus the analytic checks, in
+about thirty seconds.</p>
+<p>The exact-score reference is the only quadratic term: <span class="math inline">\(O(nm)\)</span> for <span class="math inline">\(n\)</span> queries
+against <span class="math inline">\(m\)</span> data points, <span class="math inline">\(256\times2048\)</span> per call in the table. That is why the
+score table uses 256 held-out points rather than the full test set.</p>
+<h2 id="failure-modes">Failure modes <a class="header-anchor" href="#failure-modes">#</a></h2>
+<p><strong>The unweighted objective ignores the large noise levels.</strong> <code>score_matching</code>
+reports relative error <span class="math inline">\(5.99\)</span> and cosine <span class="math inline">\(-0.10\)</span> at <span class="math inline">\(\sigma=6\)</span>, and <span class="math inline">\(-0.60\)</span> at
+<span class="math inline">\(\sigma=3\)</span>, while still sampling all eight modes. The diagnostic is the score
+table, not the samples: if the cosine at <span class="math inline">\(\sigma_{\max}\)</span> is below <span class="math inline">\(0.9\)</span>, the
+first third of every trajectory is being pushed by a field that is not the score,
+and the model has quietly become a sampler with no theory behind it.</p>
+<p><strong><span class="math inline">\(\sigma_{\max}\)</span> too small.</strong> The ring has radius <span class="math inline">\(2\)</span> and <span class="math inline">\(\sigma_{\max}=6\)</span>; at
+that scale the data-blind approximation <span class="math inline">\(-x/(2+\sigma^2)\)</span> is still only cosine
+<span class="math inline">\(0.937\)</span> with norm ratio <span class="math inline">\(1.20\)</span>. The eight-fold symmetry of the ring survives
+three noise lengths of blur. With <span class="math inline">\(\sigma_{\max}=2\)</span> the modes would not merge at
+all and the prior <span class="math inline">\(\mathcal{N}(0,\sigma_{\max}^2)\)</span> would be the wrong shape, so
+the sampler starts from a distribution the score has never seen. The rule is
+<span class="math inline">\(\sigma_{\max}\gtrsim3\times\)</span> the data radius, and the diagnostic is the ratio
+of the norm of <span class="math inline">\(s_\theta\)</span> to the norm of <span class="math inline">\(-x/(\mathrm{var}+\sigma^2)\)</span> at
+<span class="math inline">\(\sigma_{\max}\)</span>.</p>
+<p><strong><span class="math inline">\(\sigma_{\min}\)</span> too large.</strong> The sampler stops at <span class="math inline">\(\sigma_{\min}\)</span>, so every
+sample keeps <span class="math inline">\(\sigma_{\min}\)</span> of noise. Here that is <span class="math inline">\(0.06\)</span> per coordinate against
+a spread of <span class="math inline">\(0.08\)</span>, and the floor is <span class="math inline">\(\sqrt{0.08^2+0.06^2}\,\mathbb{E}\|z\|=
+0.125\)</span>; the best sampler in the table achieves <span class="math inline">\(0.143\)</span>. Making <span class="math inline">\(\sigma_{\min}\)</span>
+ten times smaller lowers the floor but makes the last steps of the trajectory
+depend on a score the network cannot resolve: its cosine against the exact
+empirical score at <span class="math inline">\(\sigma=0.3\)</span> is <span class="math inline">\(0.868\)</span>, and that is already the weakest point
+of the fit.</p>
+<p><strong>Initialising the ODE from the wrong prior.</strong> <code>sample()</code> starts at
+<span class="math inline">\(\mathcal{N}(0,\sigma_{\max}^2 I)\)</span>, which ignores the data's variance
+(<span class="math inline">\(\mathrm{var}=2\)</span> per coordinate here, <span class="math inline">\(\sigma_{\max}^2=36\)</span>). The SDE absorbs
+the mismatch because it injects noise at every step; the ODE does not, and its
+variance comes out <span class="math inline">\(0.6\%\)</span> high with the correct prior and <span class="math inline">\(2.2\%\)</span> low with
+<span class="math inline">\(\mathcal{N}(0,\sigma_{\max}^2 I)\)</span>. No harm for images, where
+<span class="math inline">\(\sigma_{\max}^2\)</span> is orders of magnitude larger than the data variance, but it
+is the reason a distilled ODE sampler needs its prior checked.</p>
+<h2 id="applications">Applications <a class="header-anchor" href="#applications">#</a></h2>
+<p><strong>Images.</strong> NCSN and the SDE formulation are the direct ancestors of every
+score-based image model; <code>predictor_corrector</code> is the sampler of choice when
+sample quality matters more than speed.</p>
+<p><strong>Audio and speech.</strong> WaveGrad and DiffWave are <span class="math inline">\(\varepsilon\)</span>-predictors, i.e.
+score models on a spectrogram or a waveform, with the noise ladder chosen to
+match the signal's dynamic range rather than a generic geometric schedule.</p>
+<p><strong>Inverse problems — the reason the field, not the density.</strong> Conditional
+sampling is one extra gradient: to sample from <span class="math inline">\(p(x\mid y)\)</span> run the reverse SDE
+with <span class="math inline">\(\nabla\log p_t(x)+\nabla\log p(y\mid x)\)</span>. Inpainting, denoising,
+deblurring, MRI reconstruction and super-resolution all become &quot;plug in a
+likelihood&quot;, with no retraining. A GAN cannot do this, and a density model cannot
+do it without an intractable integral.</p>
+<p><strong>Likelihoods and inversion.</strong> The probability-flow ODE gives an exact
+log-likelihood by the instantaneous change of variables, and its invertibility
+gives an encoder: the demo's round trip is <span class="math inline">\(4.3\times10^{-5}\)</span> after 400 network
+calls. That is how a score model is turned into a lossless codec or a 4-step
+distillation target.</p>
+<p><strong>The trap.</strong> Sampling quality is a weak test. The unweighted model in the first
+table has a score that is anti-correlated with the truth at <span class="math inline">\(\sigma=3\)</span> and still
+covers all eight modes, because the reverse SDE only needs the drift to be
+roughly inward at large noise. Grade the field against a known score, and grade
+the sampler on a distribution whose marginals you can compute.</p>
+<h2 id="references">References <a class="header-anchor" href="#references">#</a></h2>
+<ul>
+<li>Hyvärinen. <em>Estimation of Non-Normalized Statistical Models by Score
+Matching.</em> JMLR 2005. The original identity, and why the normalising constant
+disappears.</li>
+<li>Vincent. <em>A Connection Between Score Matching and Denoising Autoencoders.</em>
+Neural Computation 2011. Equation (2): the conditional score is enough.</li>
+<li>Song, Ermon. <em>Generative Modeling by Estimating Gradients of the Data
+Distribution.</em> NeurIPS 2019. NCSN: the <span class="math inline">\(\sigma^2\)</span> weighting, the noise ladder
+and annealed Langevin.</li>
+<li>Song, Sohl-Dickstein, Kingma, Kumar, Ermon, Poole. <em>Score-Based Generative
+Modeling through Stochastic Differential Equations.</em> ICLR 2021. The SDE view,
+the probability-flow ODE, predictor-corrector sampling.</li>
+<li>Anderson. <em>Reverse-Time Diffusion Equations.</em> Stochastic Processes and their
+Applications 1982. The theorem behind (6).</li>
+<li>Ho, Jain, Abbeel. <em>Denoising Diffusion Probabilistic Models.</em> NeurIPS 2020.
+The discrete cousin; <span class="math inline">\(\varepsilon_\theta=-\sigma_t s_\theta\)</span> is the bridge.</li>
+<li>Kadkhodaie, Simoncelli. <em>Solving Linear Inverse Problems Using the Prior
+Implied by a Denoiser.</em> 2021. Why the score, not the density, is the right
+object for inverse problems.</li>
+</ul>
+</div><nav class="pager" aria-label="Pagination"><a class="prev" href="beta_vae.html"><small>Previous</small><span>Beta-VAE</span></a><a class="next" href="../15-graphs/index.html"><small>Next</small><span>15 · Graphs</span></a></nav></div><aside class="layout__rail" aria-label="Section"><div class="rail-inner"><p class="rail-title">14 · Generative models</p><ul class="rail-list"><li><a href="vae.html"><span class="tick">✓</span><span>Variational autoencoder</span></a></li><li><a href="gan.html"><span class="tick">✓</span><span>GAN</span></a></li><li><a href="diffusion.html"><span class="tick">✓</span><span>Diffusion (DDPM)</span></a></li><li><a href="wgan.html"><span class="tick">✓</span><span>Wasserstein GAN</span></a></li><li><a href="ddim.html"><span class="tick">✓</span><span>DDIM</span></a></li><li><a href="guidance.html"><span class="tick">✓</span><span>Guidance</span></a></li><li><a href="flows.html"><span class="tick">✓</span><span>Normalising flows</span></a></li><li><a href="vq_vae.html"><span class="tick">✓</span><span>VQ-VAE</span></a></li><li><a href="beta_vae.html"><span class="tick">✓</span><span>Beta-VAE</span></a></li><li><a href="score_sde.html" aria-current="page"><span class="tick">✓</span><span>Score-based models</span></a></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Autoregressive generation</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Energy-based models</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Flow matching</span></span></li></ul><div class="rail-sub"><p class="rail-title">Chapters</p><ul class="rail-list"><li><a href="../13-training/index.html"><span class="jump">← 13 · Training</span></a></li><li><a href="../15-graphs/index.html"><span class="jump">15 · Graphs&nbsp;→</span></a></li></ul></div><div class="rail-sub rail-toc"><p class="rail-title">On this page</p><ul class="rail-list"><li class="lvl2"><a href="#intuition">Intuition</a></li><li class="lvl2"><a href="#variants">Variants</a></li><li class="lvl3"><a href="#score_matching-and-denoising_score">scorematching and denoisingscore</a></li><li class="lvl3"><a href="#predictor_corrector-ode_solver-annealed_langevin">predictorcorrector, odesolver, annealedlangevin</a></li><li class="lvl2"><a href="#derivation">Derivation</a></li><li class="lvl3"><a href="#the-objective">The objective</a></li><li class="lvl3"><a href="#the-networks-parameterisation-and-why-">The network&#x27;s parameterisation, and why \sigma^2</a></li><li class="lvl3"><a href="#the-forward-sde-and-its-reverse">The forward SDE and its reverse</a></li><li class="lvl3"><a href="#the-probability-flow-ode">The probability-flow ODE</a></li><li class="lvl3"><a href="#annealed-langevin">Annealed Langevin</a></li><li class="lvl2"><a href="#code-walkthrough">Code walkthrough</a></li><li class="lvl3"><a href="#the-data-and-the-metric">The data and the metric</a></li><li class="lvl3"><a href="#the-exact-score--the-reference-the-model-is-graded-against">The exact score — the reference the model is graded against</a></li><li class="lvl3"><a href="#time-features-and-the-network">Time features and the network</a></li><li class="lvl3"><a href="#the-training-step">The training step</a></li><li class="lvl3"><a href="#the-score">The score</a></li><li class="lvl3"><a href="#the-reverse-sde">The reverse SDE</a></li><li class="lvl3"><a href="#the-probability-flow-ode-1">The probability-flow ODE</a></li><li class="lvl3"><a href="#annealed-langevin-1">Annealed Langevin</a></li><li class="lvl2"><a href="#complexity">Complexity</a></li><li class="lvl2"><a href="#failure-modes">Failure modes</a></li><li class="lvl2"><a href="#applications">Applications</a></li><li class="lvl2"><a href="#references">References</a></li></ul></div></div></aside></div>
+</main>
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <span>MLAtoms · MIT · built from Markdown</span>
+    <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/14-generative/score_sde.md">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../index.html">Home</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js?v=c30b083d" defer></script>
+</body>
+</html>
