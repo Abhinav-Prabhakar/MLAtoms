@@ -1,0 +1,708 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Energy-based models · MLAtoms</title>
+<meta name="description" content="Energy functions, contrastive divergence and Langevin sampling. An energy-based model (EBM) gives every configuration a scalar cost E(x) and says the…">
+<meta name="author" content="Abhinav Prabhakar">
+<meta name="generator" content="tools/site.py">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0e10" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://abhinav-prabhakar.github.io/MLAtoms/14-generative/energy_based.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="sitemap" href="../sitemap.xml" type="application/xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MLAtoms">
+<meta property="og:title" content="Energy-based models">
+<meta property="og:description" content="Energy functions, contrastive divergence and Langevin sampling. An energy-based model (EBM) gives every configuration a scalar cost E(x) and says the…">
+<meta property="og:url" content="https://abhinav-prabhakar.github.io/MLAtoms/14-generative/energy_based.html">
+<meta property="og:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MLAtoms — the periodic table of machine learning">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Energy-based models">
+<meta name="twitter:description" content="Energy functions, contrastive divergence and Langevin sampling. An energy-based model (EBM) gives every configuration a scalar cost E(x) and says the…">
+<meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta name="twitter:image:alt" content="The MLAtoms wordmark and tagline">
+<script type="application/ld+json">{"@type": "TechArticle", "headline": "Energy-based models", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/14-generative/energy_based.html", "description": "Energy functions, contrastive divergence and Langevin sampling. An energy-based model (EBM) gives every configuration a scalar cost E(x) and says the\u2026", "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
+<link rel="stylesheet" href="../assets/style.css?v=c30b083d">
+<script>
+  try {
+    var t = localStorage.getItem("mlatoms-theme");
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+<script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]],displayMath:[["\\[","\\]"]] ,tags:"none",processEscapes:true},options:{skipHtmlTags:["script","noscript","style","textarea","pre","code"]},svg:{fontCache:"global"}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+</head>
+<body data-root="../">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="../index.html">
+      <img src="../assets/favicon.svg" alt="" width="22" height="22">
+      <span>MLAtoms</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html#contents" aria-current="page">Chapters</a><a href="../docs/index.html">Docs</a><a href="https://github.com/Abhinav-Prabhakar/MLAtoms">GitHub</a></nav>
+    <button class="icon-btn" type="button" data-search-open aria-label="Search">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg></span>
+      <span class="icon-btn__label">Search</span>
+      <kbd class="search-key">/</kbd>
+    </button>
+    <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg></span>
+    </button>
+  </div>
+</header>
+<dialog class="search" aria-label="Search MLAtoms">
+  <form class="search__form" method="dialog" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>
+    <input type="search" name="q" placeholder="Search atoms, variants, chapters…" autocomplete="off" spellcheck="false" aria-label="Search query">
+    <kbd class="search-key">esc</kbd>
+  </form>
+  <ul class="search__results"></ul>
+  <p class="search__status search__hint">Type to search atoms, variants, chapters and docs.</p>
+</dialog>
+<main id="main" class="shell">
+<div class="layout"><div><div class="prose"><p class="page-meta"><a href="index.html">14 · Generative models</a><span class="page-meta__sep">/</span><span class="pill pill--t3">tier 3</span><span class="page-meta__sep">/</span><span>5 variants</span><span class="page-meta__sep">/</span><a href="energy_based.py.html">source</a></p><h1>Energy-based models — the model is a landscape</h1>
+<p>An energy-based model (EBM) gives every configuration a scalar cost <span class="math inline">\(E(x)\)</span> and
+says the probability is</p>
+<div class="math block">
+\[p(x)=\frac{e^{-E(x)}}{Z},\qquad Z=\int e^{-E(x)}\,dx \qquad (1)\]
+</div>
+<p>Nothing here is normalised, and that is the point: the model is a function from
+points to numbers, and <span class="math inline">\(Z\)</span> is a number you never compute. What you get in
+exchange is total freedom in the shape of the function — no invertibility, no
+triangular order, no fixed number of mixture components. What you pay is that
+maximum likelihood now needs <em>samples from your own model</em> at every step, and
+the whole family below is a set of answers to &quot;where do those samples come
+from?&quot;.</p>
+<p>The demo makes the question concrete. The data are points on a ring of eight
+tight Gaussian modes, so the exact energy and the exact score are known in
+closed form. The reference drops the Gaussian normaliser, which shifts every
+energy by one constant and leaves the score untouched. Every model below is a
+tanh network with 262 parameters (718 for the variant with a class head),
+trained on the same 4096 points, and judged on four things: how well its score matches the true one (cosine), how well its
+energy ranks the test points (correlation), whether its sampler visits all eight
+modes, and how much of the true mode-to-origin energy gap it recovered.</p>
+<h2 id="intuition">Intuition <a class="header-anchor" href="#intuition">#</a></h2>
+<p>Think of the energy as altitude. Data lives in valleys; the model's job is to
+dig those valleys deeper and to fill the empty space between them. The
+likelihood gradient splits into exactly two forces:</p>
+<ul>
+<li>the <strong>positive phase</strong>, which lowers the energy under the data, and</li>
+<li>the <strong>negative phase</strong>, which raises the energy under samples from the current
+model.</li>
+</ul>
+<p>The second force is the hard one, because &quot;samples from the current model&quot; is
+defined by the landscape you are still learning. The standard answer is
+Langevin dynamics: walk downhill on <span class="math inline">\(E\)</span> and add noise, and the walk converges to
+<span class="math inline">\(e^{-E}\)</span> if you give it long enough. The variants in this atom differ in how far
+they let the walk run and where they start it — except one, which replaces the
+walk with a classifier.</p>
+<pre class="mermaid-source"><code class="language-mermaid">flowchart LR
+    D[data batch] --&gt; P[positive phase&lt;br/&gt;lower E at data]
+    C[chains] --&gt; L[Langevin k steps] --&gt; N[negative phase&lt;br/&gt;raise E at samples]
+    P --&gt; U[Adam update]
+    N --&gt; U
+    U --&gt; C
+</code></pre>
+<p>Three consequences follow, and they explain almost every failure below.</p>
+<p><strong>The chain is the model's sketch of itself.</strong> Regions the chain visits rarely
+receive little negative-phase gradient, so the energy there is whatever the
+architecture extrapolates. In the demo the learned score is close to the truth
+near the origin and beyond the ring (cosine <span class="math inline">\(0.80\)</span> to <span class="math inline">\(0.96\)</span>), but on the rim at
+radius <span class="math inline">\(1.5\)</span>, where the exact field is steep and has a large sideways component,
+it falls to <span class="math inline">\(0.43\)</span> to <span class="math inline">\(0.70\)</span>. The model is right where it has evidence and
+smooth where it does not.</p>
+<p><strong>Only differences of energy are identifiable.</strong> Adding a constant to <span class="math inline">\(E\)</span> does
+not change <span class="math inline">\(p\)</span>, so no method can recover the absolute level. What is testable
+is the <em>gap</em> between two points, and the demo compares the learned gap between
+the origin and a mode against the true <span class="math inline">\(136.8\)</span> nats.</p>
+<p><strong>The score is minus the gradient of the energy.</strong> So an EBM is a score model
+with an extra promise: its score field must be conservative. A denoising score
+network trained in <code>score_sde</code> makes no such promise, and is usually not the
+gradient of any density.</p>
+<h2 id="variants">Variants <a class="header-anchor" href="#variants">#</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Variant</th>
+<th style="text-align:left">Negative particles</th>
+<th style="text-align:left">Sampler</th>
+<th style="text-align:left">What it buys</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>ebm</code></td>
+<td style="text-align:left">persistent chains</td>
+<td style="text-align:left">fixed temperature</td>
+<td style="text-align:left">the workhorse</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>contrastive_divergence</code></td>
+<td style="text-align:left"><span class="math inline">\(k\)</span> steps from data</td>
+<td style="text-align:left">fixed temperature</td>
+<td style="text-align:left">cheap, biased</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>langevin</code></td>
+<td style="text-align:left">persistent chains</td>
+<td style="text-align:left">temperature <span class="math inline">\(4\to1\)</span></td>
+<td style="text-align:left">mobility across barriers</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>jem</code></td>
+<td style="text-align:left">persistent chains</td>
+<td style="text-align:left">fixed temperature</td>
+<td style="text-align:left">density + classifier</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>noise_contrastive</code></td>
+<td style="text-align:left">none: Gaussian noise</td>
+<td style="text-align:left">not needed</td>
+<td style="text-align:left">no MCMC at all</td>
+</tr>
+</tbody>
+</table>
+<p><strong><code>ebm</code> — persistent contrastive divergence.</strong> Keep a buffer of 256 particles,
+run 25 Langevin steps on them each iteration, and treat them as the negative
+sample. Occasionally reinitialise a particle from the prior so the buffer can
+recover from a bad region; here at 5% per step. This is Tieleman's persistent CD,
+and the demo's persistence sweep shows why it is the default: with the reset
+rate at <span class="math inline">\(1.0\)</span> — a fresh noise sample every step, no memory — the score cosine
+collapses to <span class="math inline">\(0.103\)</span> and the sampler covers zero modes.</p>
+<p><strong><code>contrastive_divergence</code> — CD-<span class="math inline">\(k\)</span>.</strong> Start each negative at a data point
+perturbed by noise and run only 25 steps. There is no buffer and no state, so
+the cost per step is the same as <code>ebm</code> while the negatives stay close to the
+data. That makes it the best variant in the demo by mean distance to a mode
+centre (<span class="math inline">\(0.250\)</span>) and the worst by energy correlation (<span class="math inline">\(0.614\)</span>): it sharpens the
+valleys it sees and leaves the rest of the landscape alone.</p>
+<p><strong><code>langevin</code> — tempered chains.</strong> Fade a temperature of 4 down to 1 over
+training, and over sampling too. High temperature flattens the landscape, so
+particles cross barriers that a cold chain would not; low temperature at the end
+sharpens them into the modes. The cost is bias: the negatives are integrated
+against a schedule, not against <span class="math inline">\(e^{-E}\)</span>, and the demo's weakest score cosine
+(<span class="math inline">\(0.727\)</span>) is the price. It is the right trade when barriers are high relative to
+the step size, which is the normal situation above two dimensions.</p>
+<p><strong><code>jem</code> — the classifier is the energy.</strong> Add a linear head <span class="math inline">\(f_y(x)\)</span> and define
+the joint energy <span class="math inline">\(E(x,y)=E(x)-f_y(x)\)</span>. The marginal is
+<span class="math inline">\(E(x)-\log\sum_y e^{f_y(x)}\)</span>, so one network supplies both a density and a
+classifier, and sampling can be conditioned on a label. In the demo the head is
+trained with cross-entropy while the density is trained with the marginal
+contrastive term; the paper folds both into <span class="math inline">\(\log p(x,y)\)</span>, and the split here
+keeps the two gradients legible. Accuracy on test data is <span class="math inline">\(1.000\)</span>, and all eight
+class-conditional samplers land on their own mode with purity <span class="math inline">\(1.000\)</span>.</p>
+<p><strong><code>noise_contrastive</code> — learn the ratio, not the density.</strong> Skip the chain
+entirely. Train a logistic classifier to separate data from a fixed Gaussian
+<span class="math inline">\(q\)</span>, with logit <span class="math inline">\(-E(x)-\log q(x)+b\)</span>. At the optimum the logit equals
+<span class="math inline">\(\log p-\log q\)</span>, so the same network is a density. With no MCMC there is no
+mixing problem, and the demo's energy correlation (<span class="math inline">\(0.830\)</span>) is the best of the
+five — the wide noise distribution puts mass where the chains rarely go.
+The price is that nothing is learned where <span class="math inline">\(q\)</span> has no mass, and its samples are
+the furthest from the modes (<span class="math inline">\(0.489\)</span>).</p>
+<p>One training run per variant, 2500 steps of 256 data points and 256 particles
+with 25 Langevin steps each:</p>
+<pre class="highlight"><code>  variant                params    cos   corr modes  share   dist     gap
+  ebm                       262  0.811  0.717     8  0.170  0.339   20.60
+  contrastive_divergence    262  0.827  0.614     8  0.146  0.250   42.88
+  langevin                  262  0.727  0.486     8  0.191  0.421    7.77
+  jem                       718  0.838  0.489     8  0.181  0.298   14.04
+  noise_contrastive         263  0.825  0.830     8  0.153  0.489   13.18
+</code></pre>
+<p><code>cos</code> is the cosine between the model and the exact score over 512 test points;
+<code>corr</code> is the Pearson correlation of the model and exact energies; <code>modes</code> and
+<code>share</code> describe 512 samples (how many centres are hit, and the largest share
+going to one); <code>dist</code> is the mean distance to the nearest centre; <code>gap</code> is
+<span class="math inline">\(E(0)-E(\text{mode})\)</span> against a true <span class="math inline">\(136.8\)</span>. The ordering is not the point —
+the spread is. Every variant reaches all eight modes, and every one recovers only
+a fraction of the gap: the origin sits 139 nats below a mode, and finite
+capacity plus clipped gradients keep the learned walls shallow.</p>
+<h2 id="derivation">Derivation <a class="header-anchor" href="#derivation">#</a></h2>
+<h3 id="the-likelihood-gradient-needs-no-partition-function">The likelihood gradient needs no partition function <a class="header-anchor" href="#the-likelihood-gradient-needs-no-partition-function">#</a></h3>
+<p>With <span class="math inline">\(n\)</span> data points, the average log-likelihood is</p>
+<div class="math block">
+\[\mathcal{L}(\theta)=\frac1n\sum_i \log p_\theta(x_i)
+=-\langle E_\theta\rangle_{\text{data}}-\log Z(\theta) \qquad (2)\]
+</div>
+<p>and the second term differentiates to</p>
+<div class="math block">
+\[\nabla_\theta\log Z=\frac1Z\int (-\nabla_\theta E)\,e^{-E}dx
+=-\langle\nabla_\theta E\rangle_{\text{model}} \qquad (3)\]
+</div>
+<p>so</p>
+<div class="math block">
+\[\nabla_\theta\mathcal{L}
+=\langle\nabla_\theta E\rangle_{\text{model}}
+-\langle\nabla_\theta E\rangle_{\text{data}} \qquad (4)\]
+</div>
+<p>The intractable <span class="math inline">\(Z\)</span> is gone. Everything left is an average of <span class="math inline">\(\nabla_\theta E\)</span>
+under two distributions: the data, which you have, and the model, which you
+approximate by sampling.</p>
+<h3 id="langevin-dynamics">Langevin dynamics <a class="header-anchor" href="#langevin-dynamics">#</a></h3>
+<p>The overdamped Langevin equation</p>
+<div class="math block">
+\[dx=-\nabla E(x)\,dt+\sqrt2\,dW \qquad (5)\]
+</div>
+<p>has <span class="math inline">\(e^{-E}\)</span> as its stationary density, and its Euler discretisation is the loop
+in the code:</p>
+<div class="math block">
+\[x_{k+1}=x_k-\varepsilon\nabla E(x_k)+\sqrt{2\varepsilon}\,\xi_k,
+\qquad \xi_k\sim\mathcal{N}(0,I) \qquad (6)\]
+</div>
+<p>The step size is a real constraint: too large and the discretisation is unstable
+(the demo clips both the gradient and the position to keep it honest); too small
+and the chain needs more steps than the training loop can afford. A temperature
+<span class="math inline">\(T\)</span> multiplies the drift step by <span class="math inline">\(1/T\)</span> and leaves the noise alone, so the
+stationary density becomes <span class="math inline">\(e^{-E/T}\)</span>: flatter, easier to cross, wrong at the
+end unless <span class="math inline">\(T\)</span> returns to 1.</p>
+<h3 id="cd--and-what-the-bias-looks-like">CD-<span class="math inline">\(k\)</span> and what the bias looks like <a class="header-anchor" href="#cd--and-what-the-bias-looks-like">#</a></h3>
+<p>CD starts the negative at a data point plus noise and runs <span class="math inline">\(k\)</span> steps, so the
+&quot;model&quot; expectation in (4) is really an expectation under <span class="math inline">\(q_k\)</span>, the <span class="math inline">\(k\)</span>-step
+chain from the data. The gradient used is</p>
+<div class="math block">
+\[\nabla\mathcal{L}_{\text{CD}}
+=\langle\nabla E\rangle_{q_k}-\langle\nabla E\rangle_{\text{data}}
+=\nabla\mathcal{L}
++\langle\nabla E\rangle_{q_k}-\langle\nabla E\rangle_{\text{model}}
+\qquad (7)\]
+</div>
+<p>The error term is the gap between what the short chain sees and what the model
+believes. Since <span class="math inline">\(q_k\)</span> lives in a neighbourhood of the data, the gradient only
+ever compares the data with nearby points, and the energy further out is free to
+be whatever the architecture says. With a <span class="math inline">\(k\)</span> of 25 at this step size that is
+most of the plane. The demo measures the consequence: the best local accuracy
+and the worst global calibration.</p>
+<h3 id="noise-contrastive-estimation">Noise-contrastive estimation <a class="header-anchor" href="#noise-contrastive-estimation">#</a></h3>
+<p>Fix a tractable noise density <span class="math inline">\(q\)</span> and train a classifier with logit</p>
+<div class="math block">
+\[u(x)=-E_\theta(x)-\log q(x)+b \qquad (8)\]
+</div>
+<p>on positives from the data and negatives from <span class="math inline">\(q\)</span>. The logistic loss has its
+optimum where <span class="math inline">\(\sigma(u^*)=p/(p+q)\)</span>, that is</p>
+<div class="math block">
+\[u^*(x)=\log p(x)-\log q(x),\qquad\text{so}\qquad
+E_\theta(x)=-\log p(x)+\text{const} \qquad (9)\]
+</div>
+<p>and <span class="math inline">\(b\)</span> absorbs the ratio of sample sizes, zero for the balanced batches here.
+Two details matter in the code. The <span class="math inline">\(-\log q\)</span> term is inside the logit, not appended
+to the energy: with the sign flipped, the network learns the <em>ratio</em> <span class="math inline">\(p/q\)</span> and
+sampling from <span class="math inline">\(e^{-E}\)</span> samples the ratio instead of the density. And the noise
+must overlap the data — a narrow <span class="math inline">\(q\)</span> would leave the tails unidentified, a wide
+one spends its samples far away. The demo's Gaussian with <span class="math inline">\(\sigma_q=3\)</span> against
+data at radius <span class="math inline">\(2\)</span> is the sweet spot, which is why this variant calibrates the
+energy best even though its samples are the worst.</p>
+<h3 id="jem">JEM <a class="header-anchor" href="#jem">#</a></h3>
+<p>Split the energy into an unconditional part and a class head,
+<span class="math inline">\(E(x,y)=E(x)-f_y(x)\)</span>. Then</p>
+<div class="math block">
+\[p(x)=\sum_y\frac{e^{-E(x,y)}}{Z}
+=\frac{e^{-E(x)}}{Z}\sum_y e^{f_y(x)}
+\;\Longrightarrow\;
+-\log p(x)=E(x)-\log\sum_y e^{f_y(x)} \qquad (10)\]
+</div>
+<p>which is exactly the <code>jem</code> branch of <code>energy</code>: the quadratic floor minus a
+log-sum-exp. Conditioning is the same identity read the other way,</p>
+<div class="math block">
+\[p(x\mid y)\propto e^{f_y(x)-E(x)}
+\;\Longrightarrow\;
+E(x\mid y)=E(x)-f_y(x) \qquad (11)\]
+</div>
+<p>so the conditional score is the unconditional one minus the gradient of column
+<span class="math inline">\(y\)</span> of the head. That is the whole implementation of conditional sampling: the
+same Langevin loop with one term removed.</p>
+<h3 id="why-an-ebm-is-a-score-model-with-a-promise">Why an EBM is a score model with a promise <a class="header-anchor" href="#why-an-ebm-is-a-score-model-with-a-promise">#</a></h3>
+<p>Since <span class="math inline">\(s(x)=-\nabla E(x)=\nabla\log p(x)\)</span>, the Jacobian of the score is the
+negative Hessian of the energy and must be symmetric:</p>
+<div class="math block">
+\[\partial_i s_j=\partial_j s_i \qquad (12)\]
+</div>
+<p>This integrability condition is what separates an EBM from a generic score
+network. It also tells you what an EBM cannot represent: a score field with
+curl. In exchange it gives you an energy you can compare between points, which
+is what anomaly detection and constrained generation use.</p>
+<h3 id="what-is-identifiable">What is identifiable <a class="header-anchor" href="#what-is-identifiable">#</a></h3>
+<p>Only differences survive. For any two points,</p>
+<div class="math block">
+\[\log p(x)-\log p(x')=E(x')-E(x) \qquad (13)\]
+</div>
+<p>so the absolute level of <span class="math inline">\(E\)</span> and the value of <span class="math inline">\(Z\)</span> are not recoverable from
+samples, and a model can be right about the ordering and wrong about the scale.
+This is why the demo reports the mode-to-origin gap rather than an energy value,
+and why the fitted constants differ between variants that agree on the score.</p>
+<h2 id="code-walkthrough">Code walkthrough <a class="header-anchor" href="#code-walkthrough">#</a></h2>
+<p>The model class is a coercive energy: a positive-definite quadratic floor that
+guarantees <span class="math inline">\(e^{-E}\)</span> is integrable, plus tanh bumps that carve the wells.</p>
+<pre class="highlight"><code>    <span class="k">def</span><span class="w"> </span><span class="nf">energy</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""(n, DIM) -&gt; (n,) unnormalised log-density, negated."""</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="bp">self</span><span class="o">.</span><span class="n">fitted</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"call fit first"</span><span class="p">)</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="n">_check_points</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+        <span class="n">q</span><span class="p">,</span> <span class="n">h</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_features</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+        <span class="n">base</span> <span class="o">=</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="n">q</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">+</span> <span class="n">x</span> <span class="o">@</span> <span class="bp">self</span><span class="o">.</span><span class="n">params</span><span class="p">[</span><span class="s2">"b"</span><span class="p">]</span>
+        <span class="k">if</span> <span class="s2">"Wy"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">params</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">base</span> <span class="o">+</span> <span class="n">h</span> <span class="o">@</span> <span class="bp">self</span><span class="o">.</span><span class="n">params</span><span class="p">[</span><span class="s2">"v"</span><span class="p">]</span>
+        <span class="n">f</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_logits</span><span class="p">(</span><span class="n">h</span><span class="p">)</span>
+        <span class="n">top</span> <span class="o">=</span> <span class="n">f</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">base</span> <span class="o">-</span> <span class="p">(</span><span class="n">top</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">f</span> <span class="o">-</span> <span class="n">top</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">])</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)))</span>
+</code></pre>
+<p><code>q = x @ L</code> with <code>L</code> initialised at <code>0.5 I</code> is the quadratic floor; the tanh
+features and <code>v</code> are the bumps. The <code>jem</code> branch replaces the bump term with
+minus a log-sum-exp of the class logits, which is (10). The <code>top</code> shift is not
+cosmetic: without adding the maximum back, the result is a <em>different function
+of x</em>, not a rescaled one, and the score below would stop being its gradient.</p>
+<p>The score is the negative gradient of that expression, and it is the only place
+where the class head has two forms:</p>
+<pre class="highlight"><code>    <span class="k">def</span><span class="w"> </span><span class="nf">_grad</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">label</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+        <span class="n">p</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">params</span>
+        <span class="n">q</span><span class="p">,</span> <span class="n">h</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_features</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+        <span class="n">g</span> <span class="o">=</span> <span class="n">q</span> <span class="o">@</span> <span class="n">p</span><span class="p">[</span><span class="s2">"L"</span><span class="p">]</span><span class="o">.</span><span class="n">T</span> <span class="o">+</span> <span class="n">p</span><span class="p">[</span><span class="s2">"b"</span><span class="p">]</span>
+        <span class="k">if</span> <span class="s2">"Wy"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">p</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">g</span> <span class="o">+</span> <span class="p">((</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">h</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span> <span class="o">*</span> <span class="n">p</span><span class="p">[</span><span class="s2">"v"</span><span class="p">])</span> <span class="o">@</span> <span class="n">p</span><span class="p">[</span><span class="s2">"W"</span><span class="p">]</span><span class="o">.</span><span class="n">T</span>
+        <span class="k">if</span> <span class="n">label</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">f</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_logits</span><span class="p">(</span><span class="n">h</span><span class="p">)</span>
+            <span class="n">soft</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">f</span> <span class="o">-</span> <span class="n">f</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+            <span class="n">mix</span> <span class="o">=</span> <span class="n">soft</span> <span class="o">/</span> <span class="n">soft</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="n">back</span> <span class="o">=</span> <span class="o">-</span><span class="p">((</span><span class="n">mix</span> <span class="o">@</span> <span class="n">p</span><span class="p">[</span><span class="s2">"Wy"</span><span class="p">]</span><span class="o">.</span><span class="n">T</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">h</span> <span class="o">**</span> <span class="mi">2</span><span class="p">))</span> <span class="o">@</span> <span class="n">p</span><span class="p">[</span><span class="s2">"W"</span><span class="p">]</span><span class="o">.</span><span class="n">T</span>
+            <span class="k">return</span> <span class="n">g</span> <span class="o">+</span> <span class="n">back</span>
+        <span class="c1"># Class-conditional: E(x | y) = base(x) - f_y(x), so grad E loses the</span>
+        <span class="c1"># soft mixture and keeps only column `label` of the head.</span>
+        <span class="n">back</span> <span class="o">=</span> <span class="o">-</span><span class="p">(</span><span class="n">p</span><span class="p">[</span><span class="s2">"Wy"</span><span class="p">][:,</span> <span class="n">label</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">h</span> <span class="o">**</span> <span class="mi">2</span><span class="p">))</span> <span class="o">@</span> <span class="n">p</span><span class="p">[</span><span class="s2">"W"</span><span class="p">]</span><span class="o">.</span><span class="n">T</span>
+        <span class="k">return</span> <span class="n">g</span> <span class="o">+</span> <span class="n">back</span>
+</code></pre>
+<p>Unconditionally the head contributes a softmax-weighted mixture of its columns,
+because differentiating <span class="math inline">\(\log\sum_y e^{f_y}\)</span> averages over <span class="math inline">\(y\)</span> with weights
+<span class="math inline">\(p(y\mid x)\)</span>. Conditionally the mixture collapses to the single column, which is
+(11). The <code>(1 - h**2)</code> factor is the tanh derivative, applied elementwise to
+whatever the head sends back.</p>
+<p>Training needs <span class="math inline">\(\nabla_\theta E\)</span> for a weighted batch, and the weights are
+<span class="math inline">\(-1\)</span> for negatives and <span class="math inline">\(+1\)</span> for data, divided by the batch size:</p>
+<pre class="highlight"><code>    <span class="k">def</span><span class="w"> </span><span class="nf">_param_grads</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">w</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+        <span class="n">p</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">params</span>
+        <span class="n">q</span><span class="p">,</span> <span class="n">h</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_features</span><span class="p">(</span><span class="n">x</span><span class="p">)</span>
+        <span class="n">w</span> <span class="o">=</span> <span class="n">w</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span>
+        <span class="n">grads</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"L"</span><span class="p">:</span> <span class="n">x</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="p">(</span><span class="n">w</span> <span class="o">*</span> <span class="n">q</span><span class="p">),</span> <span class="s2">"b"</span><span class="p">:</span> <span class="p">(</span><span class="n">w</span> <span class="o">*</span> <span class="n">x</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)}</span>
+        <span class="k">if</span> <span class="s2">"Wy"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">p</span><span class="p">:</span>
+            <span class="n">coef</span> <span class="o">=</span> <span class="n">w</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">h</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span> <span class="o">*</span> <span class="n">p</span><span class="p">[</span><span class="s2">"v"</span><span class="p">]</span>
+            <span class="n">grads</span><span class="p">[</span><span class="s2">"W"</span><span class="p">]</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">coef</span>
+            <span class="n">grads</span><span class="p">[</span><span class="s2">"c"</span><span class="p">]</span> <span class="o">=</span> <span class="n">coef</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+            <span class="n">grads</span><span class="p">[</span><span class="s2">"v"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">w</span> <span class="o">*</span> <span class="n">h</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+            <span class="k">if</span> <span class="s2">"bias"</span> <span class="ow">in</span> <span class="n">p</span><span class="p">:</span>
+                <span class="n">grads</span><span class="p">[</span><span class="s2">"bias"</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">grads</span>
+        <span class="n">f</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_logits</span><span class="p">(</span><span class="n">h</span><span class="p">)</span>
+        <span class="n">soft</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">f</span> <span class="o">-</span> <span class="n">f</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+        <span class="n">soft</span> <span class="o">=</span> <span class="n">soft</span> <span class="o">/</span> <span class="n">soft</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">coef</span> <span class="o">=</span> <span class="o">-</span><span class="p">(</span><span class="n">w</span> <span class="o">*</span> <span class="n">soft</span><span class="p">)</span> <span class="o">@</span> <span class="n">p</span><span class="p">[</span><span class="s2">"Wy"</span><span class="p">]</span><span class="o">.</span><span class="n">T</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">h</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span>
+        <span class="n">grads</span><span class="p">[</span><span class="s2">"W"</span><span class="p">]</span> <span class="o">=</span> <span class="n">x</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">coef</span>
+        <span class="n">grads</span><span class="p">[</span><span class="s2">"c"</span><span class="p">]</span> <span class="o">=</span> <span class="n">coef</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+        <span class="n">grads</span><span class="p">[</span><span class="s2">"Wy"</span><span class="p">]</span> <span class="o">=</span> <span class="n">h</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="p">(</span><span class="o">-</span><span class="p">(</span><span class="n">w</span> <span class="o">*</span> <span class="n">soft</span><span class="p">))</span>
+        <span class="n">grads</span><span class="p">[</span><span class="s2">"by"</span><span class="p">]</span> <span class="o">=</span> <span class="o">-</span><span class="p">(</span><span class="n">w</span> <span class="o">*</span> <span class="n">soft</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+        <span class="k">if</span> <span class="s2">"bias"</span> <span class="ow">in</span> <span class="n">p</span><span class="p">:</span>
+            <span class="n">grads</span><span class="p">[</span><span class="s2">"bias"</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">grads</span>
+</code></pre>
+<p>Each line is a chain rule through one factor: <code>x.T @ (w * q)</code> for the quadratic,
+<code>x.T @ coef</code> for the hidden weights with <code>coef</code> carrying the tanh derivative,
+and the head's gradient is the softmax residual times its input. The <code>bias</code> is
+the NCE offset, which is not part of <span class="math inline">\(E\)</span>, so its energy gradient is zero and
+<code>_nce_step</code> fills in the real one.</p>
+<p>The sampler is one loop, and every variant reuses it:</p>
+<pre class="highlight"><code>    <span class="k">def</span><span class="w"> </span><span class="nf">_langevin</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">steps</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">eps</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+                  <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">,</span> <span class="n">temp</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span>
+                  <span class="n">label</span><span class="p">:</span> <span class="nb">int</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">steps</span><span class="p">):</span>
+            <span class="n">g</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_grad</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">label</span><span class="p">),</span> <span class="o">-</span><span class="mf">50.0</span><span class="p">,</span> <span class="mf">50.0</span><span class="p">)</span>
+            <span class="n">x</span> <span class="o">=</span> <span class="n">x</span> <span class="o">-</span> <span class="p">(</span><span class="n">eps</span> <span class="o">/</span> <span class="n">temp</span><span class="p">)</span> <span class="o">*</span> <span class="n">g</span>
+            <span class="n">x</span> <span class="o">=</span> <span class="n">x</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mf">2.0</span> <span class="o">*</span> <span class="n">eps</span><span class="p">)</span> <span class="o">*</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="n">x</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+            <span class="n">x</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="o">-</span><span class="mf">8.0</span><span class="p">,</span> <span class="mf">8.0</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">x</span>
+</code></pre>
+<p>The drift is divided by the temperature and the noise is not, which is the
+discretisation of the <span class="math inline">\(T\)</span>-scaled Langevin equation; the clips are the price of a
+fixed step size on a landscape with steep walls.</p>
+<p>The training loop's only branch that matters is the negative phase:</p>
+<pre class="highlight"><code>        <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">train_steps</span><span class="p">):</span>
+            <span class="n">idx</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">integers</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">x</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">batch</span><span class="p">)</span>
+            <span class="n">xb</span> <span class="o">=</span> <span class="n">x</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span>
+            <span class="n">cfg</span> <span class="o">=</span> <span class="n">CONFIG</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">variant</span><span class="p">]</span>
+            <span class="k">if</span> <span class="n">cfg</span><span class="p">[</span><span class="s2">"neg"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"nce"</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_nce_step</span><span class="p">(</span><span class="n">opt</span><span class="p">,</span> <span class="n">xb</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span>
+                <span class="k">continue</span>
+            <span class="k">if</span> <span class="n">cfg</span><span class="p">[</span><span class="s2">"neg"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"cd"</span><span class="p">:</span>
+                <span class="n">neg</span> <span class="o">=</span> <span class="n">xb</span> <span class="o">+</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps</span><span class="p">,</span> <span class="n">xb</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+                <span class="n">neg</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_langevin</span><span class="p">(</span><span class="n">neg</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">chain_steps</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">temp</span> <span class="o">=</span> <span class="mf">1.0</span>
+                <span class="k">if</span> <span class="n">cfg</span><span class="p">[</span><span class="s2">"anneal"</span><span class="p">]:</span>
+                    <span class="n">temp</span> <span class="o">=</span> <span class="mf">4.0</span> <span class="o">-</span> <span class="mf">3.0</span> <span class="o">*</span> <span class="n">step</span> <span class="o">/</span> <span class="nb">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">train_steps</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+                <span class="n">neg</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_langevin</span><span class="p">(</span><span class="n">chains</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">chain_steps</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps</span><span class="p">,</span> <span class="n">rng</span><span class="p">,</span>
+                                     <span class="n">temp</span><span class="p">)</span>
+                <span class="n">keep</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">random</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">neg</span><span class="p">))</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reinit</span>
+                <span class="n">fresh</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">WIDTH</span><span class="p">,</span> <span class="n">neg</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+                <span class="n">neg</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">keep</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">],</span> <span class="n">neg</span><span class="p">,</span> <span class="n">fresh</span><span class="p">)</span>
+                <span class="n">chains</span> <span class="o">=</span> <span class="n">neg</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+            <span class="n">grads</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_param_grads</span><span class="p">(</span><span class="n">xb</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">xb</span><span class="p">),</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">xb</span><span class="p">)))</span>
+            <span class="n">more</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_param_grads</span><span class="p">(</span><span class="n">neg</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">neg</span><span class="p">),</span> <span class="o">-</span><span class="mf">1.0</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">neg</span><span class="p">)))</span>
+            <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">grads</span><span class="p">:</span>
+                <span class="n">grads</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">+=</span> <span class="n">more</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+            <span class="k">if</span> <span class="n">cfg</span><span class="p">[</span><span class="s2">"classify"</span><span class="p">]:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_add_classifier</span><span class="p">(</span><span class="n">grads</span><span class="p">,</span> <span class="n">xb</span><span class="p">,</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">y</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">y</span><span class="p">[</span><span class="n">idx</span><span class="p">])</span>
+            <span class="n">opt</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">params</span><span class="p">,</span> <span class="n">grads</span><span class="p">)</span>
+</code></pre>
+<p>Three negative phases, one branch each: CD perturbs a data batch and runs the
+chain from there; the persistent variants run the buffer forward and copy the
+result back, with <code>reinit</code> controlling how often a particle is thrown away; NCE
+takes the separate branch that never touches a chain. The two <code>_param_grads</code>
+calls build <span class="math inline">\(\langle\nabla E\rangle_{\text{data}}
+-\langle\nabla E\rangle_{\text{model}}\)</span>, which is the negative of (4); Adam
+subtracts it, so the update is ascent on the likelihood.</p>
+<p>NCE is the one variant whose gradient is a classification loss rather than a
+difference of energy averages:</p>
+<pre class="highlight"><code>    <span class="k">def</span><span class="w"> </span><span class="nf">_nce_step</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">opt</span><span class="p">:</span> <span class="n">_Adam</span><span class="p">,</span> <span class="n">xb</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+                  <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">z</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">noise_sd</span><span class="p">,</span> <span class="n">xb</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+        <span class="c1"># logit = -E(x) - log q(x) + b, the textbook NCE classifier. With this</span>
+        <span class="c1"># sign exp(-E) is a density, not a density ratio, so sample() is</span>
+        <span class="c1"># consistent with the objective.</span>
+        <span class="n">pos</span> <span class="o">=</span> <span class="o">-</span><span class="bp">self</span><span class="o">.</span><span class="n">energy</span><span class="p">(</span><span class="n">xb</span><span class="p">)</span> <span class="o">-</span> <span class="n">_log_noise</span><span class="p">(</span><span class="n">xb</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">noise_sd</span><span class="p">)</span>
+        <span class="n">neg</span> <span class="o">=</span> <span class="o">-</span><span class="bp">self</span><span class="o">.</span><span class="n">energy</span><span class="p">(</span><span class="n">z</span><span class="p">)</span> <span class="o">-</span> <span class="n">_log_noise</span><span class="p">(</span><span class="n">z</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">noise_sd</span><span class="p">)</span>
+        <span class="n">pos</span> <span class="o">=</span> <span class="n">pos</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">params</span><span class="p">[</span><span class="s2">"bias"</span><span class="p">]</span>
+        <span class="n">neg</span> <span class="o">=</span> <span class="n">neg</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">params</span><span class="p">[</span><span class="s2">"bias"</span><span class="p">]</span>
+        <span class="n">d_pos</span> <span class="o">=</span> <span class="n">_sigmoid</span><span class="p">(</span><span class="n">pos</span><span class="p">)</span> <span class="o">-</span> <span class="mf">1.0</span>
+        <span class="n">d_neg</span> <span class="o">=</span> <span class="n">_sigmoid</span><span class="p">(</span><span class="n">neg</span><span class="p">)</span>
+        <span class="n">grads</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_param_grads</span><span class="p">(</span><span class="n">xb</span><span class="p">,</span> <span class="o">-</span><span class="n">d_pos</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">xb</span><span class="p">))</span>
+        <span class="n">more</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_param_grads</span><span class="p">(</span><span class="n">z</span><span class="p">,</span> <span class="o">-</span><span class="n">d_neg</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">z</span><span class="p">))</span>
+        <span class="k">for</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">grads</span><span class="p">:</span>
+            <span class="n">grads</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">+=</span> <span class="n">more</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+        <span class="n">grads</span><span class="p">[</span><span class="s2">"bias"</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([(</span><span class="n">d_pos</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">+</span> <span class="n">d_neg</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span>
+                                  <span class="o">/</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">xb</span><span class="p">)</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">z</span><span class="p">))])</span>
+        <span class="n">opt</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">params</span><span class="p">,</span> <span class="n">grads</span><span class="p">)</span>
+</code></pre>
+<p><code>d_pos = sigmoid - 1</code> and <code>d_neg = sigmoid</code> are the logistic residuals with
+respect to the logit. Because the logit depends on <span class="math inline">\(-E\)</span>, the derivative with
+respect to the energy is the negated residual, which is why <code>_param_grads</code> gets
+<code>-d_pos</code> and <code>-d_neg</code>. The bias has its own gradient, the sum of both residuals,
+because it is not inside <span class="math inline">\(E\)</span> and cannot be reached by the chain rule.</p>
+<p>Sampling mirrors (6) and adds the annealed branch and the label:</p>
+<pre class="highlight"><code>        <span class="k">if</span> <span class="n">anneal</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">anneal</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">CONFIG</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">variant</span><span class="p">][</span><span class="s2">"anneal"</span><span class="p">])</span>
+        <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+        <span class="n">x</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">width</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">n</span><span class="p">),</span> <span class="n">DIM</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">anneal</span><span class="p">:</span>
+            <span class="n">half</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">steps</span> <span class="o">//</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">steps</span><span class="p">):</span>
+                <span class="n">temp</span> <span class="o">=</span> <span class="mf">4.0</span> <span class="o">-</span> <span class="mf">3.0</span> <span class="o">*</span> <span class="nb">min</span><span class="p">(</span><span class="n">i</span> <span class="o">/</span> <span class="n">half</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
+                <span class="n">x</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_langevin</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">eps</span><span class="p">,</span> <span class="n">rng</span><span class="p">,</span> <span class="n">temp</span><span class="p">,</span> <span class="n">label</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">x</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_langevin</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">steps</span><span class="p">,</span> <span class="n">eps</span><span class="p">,</span> <span class="n">rng</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="n">label</span><span class="p">)</span>
+</code></pre>
+<p>The temperature reaches 1 at the halfway point and stays there, so the last half
+of the budget is a cold chain that settles into modes rather than jumping
+between them.</p>
+<p>Finally, the metric that turns samples into a verdict:</p>
+<pre class="highlight"><code><span class="k">def</span><span class="w"> </span><span class="nf">mode_stats</span><span class="p">(</span><span class="n">samples</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">spread</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">SPREAD</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""(covered modes, largest share, mean distance) relative to the centres."""</span>
+    <span class="n">d</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">samples</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">:]</span> <span class="o">-</span> <span class="n">centres</span><span class="p">()[</span><span class="kc">None</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+    <span class="n">near</span> <span class="o">=</span> <span class="n">d</span><span class="o">.</span><span class="n">argmin</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">close</span> <span class="o">=</span> <span class="n">d</span><span class="o">.</span><span class="n">min</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">4.0</span> <span class="o">*</span> <span class="n">spread</span>
+    <span class="n">share</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">bincount</span><span class="p">(</span><span class="n">near</span><span class="p">[</span><span class="n">close</span><span class="p">],</span> <span class="n">minlength</span><span class="o">=</span><span class="n">MODES</span><span class="p">)</span> <span class="o">/</span> <span class="nb">max</span><span class="p">(</span><span class="n">close</span><span class="o">.</span><span class="n">sum</span><span class="p">(),</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="n">covered</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">share</span> <span class="o">&gt;</span> <span class="mf">0.03</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">covered</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">share</span><span class="o">.</span><span class="n">max</span><span class="p">()),</span> <span class="nb">float</span><span class="p">(</span><span class="n">d</span><span class="o">.</span><span class="n">min</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">())</span>
+</code></pre>
+<p><code>close</code> is generous — four spreads — so a point counts as &quot;in a mode&quot; without
+being exactly on its centre, and <code>covered</code> asks for more than 3% of the captured
+mass. Without both guards, a sampler that lands one point near each centre and
+the rest in the void would look perfect.</p>
+<h2 id="complexity">Complexity <a class="header-anchor" href="#complexity">#</a></h2>
+<p>With dimension <span class="math inline">\(D\)</span>, hidden width <span class="math inline">\(H\)</span>, batch <span class="math inline">\(B\)</span>, buffer <span class="math inline">\(K\)</span>, chain length <span class="math inline">\(k\)</span>,
+sampling steps <span class="math inline">\(S\)</span> and <span class="math inline">\(N\)</span> samples:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Quantity</th>
+<th style="text-align:left">Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">parameters</td>
+<td style="text-align:left"><span class="math inline">\(O(DH)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">one energy evaluation</td>
+<td style="text-align:left"><span class="math inline">\(O(DH)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">one training step</td>
+<td style="text-align:left"><span class="math inline">\(O\big(B\,(1+k)\,DH\big)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">memory</td>
+<td style="text-align:left"><span class="math inline">\(O(DH+K D)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">sampling <span class="math inline">\(N\)</span> points</td>
+<td style="text-align:left"><span class="math inline">\(O(N\,S\,DH)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">partition function</td>
+<td style="text-align:left">no general algorithm</td>
+</tr>
+</tbody>
+</table>
+<p>The factor <span class="math inline">\(k\)</span> is the whole story: a fit is <span class="math inline">\(k+1\)</span> forward-backward passes per
+data point per step, so CD-25 costs 26 passes where NCE costs 2. At this size a
+fit is 2500 steps of 256 data points and 256 particles with 25 chain steps, and
+the demo runs five of them plus a four-point persistence sweep.</p>
+<h2 id="failure-modes">Failure modes <a class="header-anchor" href="#failure-modes">#</a></h2>
+<p><strong>Chains without memory learn nothing.</strong> Reset the buffer every step and the
+negatives are independent noise samples: the model is trained to separate data
+from a fixed wide Gaussian and never to shape the space between modes. The
+sweep, at 1200 steps per fit:</p>
+<pre class="highlight"><code>  reinit    cos modes   dist
+    0.00  0.811     8  0.584
+    0.05  0.780     8  0.506
+    0.50  0.158     3  1.238
+    1.00  0.103     0  1.572
+</code></pre>
+<p>At a 50% reset rate only three modes survive; at 100% the sampler covers nothing
+and the score is nearly uncorrelated with the truth. Persistence is not a
+tuning detail, it is the mechanism.</p>
+<p><strong>The score is smooth where the truth is steep.</strong> Cosine with the exact score,
+by radius:</p>
+<pre class="highlight"><code>  variant                  0.5   1.0   1.5   2.0   2.6
+  ebm                    0.961 0.883 0.573 0.597 0.870
+  contrastive_divergence 0.963 0.892 0.621 0.665 0.821
+  langevin               0.801 0.796 0.430 0.542 0.844
+  jem                    0.892 0.902 0.701 0.804 0.917
+  noise_contrastive      0.965 0.914 0.597 0.740 0.840
+</code></pre>
+<p>Radius <span class="math inline">\(1.5\)</span> is the rim between the origin and the modes. The true field there
+still points outward, but with a large tangential component toward the nearest
+modes, and it is steep: an average magnitude of <span class="math inline">\(43\)</span>. Every variant drops to
+<span class="math inline">\(0.43\)</span>–<span class="math inline">\(0.70\)</span> on the rim while staying above <span class="math inline">\(0.80\)</span> near the origin and beyond
+the ring. The radial profile of the <code>ebm</code> fit shows which half of that is a
+direction problem and which is a scale problem:</p>
+<pre class="highlight"><code>     r     true    model   |true|  |model|
+   0.5   100.29    22.90   103.75    23.03
+   1.0    65.64    12.28    71.94    12.40
+   1.5    30.94     1.39    42.89     4.84
+   2.0    -3.78    -4.38    26.66     8.79
+   2.6   -45.44    -9.05    54.18    12.02
+</code></pre>
+<p>Both columns change sign at the ring, so the topology is right. What the model
+cannot reproduce is the steepness of a Gaussian tail: a smooth energy with 64
+tanh units fits the valley floors and the quadratic rise beyond the ring, and
+interpolates across the rim with a gradient an order of magnitude too small.
+Nothing in maximum likelihood punishes that directly — the likelihood only sees
+where the samples are — which is exactly why the score is the honest diagnostic
+and the likelihood is not.</p>
+<p><strong>CD's negatives are too local.</strong> The short chain from data never reaches the
+gaps, so the energy is fitted near the data and extrapolated elsewhere. It wins
+on distance to a mode centre (<span class="math inline">\(0.250\)</span>) and loses on calibration (<span class="math inline">\(0.614\)</span>), and
+the gap it recovers (<span class="math inline">\(42.9\)</span> of <span class="math inline">\(136.8\)</span>) is mostly the quadratic floor rather than
+the ring.</p>
+<p><strong>NCE only knows where the noise is.</strong> The Gaussian <span class="math inline">\(q\)</span> with <span class="math inline">\(\sigma_q=3\)</span> covers
+the ring and the rim, which is why its correlation is the best (<span class="math inline">\(0.830\)</span>), but
+the far tails are unconstrained and the classifier can separate the two
+distributions without shaping the energy in detail. Its samples are the furthest
+from the modes (<span class="math inline">\(0.489\)</span>), and its gap (<span class="math inline">\(13.2\)</span>) is no better than the MCMC
+variants'. Choosing <span class="math inline">\(q\)</span> is choosing which part of the density you care about.</p>
+<p><strong>Tempering buys mixing and pays in bias.</strong> The annealed variant is the weakest
+on score cosine (<span class="math inline">\(0.727\)</span>) even though its sampler reaches all eight modes. The
+negatives are effectively drawn from a sequence of flatter distributions, so the
+model is fitted to a blurred version of the target. In two dimensions, where a
+cold chain crosses the barrier anyway, that is a pure loss; in high dimensions
+it is often the only way to move at all.</p>
+<p><strong>JEM's energy is only as calibrated as its classifier.</strong> Accuracy is perfect
+and conditional samples are pure, yet the energy correlation is <span class="math inline">\(0.489\)</span>: the
+head's logits are trained to rank classes, not to measure altitude, and the
+marginal term is a weaker signal than 8-way cross-entropy. The demo also adds
+the cross-entropy and marginal gradients on top of each other, which the paper
+handles by writing one joint objective; double-counting the positive phase is a
+known source of instability in JEM training.</p>
+<p><strong>An energy that is not coercive has no density.</strong> Without the quadratic floor,
+<span class="math inline">\(e^{-E}\)</span> need not be integrable and <span class="math inline">\(Z\)</span> can be infinite. The demo enforces
+coercivity by construction rather than by a penalty, which is the simplest fix
+and the reason <code>L</code> starts at <span class="math inline">\(0.5I\)</span> instead of at zero.</p>
+<p><strong>A fixed step size is a hidden assumption.</strong> Langevin diverges if <span class="math inline">\(\varepsilon\)</span>
+is large relative to the curvature, so the code clips the gradient and the
+position. That keeps the demo stable and biases the sampler in the steep regions
+— exactly the walls between modes. Adaptive step sizes and preconditioning are
+the standard replies, and both add state to the sampler.</p>
+<p><strong>There is no likelihood to report.</strong> With <span class="math inline">\(Z\)</span> unavailable, evaluation is
+indirect: sample statistics, comparisons against a known ground truth (only
+possible on synthetic data), or downstream tasks. On images this is why EBMs are
+judged by FID-like scores and by whether their samples can be distinguished from
+data, not by a number that means &quot;nats&quot;.</p>
+<h2 id="applications">Applications <a class="header-anchor" href="#applications">#</a></h2>
+<ul>
+<li><strong>Anomaly and out-of-distribution detection.</strong> Energy is a scalar score for
+&quot;how much does this input cost?&quot;, available without a likelihood and often
+better behaved than a softmax confidence. JEM's head gives the class and the
+energy at once, so OOD detection comes for free with classification.</li>
+<li><strong>Composition and constraints.</strong> Sums of energies multiply densities, so
+&quot;a face <em>and</em> glasses&quot; is <span class="math inline">\(E_{\text{face}}+E_{\text{glasses}}\)</span>, and a hard
+constraint is an indicator with energy zero inside and infinity outside.
+Nothing has to be retrained; this is the property diffusion guidance
+approximates with gradients.</li>
+<li><strong>Structured prediction.</strong> Score a whole output — a parse, a molecule, a
+trajectory — and pick the minimum-energy candidate. The model never needs to
+normalise over the combinatorial space.</li>
+<li><strong>Verifiers for generators.</strong> An EBM trained on data can rerank samples from a
+fast generator, which is cheaper than making the generator perfect.</li>
+<li><strong>The ancestor of diffusion.</strong> A diffusion model is trained to approximate
+<span class="math inline">\(\nabla\log p_t\)</span> at every noise level, and its sampler is the same Langevin
+and probability-flow machinery. An EBM is what you get if you insist that the
+score come from one density at every level.</li>
+<li><strong>Boltzmann machines and NCE in language models.</strong> Restricting the energy to
+pairwise terms gives the Boltzmann machine family; replacing the partition
+function with a logistic classifier is NCE, still used to approximate softmax
+over large vocabularies.</li>
+</ul>
+<h2 id="references">References <a class="header-anchor" href="#references">#</a></h2>
+<ul>
+<li>Ackley, Hinton &amp; Sejnowski, <em>A learning algorithm for Boltzmann machines</em>,
+Cognitive Science, 1985.</li>
+<li>Hinton, <em>Training products of experts by minimizing contrastive divergence</em>,
+Neural Computation, 2002.</li>
+<li>Teh, Welling, Osindero &amp; Hinton, <em>Energy-based models for sparse overcomplete
+representations</em>, JMLR, 2003.</li>
+<li>Hyvärinen, <em>Estimation of non-normalized statistical models by score
+matching</em>, JMLR, 2005.</li>
+<li>LeCun, Chopra, Hadsell, Ranzato &amp; Huang, <em>A tutorial on energy-based
+learning</em>, 2006.</li>
+<li>Tieleman, <em>Training restricted Boltzmann machines using approximations to the
+likelihood gradient</em>, ICML, 2008.</li>
+<li>Gutmann &amp; Hyvärinen, <em>Noise-contrastive estimation: a new estimation principle
+for unnormalized statistical models</em>, AISTATS, 2010.</li>
+<li>Song &amp; Ermon, <em>Generative modeling by estimating gradients of the data
+distribution</em>, NeurIPS, 2019.</li>
+<li>Du &amp; Mordatch, <em>Implicit generation and modeling with energy based models</em>,
+NeurIPS, 2019.</li>
+<li>Nijkamp, Hill, Zhu &amp; Wu, <em>Learning non-convergent non-persistent short-run MCMC
+toward MLE and its equivalence to adversarial training</em>, NeurIPS, 2019.</li>
+<li>Grathwohl, Wang, Jacobsen, Duvenaud, Norouzi &amp; Swersky, <em>Your classifier is
+secretly an energy based model and you should treat it like one</em>, ICLR, 2020.</li>
+</ul>
+</div><nav class="pager" aria-label="Pagination"><a class="prev" href="autoregressive_gen.html"><small>Previous</small><span>Autoregressive generation</span></a><a class="next" href="flow_matching.html"><small>Next</small><span>Flow matching</span></a></nav></div><aside class="layout__rail" aria-label="Section"><div class="rail-inner"><p class="rail-title">14 · Generative models</p><ul class="rail-list"><li><a href="vae.html"><span class="tick">✓</span><span>Variational autoencoder</span></a></li><li><a href="gan.html"><span class="tick">✓</span><span>GAN</span></a></li><li><a href="diffusion.html"><span class="tick">✓</span><span>Diffusion (DDPM)</span></a></li><li><a href="wgan.html"><span class="tick">✓</span><span>Wasserstein GAN</span></a></li><li><a href="ddim.html"><span class="tick">✓</span><span>DDIM</span></a></li><li><a href="guidance.html"><span class="tick">✓</span><span>Guidance</span></a></li><li><a href="flows.html"><span class="tick">✓</span><span>Normalising flows</span></a></li><li><a href="vq_vae.html"><span class="tick">✓</span><span>VQ-VAE</span></a></li><li><a href="beta_vae.html"><span class="tick">✓</span><span>Beta-VAE</span></a></li><li><a href="score_sde.html"><span class="tick">✓</span><span>Score-based models</span></a></li><li><a href="autoregressive_gen.html"><span class="tick">✓</span><span>Autoregressive generation</span></a></li><li><a href="energy_based.html" aria-current="page"><span class="tick">✓</span><span>Energy-based models</span></a></li><li><a href="flow_matching.html"><span class="tick">✓</span><span>Flow matching</span></a></li></ul><div class="rail-sub"><p class="rail-title">Chapters</p><ul class="rail-list"><li><a href="../13-training/index.html"><span class="jump">← 13 · Training</span></a></li><li><a href="../15-graphs/index.html"><span class="jump">15 · Graphs&nbsp;→</span></a></li></ul></div><div class="rail-sub rail-toc"><p class="rail-title">On this page</p><ul class="rail-list"><li class="lvl2"><a href="#intuition">Intuition</a></li><li class="lvl2"><a href="#variants">Variants</a></li><li class="lvl2"><a href="#derivation">Derivation</a></li><li class="lvl3"><a href="#the-likelihood-gradient-needs-no-partition-function">The likelihood gradient needs no partition function</a></li><li class="lvl3"><a href="#langevin-dynamics">Langevin dynamics</a></li><li class="lvl3"><a href="#cd--and-what-the-bias-looks-like">CD-k and what the bias looks like</a></li><li class="lvl3"><a href="#noise-contrastive-estimation">Noise-contrastive estimation</a></li><li class="lvl3"><a href="#jem">JEM</a></li><li class="lvl3"><a href="#why-an-ebm-is-a-score-model-with-a-promise">Why an EBM is a score model with a promise</a></li><li class="lvl3"><a href="#what-is-identifiable">What is identifiable</a></li><li class="lvl2"><a href="#code-walkthrough">Code walkthrough</a></li><li class="lvl2"><a href="#complexity">Complexity</a></li><li class="lvl2"><a href="#failure-modes">Failure modes</a></li><li class="lvl2"><a href="#applications">Applications</a></li><li class="lvl2"><a href="#references">References</a></li></ul></div></div></aside></div>
+</main>
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <span>MLAtoms · MIT · built from Markdown</span>
+    <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/14-generative/energy_based.md">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../index.html">Home</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js?v=c30b083d" defer></script>
+</body>
+</html>
