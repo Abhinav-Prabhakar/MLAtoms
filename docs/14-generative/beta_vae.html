@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beta-VAE · MLAtoms</title>
+<meta name="description" content="Disentanglement pressure and its decomposition. A VAE&#x27;s posterior is already diagonal: every latent coordinate has its own mean and variance. Nothing in the…">
+<meta name="author" content="Abhinav Prabhakar">
+<meta name="generator" content="tools/site.py">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0e10" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://abhinav-prabhakar.github.io/MLAtoms/14-generative/beta_vae.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="sitemap" href="../sitemap.xml" type="application/xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MLAtoms">
+<meta property="og:title" content="Beta-VAE">
+<meta property="og:description" content="Disentanglement pressure and its decomposition. A VAE&#x27;s posterior is already diagonal: every latent coordinate has its own mean and variance. Nothing in the…">
+<meta property="og:url" content="https://abhinav-prabhakar.github.io/MLAtoms/14-generative/beta_vae.html">
+<meta property="og:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MLAtoms — the periodic table of machine learning">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Beta-VAE">
+<meta name="twitter:description" content="Disentanglement pressure and its decomposition. A VAE&#x27;s posterior is already diagonal: every latent coordinate has its own mean and variance. Nothing in the…">
+<meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta name="twitter:image:alt" content="The MLAtoms wordmark and tagline">
+<script type="application/ld+json">{"@type": "TechArticle", "headline": "Beta-VAE", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/14-generative/beta_vae.html", "description": "Disentanglement pressure and its decomposition. A VAE's posterior is already diagonal: every latent coordinate has its own mean and variance. Nothing in the\u2026", "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
+<link rel="stylesheet" href="../assets/style.css?v=c30b083d">
+<script>
+  try {
+    var t = localStorage.getItem("mlatoms-theme");
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+<script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]],displayMath:[["\\[","\\]"]] ,tags:"none",processEscapes:true},options:{skipHtmlTags:["script","noscript","style","textarea","pre","code"]},svg:{fontCache:"global"}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+</head>
+<body data-root="../">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="../index.html">
+      <img src="../assets/favicon.svg" alt="" width="22" height="22">
+      <span>MLAtoms</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html#contents" aria-current="page">Chapters</a><a href="../docs/index.html">Docs</a><a href="https://github.com/Abhinav-Prabhakar/MLAtoms">GitHub</a></nav>
+    <button class="icon-btn" type="button" data-search-open aria-label="Search">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg></span>
+      <span class="icon-btn__label">Search</span>
+      <kbd class="search-key">/</kbd>
+    </button>
+    <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg></span>
+    </button>
+  </div>
+</header>
+<dialog class="search" aria-label="Search MLAtoms">
+  <form class="search__form" method="dialog" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>
+    <input type="search" name="q" placeholder="Search atoms, variants, chapters…" autocomplete="off" spellcheck="false" aria-label="Search query">
+    <kbd class="search-key">esc</kbd>
+  </form>
+  <ul class="search__results"></ul>
+  <p class="search__status search__hint">Type to search atoms, variants, chapters and docs.</p>
+</dialog>
+<main id="main" class="shell">
+<div class="layout"><div><div class="prose"><p class="page-meta"><a href="index.html">14 · Generative models</a><span class="page-meta__sep">/</span><span class="pill pill--t3">tier 3</span><span class="page-meta__sep">/</span><span>4 variants</span><span class="page-meta__sep">/</span><a href="beta_vae.py.html">source</a></p><h1>β-VAE — paying for independence</h1>
+<p>A VAE's posterior is already diagonal: every latent coordinate has its own mean
+and variance. Nothing in the reconstruction term stops the encoder from writing
+<em>factor 1</em> into two coordinates at once, or from mixing factors inside one
+coordinate. The only term that objects is the KL to <span class="math inline">\(\mathcal{N}(0,I)\)</span>, and it
+objects only weakly.</p>
+<p>β-VAE turns up the volume on that single term: multiply the KL by <span class="math inline">\(\beta>1\)</span>.
+On the three-factor data below, <span class="math inline">\(\beta=8\)</span> moves the disentanglement gap from
+<span class="math inline">\(0.56/0.83/0.54\)</span> at <span class="math inline">\(\beta=1\)</span> to <span class="math inline">\(0.67/0.89/0.79\)</span>, and costs <span class="math inline">\(4.5\times\)</span> the
+reconstruction error (<span class="math inline">\(0.72\)</span> versus <span class="math inline">\(0.16\)</span> times the noise floor). <span class="math inline">\(\beta=16\)</span>
+goes further and breaks the model: reconstruction passes the floor and the gaps
+collapse.</p>
+<p>So β is doing three jobs with one knob. This atom implements the knob and the
+three refutations of it, then measures which part of the price each one refunds:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">variant</th>
+<th style="text-align:left">one line</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>beta</code></td>
+<td style="text-align:left">one <span class="math inline">\(\beta\)</span> on the whole KL term</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>beta_tc</code></td>
+<td style="text-align:left">separate weights on the index code, total correlation, dimension KL</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>factor_vae</code></td>
+<td style="text-align:left">total correlation estimated by a discriminator</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>dip_vae</code></td>
+<td style="text-align:left">a penalty on the aggregate covariance instead of the KL</td>
+</tr>
+</tbody>
+</table>
+<p>The headline result of the demo: <code>beta_tc</code> reaches gaps <span class="math inline">\(0.77/0.96/0.91\)</span> at
+<span class="math inline">\(0.25\)</span> times the floor, where <code>beta</code> needs <span class="math inline">\(0.72\)</span> times the floor for worse
+gaps.</p>
+<h2 id="intuition">Intuition <a class="header-anchor" href="#intuition">#</a></h2>
+<p>Any invertible linear map of the factors reconstructs just as well.</p>
+<pre class="highlight"><code>   factors f            latent z = A f              decoder
+   f1 ─┐                                    ┌──► f1
+       ├─► rotation / shear / rescale ──────┤
+   f2 ─┘                                    └──► f2
+</code></pre>
+<p>If the decoder is a network, it can undo any smooth invertible mixing, and it
+will use the first mixing it finds. Reconstruction is therefore blind to the
+orientation of the latent space. The prior is the only term in the objective
+that is not blind: <span class="math inline">\(\mathcal{N}(0,I)\)</span> has a preferred basis, and a latent cloud
+that is rotated by 45° pays for the rotation in KL.</p>
+<p>That is the entire mechanism. &quot;Disentanglement&quot; is not a property the model
+discovers about the world; it is the cheapest way to satisfy a factorised prior
+when the data really does have independent factors.</p>
+<p>The cost is a bottleneck. Shape the KL as
+<span class="math inline">\(\mathrm{KL} = I(z;x) + \mathrm{TC}(z) + \sum_j \mathrm{KL}(q_j\|p_j)\)</span> and
+<span class="math inline">\(\beta>1\)</span> charges <span class="math inline">\(8\times\)</span> for every nat the latent keeps, whether that nat is
+useful for reconstruction or not. The optimum is a narrower latent, and the
+information the model drops first is the information that costs the most per
+nat — the coupled part. Two coordinates each holding one factor are cheap; one
+coordinate holding a mixture of both is expensive.</p>
+<pre class="highlight"><code>   beta = 1                         beta = 8
+   z1 = 0.7 f1 + 0.7 f2             z1 = f1
+   z2 = 0.7 f1 - 0.7 f2             z2 = f2
+   both coords depend on both       one coord per factor
+   KL price: 2 correlated dims      KL price: 2 independent dims
+</code></pre>
+<p>The failure is the same mechanism overshooting. At <span class="math inline">\(\beta=16\)</span> the encoder keeps
+less than the three factors need, the decoder can no longer tell which cell it
+is in, and reconstruction crosses the <span class="math inline">\(3\sigma^2\)</span> floor. The gaps fall because
+the remaining latent dimensions are noise: a factor has no best dimension if the
+model barely represents it.</p>
+<h2 id="variants">Variants <a class="header-anchor" href="#variants">#</a></h2>
+<p>All four use the same encoder, decoder, data and optimiser. They differ only in
+which term is added to the gradient of <span class="math inline">\(z\)</span>.</p>
+<h3 id="beta"><code>beta</code> <a class="header-anchor" href="#beta">#</a></h3>
+<p>One weight on the whole KL, the original Higgins et al. objective. Cheapest to
+tune (one number), cheapest to run (no extra term), and the right default when
+the latent is small and the data is genuinely factorised. Its weakness is the
+one measured below: the single knob cannot tell useful information from
+dependent information, so raising it to fix entanglement costs reconstruction
+linearly.</p>
+<h3 id="beta_tc"><code>beta_tc</code> <a class="header-anchor" href="#beta_tc">#</a></h3>
+<p>Chen et al.'s decomposition, with three weights
+<span class="math inline">\(\alpha,\beta,\gamma\)</span> on the index code, the total correlation and the
+dimension-wise KL. The code defaults to <span class="math inline">\(\alpha=\gamma=1\)</span>, <span class="math inline">\(\beta_{\mathrm{TC}}=8\)</span>.
+This is the variant to pick when reconstruction quality is the product: the same
+entanglement at a third of the error. It is the most expensive per step, because
+each term needs an <span class="math inline">\(n\times n\)</span> table of mixture responsibilities.</p>
+<h3 id="factor_vae"><code>factor_vae</code> <a class="header-anchor" href="#factor_vae">#</a></h3>
+<p>Kim &amp; Mnih's estimator. Keep <span class="math inline">\(\beta=1\)</span> and add a discriminator trained to tell
+the aggregate posterior from the product of its marginals; the log-odds it
+reports <em>is</em> the total correlation, and its gradient pushes the encoder to
+reduce it. The advantage is that it needs no density model and no closed form.
+The disadvantage is everything about GANs: a moving target, batch coupling (the
+&quot;product of marginals&quot; is built by shuffling columns <em>within a minibatch</em>), and
+a floor of chance-level accuracy once the job is done, which makes the estimate
+uninformative exactly where you would like to check it.</p>
+<h3 id="dip_vae"><code>dip_vae</code> <a class="header-anchor" href="#dip_vae">#</a></h3>
+<p>Kumar et al.'s penalty. Skip the KL decomposition and punish the aggregate
+covariance directly:
+<span class="math inline">\(\lambda\|\mathrm{Cov}(z)-I\|_F^2\)</span>. It is one matrix product, has no batch-size
+bias, and it demonstrably decorrelates the latents — off-diagonal mass drops
+from <span class="math inline">\(0.659\)</span> to <span class="math inline">\(0.142\)</span>. It also demonstrably does not disentangle them: total
+correlation rises from <span class="math inline">\(5.47\)</span> to <span class="math inline">\(7.05\)</span> and the gaps fall to <span class="math inline">\(0.12/0.30/0.13\)</span>.
+Covariance is the second moment, and independence is not a statement about
+second moments. Keep it when &quot;axis-aligned&quot; is all you need, as in a controller
+with one knob per factor, and never report its result as disentanglement.</p>
+<h2 id="derivation">Derivation <a class="header-anchor" href="#derivation">#</a></h2>
+<h3 id="the-objective">The objective <a class="header-anchor" href="#the-objective">#</a></h3>
+<div class="math block">
+\[\mathcal{L}=\mathbb{E}_{q(z|x)}\big[\log p(x|z)\big]
+  -\beta\,\mathrm{KL}\big(q(z|x)\,\|\,p(z)\big),\qquad p(z)=\mathcal{N}(0,I)
+  \qquad (1)\]
+</div>
+<p>With a diagonal Gaussian posterior <span class="math inline">\(q(z|x)=\mathcal{N}(\mu,\mathrm{diag}\,\sigma^2)\)</span>
+the KL is closed form:</p>
+<div class="math block">
+\[\mathrm{KL}=\tfrac12\sum_j\Big(\mu_j^2+\sigma_j^2-\log\sigma_j^2-1\Big)
+  \qquad (2)\]
+</div>
+<p>and the reparameterisation <span class="math inline">\(z=\mu+\sigma\odot\varepsilon\)</span>,
+<span class="math inline">\(\varepsilon\sim\mathcal{N}(0,I)\)</span>, carries the gradient to <span class="math inline">\(\mu\)</span> and
+<span class="math inline">\(\log\sigma^2\)</span>:</p>
+<div class="math block">
+\[\frac{\partial\,\mathrm{KL}}{\partial\mu_j}=\mu_j,\qquad
+  \frac{\partial\,\mathrm{KL}}{\partial\log\sigma_j^2}
+  =\tfrac12\big(\sigma_j^2-1\big) \qquad (3)\]
+</div>
+<h3 id="the-aggregate-decomposition">The aggregate decomposition <a class="header-anchor" href="#the-aggregate-decomposition">#</a></h3>
+<p>Equation (2) is a <em>per-sample</em> KL. The quantity that governs independence is the
+KL of the <em>aggregate</em> posterior <span class="math inline">\(q(z)=\mathbb{E}_{p_{\mathrm{data}}}[q(z|x)]\)</span>,
+and it splits into three interpretable pieces:</p>
+<div class="math block">
+\[\mathbb{E}_{p_{\mathrm{data}}}\big[\mathrm{KL}(q(z|x)\|p(z))\big]
+  =I(z;x)+\mathrm{TC}(z)+\sum_j\mathrm{KL}\big(q_j(z_j)\|p_j(z_j)\big)
+  \qquad (4)\]
+</div>
+<p>with</p>
+<div class="math block">
+\[I(z;x)=\mathbb{E}\Big[\log\frac{q(z|x)}{q(z)}\Big],\qquad
+  \mathrm{TC}(z)=\mathbb{E}_{q(z)}\Big[\log\frac{q(z)}{\prod_j q_j(z_j)}\Big]
+  \qquad (5)\]
+</div>
+<p><span class="math inline">\(I\)</span> is the information the latent keeps about the input; <span class="math inline">\(\mathrm{TC}\)</span> is the
+information the coordinates share with each other and is zero exactly when they
+are independent; the last term is the price of each marginal not being
+<span class="math inline">\(\mathcal{N}(0,1)\)</span>. β-VAE charges <span class="math inline">\(\beta\)</span> for all three. β-TCVAE charges
+<span class="math inline">\(\alpha,\beta,\gamma\)</span> separately, and the default choice <span class="math inline">\(\gamma=1\)</span> keeps the
+marginals honest while <span class="math inline">\(\beta=8\)</span> squeezes only the coupling.</p>
+<p>The demo verifies (4) numerically on the trained models: the three estimates sum
+to the closed-form mean KL within <span class="math inline">\(0.8\%\)</span> on 1024 latents, for all four
+variants. That check is what makes the terms trustworthy as diagnostics rather
+than as decoration.</p>
+<h3 id="why-the-per-sample-kl-cannot-see-coupling">Why the per-sample KL cannot see coupling <a class="header-anchor" href="#why-the-per-sample-kl-cannot-see-coupling">#</a></h3>
+<p>Here is the reason β must act on the aggregate and not on (2). Write the
+per-sample KL for a diagonal posterior and a diagonal prior. Both factorise
+over coordinates, so the sum has no cross term — it is structurally incapable of
+noticing that coordinate 1 and coordinate 2 are correlated <em>across samples</em>.
+Coupling lives in the aggregate, not in any single posterior.</p>
+<p>For a concrete version, take a joint Gaussian <span class="math inline">\(\mathcal{N}(0,\Sigma)\)</span>:</p>
+<div class="math block">
+\[\mathrm{KL}\big(\mathcal{N}(0,\Sigma)\|\mathcal{N}(0,I)\big)
+  =\tfrac12\big(\mathrm{tr}\,\Sigma-\log\det\Sigma-d\big)\ \ge\ 0
+  \qquad (6)\]
+</div>
+<p>With unit variances the trace is fixed at <span class="math inline">\(d\)</span>, so the whole penalty is the
+log-determinant, and it is zero exactly when <span class="math inline">\(\Sigma\)</span> is diagonal. The demo
+checks this on a <span class="math inline">\(2\times2\)</span> pair: the identity gives <span class="math inline">\(0.00000\)</span> and a correlated
+matrix with the same trace gives <span class="math inline">\(0.36698\)</span>.
+A rotation therefore costs KL even though it reconstructs perfectly, which is
+the pressure that produces disentanglement.</p>
+<h3 id="what-the-code-adds-to-the-gradient-of-z">What the code adds to the gradient of z <a class="header-anchor" href="#what-the-code-adds-to-the-gradient-of-z">#</a></h3>
+<p>The parameter path is not differentiated through the aggregate. The Gaussian
+part of <span class="math inline">\(I\)</span> is exactly the per-sample KL, so it is applied directly to <span class="math inline">\(\mu\)</span> and
+<span class="math inline">\(\log\sigma^2\)</span> by (3), weighted by <span class="math inline">\(\alpha\)</span> and <span class="math inline">\(\gamma\)</span>; the reconstruction
+gradient alone supplies <span class="math inline">\(dz\)</span>. What remains to append to <span class="math inline">\(dz\)</span> is the aggregate
+correction, with every mixture component held fixed while the sample moves:</p>
+<div class="math block">
+\[\Delta z=-\alpha\nabla_z\log\hat q(z)+\beta\nabla_z\mathrm{TC}
+   +\gamma\sum_j\nabla_z\log\hat q_j(z_j) \qquad (7)\]
+</div>
+<p>Since
+<span class="math inline">\(\nabla_z\mathrm{TC}=\nabla_z\log\hat q(z)-\sum_j\nabla_z\log\hat q_j(z_j)\)</span>,
+the two mixture terms collapse to</p>
+<div class="math block">
+\[\Delta z=(\beta-\alpha)\,\nabla_z\log\hat q(z)
+  +(\gamma-\beta)\sum_j\nabla_z\log\hat q_j(z_j) \qquad (8)\]
+</div>
+<p>which is exactly the two lines in <code>fit</code>. Two approximations are being made here,
+and they are worth stating. The components are frozen, so this is a score
+function rather than the full derivative — the reference implementation
+backpropagates through the pairwise density table and moves the component means
+with the sample. And the exact gradient of <span class="math inline">\(I\)</span> would also contribute the
+Gaussian score <span class="math inline">\(-(z-\mu)/\sigma^2\)</span>, which is deliberately absent: that term is
+the per-sample KL already applied to the parameters. The demo checks the mixture
+scores themselves against central differences and gets <span class="math inline">\(3\times10^{-9}\)</span> and
+<span class="math inline">\(1\times10^{-7}\)</span>.</p>
+<h3 id="factorvae-tc-as-a-density-ratio">FactorVAE: TC as a density ratio <a class="header-anchor" href="#factorvae-tc-as-a-density-ratio">#</a></h3>
+<p>The ratio inside (5) is a likelihood ratio between two distributions of the same
+variable, so a classifier can estimate it. Train <span class="math inline">\(D\)</span> to separate
+<span class="math inline">\(z\sim q(z)\)</span> from <span class="math inline">\(z\sim\prod_j q_j(z_j)\)</span>; at the optimum</p>
+<div class="math block">
+\[\log\frac{q(z)}{\prod_j q_j(z_j)}
+  =\log\frac{D(z)}{1-D(z)} \qquad (9)\]
+</div>
+<p>and therefore the TC is the expected log-odds of the real samples. The
+discriminator's loss is the usual Bernoulli cross-entropy,</p>
+<div class="math block">
+\[\mathcal{L}_D=-\mathbb{E}_{q(z)}\big[\log D(z)\big]
+  -\mathbb{E}_{\bar q(z)}\big[\log(1-D(z))\big],\qquad
+  \bar q(z)=\prod_j q_j(z_j) \qquad (10)\]
+</div>
+<p>and <span class="math inline">\(\bar q\)</span> is sampled by shuffling each column independently — a permutation
+within the minibatch, which preserves every marginal and destroys every
+dependence.</p>
+<h3 id="dip-second-moments-only">DIP: second moments only <a class="header-anchor" href="#dip-second-moments-only">#</a></h3>
+<p>The covariance penalty replaces the KL entirely:</p>
+<div class="math block">
+\[\Omega=\big\|\mathrm{Cov}_{p_{\mathrm{data}}}(z)-I\big\|_F^2 \qquad (11)\]
+</div>
+<p>and its gradient is a single matrix product. With
+<span class="math inline">\(A=\mathrm{Cov}(z)-I\)</span> and centred latents,</p>
+<div class="math block">
+\[\frac{\partial\Omega}{\partial z_{ij}}
+  =\frac{4}{n}\big((z-\bar z)A\big)_{ij} \qquad (12)\]
+</div>
+<p>Equation (11) is zero for any distribution with identity covariance — including
+one whose coordinates are strongly dependent through higher moments, or through
+the tails. That is not a technicality; the demo produces a model where <span class="math inline">\(\Omega\)</span>
+falls by <span class="math inline">\(78\%\)</span> while TC rises by <span class="math inline">\(29\%\)</span>.</p>
+<h2 id="code-walkthrough">Code walkthrough <a class="header-anchor" href="#code-walkthrough">#</a></h2>
+<h3 id="the-data">The data <a class="header-anchor" href="#the-data">#</a></h3>
+<p>Three factors, four levels each, no correlation between them by construction:</p>
+<pre class="highlight"><code>    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+    <span class="n">grid</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">stack</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">meshgrid</span><span class="p">(</span><span class="o">*</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">LEVELS</span><span class="p">)]</span> <span class="o">*</span> <span class="n">DIM</span><span class="p">,</span> <span class="n">indexing</span><span class="o">=</span><span class="s2">"ij"</span><span class="p">),</span>
+                    <span class="n">axis</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">DIM</span><span class="p">)</span>
+    <span class="n">f</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">repeat</span><span class="p">(</span><span class="n">grid</span><span class="p">,</span> <span class="n">per_level</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="n">f</span> <span class="o">=</span> <span class="n">f</span><span class="p">[</span><span class="n">rng</span><span class="o">.</span><span class="n">permutation</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">f</span><span class="p">))]</span>
+    <span class="n">x</span> <span class="o">=</span> <span class="p">(</span><span class="n">f</span> <span class="o">-</span> <span class="p">(</span><span class="n">LEVELS</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">)</span> <span class="o">*</span> <span class="n">SPACING</span> <span class="o">+</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">NOISE</span><span class="p">,</span> <span class="n">f</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+</code></pre>
+<p><code>f</code> is the ground truth the model never sees, kept only for scoring.
+<code>np.repeat(grid, per_level, axis=0)</code> gives every cell the same number of points,
+so no factor is easier to find than another; a skewed design would let the
+model pass a disentanglement score by learning the marginal frequencies.
+<code>SPACING = 0.9</code> against <code>NOISE = 0.06</code> puts the cells fifteen standard
+deviations apart, so a decoder that knows the cell can reach
+<span class="math inline">\(3\sigma^2 = 0.0108\)</span> and no better. Every reconstruction number in the output is
+divided by that floor.</p>
+<h3 id="the-score">The score <a class="header-anchor" href="#the-score">#</a></h3>
+<p>Disentanglement is measured as the correlation ratio between each latent
+dimension and each factor:</p>
+<pre class="highlight"><code>    <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">z</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]):</span>
+        <span class="n">total</span> <span class="o">=</span> <span class="n">z</span><span class="p">[:,</span> <span class="n">j</span><span class="p">]</span><span class="o">.</span><span class="n">var</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">total</span> <span class="o">&lt;</span> <span class="mf">1e-12</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]):</span>
+            <span class="n">within</span> <span class="o">=</span> <span class="p">[</span><span class="n">z</span><span class="p">[</span><span class="n">f</span><span class="p">[:,</span> <span class="n">k</span><span class="p">]</span> <span class="o">==</span> <span class="n">v</span><span class="p">,</span> <span class="n">j</span><span class="p">]</span><span class="o">.</span><span class="n">var</span><span class="p">()</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">LEVELS</span><span class="p">)</span>
+                      <span class="k">if</span> <span class="p">(</span><span class="n">f</span><span class="p">[:,</span> <span class="n">k</span><span class="p">]</span> <span class="o">==</span> <span class="n">v</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">]</span>
+            <span class="n">out</span><span class="p">[</span><span class="n">j</span><span class="p">,</span> <span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">within</span><span class="p">))</span> <span class="o">/</span> <span class="n">total</span>
+</code></pre>
+<p><span class="math inline">\(\eta^2_{jk}=1-\mathbb{E}_v[\mathrm{Var}(z_j\mid f_k=v)]/\mathrm{Var}(z_j)\)</span> is
+the fraction of dimension <span class="math inline">\(j\)</span>'s variance explained by factor <span class="math inline">\(k\)</span>. It is <span class="math inline">\(1\)</span> when
+<span class="math inline">\(z_j\)</span> is a function of <span class="math inline">\(f_k\)</span> alone, <span class="math inline">\(0\)</span> when it is independent of <span class="math inline">\(f_k\)</span>, and it
+does not assume the relation is linear.</p>
+<pre class="highlight"><code>    <span class="n">best</span> <span class="o">=</span> <span class="n">s</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="n">second</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)[</span><span class="o">-</span><span class="mi">2</span><span class="p">]</span>
+    <span class="n">top</span> <span class="o">=</span> <span class="n">s</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">best</span><span class="p">,</span> <span class="n">best</span> <span class="o">-</span> <span class="n">second</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">top</span><span class="p">)</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">top</span><span class="o">.</span><span class="n">tolist</span><span class="p">()))</span>
+</code></pre>
+<p><code>best</code> says <em>is the factor represented</em>; <code>best - second</code> says <em>is it
+represented by one dimension or smeared over two</em>. The gap is the number this
+atom optimises, because <span class="math inline">\(\eta^2\)</span> alone can be high for a factor written into
+every coordinate. The third value counts collisions — two factors whose best
+dimension is the same one, which no per-factor score can see.</p>
+<h3 id="the-kl-estimator">The KL estimator <a class="header-anchor" href="#the-kl-estimator">#</a></h3>
+<p>The aggregate <span class="math inline">\(q(z)\)</span> is the mixture <span class="math inline">\(\frac1n\sum_m q(z|x_m)\)</span> over the batch.
+<code>kl_terms</code> evaluates all three pieces at the sampled latents:</p>
+<pre class="highlight"><code>    <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">z</span><span class="p">)</span>
+    <span class="n">logc</span> <span class="o">=</span> <span class="n">_log_gauss</span><span class="p">(</span><span class="n">z</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">:],</span> <span class="n">mu</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:],</span> <span class="n">lv</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:])</span>
+    <span class="n">own</span> <span class="o">=</span> <span class="n">logc</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n</span><span class="p">)]</span>
+    <span class="n">logq</span> <span class="o">=</span> <span class="n">_logsumexp</span><span class="p">(</span><span class="n">logc</span><span class="p">)[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">n</span><span class="p">)</span>
+    <span class="n">marg</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">z</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]):</span>
+        <span class="n">d</span> <span class="o">=</span> <span class="n">z</span><span class="p">[:,</span> <span class="n">j</span><span class="p">][:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">-</span> <span class="n">mu</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:,</span> <span class="n">j</span><span class="p">]</span>
+        <span class="n">logc</span> <span class="o">=</span> <span class="o">-</span><span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="n">d</span> <span class="o">**</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="o">-</span><span class="n">lv</span><span class="p">[:,</span> <span class="n">j</span><span class="p">])[</span><span class="kc">None</span><span class="p">]</span> <span class="o">+</span> <span class="n">lv</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:,</span> <span class="n">j</span><span class="p">]</span> <span class="o">+</span> <span class="n">LOG2PI</span><span class="p">)</span>
+        <span class="n">marg</span> <span class="o">=</span> <span class="n">marg</span> <span class="o">+</span> <span class="n">_logsumexp</span><span class="p">(</span><span class="n">logc</span><span class="p">)[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">n</span><span class="p">)</span>
+    <span class="n">index_code</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">own</span> <span class="o">-</span> <span class="n">logq</span><span class="p">))</span>
+    <span class="n">total_corr</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">logq</span> <span class="o">-</span> <span class="n">marg</span><span class="p">))</span>
+</code></pre>
+<p><code>logc</code> is the <span class="math inline">\(n\times n\)</span> table of component densities at the <span class="math inline">\(n\)</span> samples;
+<code>own</code> picks the diagonal, the density of each sample under the component that
+generated it. Subtracting <span class="math inline">\(\log n\)</span> turns a sum into a mean, which is the only
+place the batch size enters. <code>marg</code> repeats the same log-sum-exp one coordinate
+at a time — this is the product of marginals <span class="math inline">\(\prod_j q_j(z_j)\)</span>, and the
+difference <code>logq - marg</code> is the TC of (5).</p>
+<p>The next line is the one that would be wrong in a naive implementation:</p>
+<pre class="highlight"><code>    <span class="n">width</span> <span class="o">=</span> <span class="n">z</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+    <span class="n">dim_kl</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">marg</span> <span class="o">+</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="n">z</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">+</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="n">width</span> <span class="o">*</span> <span class="n">LOG2PI</span><span class="p">))</span>
+</code></pre>
+<p>The <span class="math inline">\(\tfrac12 d\log 2\pi\)</span> constant must use the number of <em>latent dimensions</em>
+(<code>width = z.shape[1]</code>), not the number of data dimensions. Here the two differ
+— six latents for three factors — and using <code>DIM</code> biases the decomposition by
+<span class="math inline">\(2.7\)</span> nats, which is exactly the size of the residual the demo would then
+report. This constant is the difference between &quot;checks out to <span class="math inline">\(0.8\%\)</span>&quot; and
+&quot;checks out to nothing&quot;.</p>
+<h3 id="the-training-step">The training step <a class="header-anchor" href="#the-training-step">#</a></h3>
+<p>One branch per variant, all of them corrections to the same <code>dz</code>:</p>
+<pre class="highlight"><code>            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"beta_tc"</span><span class="p">:</span>
+                <span class="n">alpha</span><span class="p">,</span> <span class="n">weight</span><span class="p">,</span> <span class="n">gamma</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">alpha</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">tc</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">gamma</span>
+                <span class="n">dz</span> <span class="o">=</span> <span class="n">dz</span> <span class="o">+</span> <span class="p">(</span><span class="n">weight</span> <span class="o">-</span> <span class="n">alpha</span><span class="p">)</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">logq_grad</span><span class="p">(</span><span class="n">z</span><span class="p">,</span> <span class="n">mu</span><span class="p">,</span> <span class="n">lv</span><span class="p">)</span> <span class="o">/</span> <span class="n">n</span>
+                <span class="n">dz</span> <span class="o">=</span> <span class="n">dz</span> <span class="o">+</span> <span class="p">(</span><span class="n">gamma</span> <span class="o">-</span> <span class="n">weight</span><span class="p">)</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">marginal_grad</span><span class="p">(</span><span class="n">z</span><span class="p">,</span> <span class="n">mu</span><span class="p">,</span> <span class="n">lv</span><span class="p">)</span> <span class="o">/</span> <span class="n">n</span>
+            <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"factor_vae"</span> <span class="ow">and</span> <span class="n">step</span> <span class="o">&gt;=</span> <span class="n">WARMUP</span><span class="p">:</span>
+                <span class="n">dz</span> <span class="o">=</span> <span class="n">dz</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">tc</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">discriminator_grad</span><span class="p">(</span><span class="n">z</span><span class="p">)</span>
+            <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"dip_vae"</span><span class="p">:</span>
+                <span class="n">dz</span> <span class="o">=</span> <span class="n">dz</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">dip_grad</span><span class="p">(</span><span class="n">z</span><span class="p">)</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">lam</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"beta_tc"</span><span class="p">:</span>
+                <span class="n">w_mu</span><span class="p">,</span> <span class="n">w_lv</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">alpha</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">gamma</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">w_mu</span> <span class="o">=</span> <span class="n">w_lv</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">beta</span>
+</code></pre>
+<p>The <code>beta_tc</code> correction is (8). Note that it also changes the parameter
+weights: the mixture terms handle TC, so the closed-form KL is weighted
+<span class="math inline">\(\alpha,\gamma\)</span> and the usual <span class="math inline">\(\beta\)</span> disappears from the parameter path. The
+<code>factor_vae</code> branch waits out <code>WARMUP = 500</code> steps, because a discriminator
+trained on a random encoder learns the wrong thing and its gradient is large.</p>
+<p><code>w_mu</code> and <code>w_lv</code> are the multipliers in (3), applied after the reparameterised
+gradient:</p>
+<pre class="highlight"><code>            <span class="n">dmu</span> <span class="o">=</span> <span class="n">dz</span> <span class="o">+</span> <span class="n">w_mu</span> <span class="o">*</span> <span class="n">mu</span> <span class="o">/</span> <span class="n">n</span>
+            <span class="n">dlv</span> <span class="o">=</span> <span class="n">dz</span> <span class="o">*</span> <span class="n">eps</span> <span class="o">*</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="n">sd</span> <span class="o">+</span> <span class="n">w_lv</span> <span class="o">*</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">lv</span><span class="p">)</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">)</span> <span class="o">/</span> <span class="n">n</span>
+</code></pre>
+<p><code>dz * eps * 0.5 * sd</code> is the chain rule through <span class="math inline">\(z=\mu+\sigma\odot\varepsilon\)</span>
+written in terms of <span class="math inline">\(\log\sigma^2\)</span>: <span class="math inline">\(\partial z/\partial\log\sigma^2
+=\tfrac12\sigma\varepsilon\)</span>. Dropping that <span class="math inline">\(\tfrac12\)</span> still trains, but it
+trains a different objective: the variance half of the KL is doubled, so the
+posterior collapses at half the <span class="math inline">\(\beta\)</span> you thought you set.</p>
+<h3 id="the-mixture-score">The mixture score <a class="header-anchor" href="#the-mixture-score">#</a></h3>
+<p><span class="math inline">\(\nabla_z\log\hat q(z)\)</span> is a responsibility-weighted average of per-component
+scores:</p>
+<pre class="highlight"><code>    <span class="k">def</span><span class="w"> </span><span class="nf">logq_grad</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">z</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">mu</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+                   <span class="n">lv</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""d/dz of log of the aggregate mixture at each row."""</span>
+        <span class="n">w</span> <span class="o">=</span> <span class="n">_responsibilities</span><span class="p">(</span><span class="n">z</span><span class="p">,</span> <span class="n">mu</span><span class="p">,</span> <span class="n">lv</span><span class="p">)</span>
+        <span class="n">score</span> <span class="o">=</span> <span class="o">-</span><span class="p">(</span><span class="n">z</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">:]</span> <span class="o">-</span> <span class="n">mu</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:])</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="o">-</span><span class="n">lv</span><span class="p">)[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:]</span>
+        <span class="k">return</span> <span class="p">(</span><span class="n">w</span><span class="p">[:,</span> <span class="p">:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="n">score</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+</code></pre>
+<p>For a single Gaussian the score is <span class="math inline">\(-(z-\mu)/\sigma^2\)</span>; for the mixture it is
+<span class="math inline">\(\sum_m r_m(z)\,\mathrm{score}_m(z)\)</span> with <span class="math inline">\(r_m\)</span> the posterior responsibility.
+That weight is what makes this a <em>density-ratio</em> gradient and not a
+reconstruction gradient: components whose density is high at <span class="math inline">\(z\)</span> pull hardest.
+It is <span class="math inline">\(O(n^2)\)</span> in the batch for this reason.</p>
+<h3 id="the-marginal-score">The marginal score <a class="header-anchor" href="#the-marginal-score">#</a></h3>
+<p>The same computation, one coordinate at a time, against the marginal mixture:</p>
+<pre class="highlight"><code>    <span class="k">def</span><span class="w"> </span><span class="nf">marginal_grad</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">z</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">mu</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+                       <span class="n">lv</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""d/dz of sum_j log q_j(z_j)."""</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">z</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">latent</span><span class="p">):</span>
+            <span class="n">d</span> <span class="o">=</span> <span class="n">z</span><span class="p">[:,</span> <span class="n">j</span><span class="p">][:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">-</span> <span class="n">mu</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:,</span> <span class="n">j</span><span class="p">]</span>
+            <span class="n">logc</span> <span class="o">=</span> <span class="o">-</span><span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="n">d</span> <span class="o">**</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="o">-</span><span class="n">lv</span><span class="p">[:,</span> <span class="n">j</span><span class="p">])[</span><span class="kc">None</span><span class="p">]</span>
+                           <span class="o">+</span> <span class="n">lv</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:,</span> <span class="n">j</span><span class="p">]</span> <span class="o">+</span> <span class="n">LOG2PI</span><span class="p">)</span>
+            <span class="n">w</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">logc</span> <span class="o">-</span> <span class="n">_logsumexp</span><span class="p">(</span><span class="n">logc</span><span class="p">))</span>
+            <span class="n">out</span><span class="p">[:,</span> <span class="n">j</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">w</span> <span class="o">*</span> <span class="o">-</span><span class="n">d</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="o">-</span><span class="n">lv</span><span class="p">[:,</span> <span class="n">j</span><span class="p">])[</span><span class="kc">None</span><span class="p">])</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">out</span>
+</code></pre>
+<p>Coordinate <span class="math inline">\(j\)</span>'s marginal ignores every other coordinate, so the result is
+diagonal in the latent — each column is computed from one column of <code>mu</code> and
+<code>lv</code>. The difference between this and <code>logq_grad</code> is the total correlation, and
+that difference is the only thing coupling the coordinates in the objective.</p>
+<h3 id="the-discriminator">The discriminator <a class="header-anchor" href="#the-discriminator">#</a></h3>
+<p>Column-wise shuffling builds <span class="math inline">\(\bar q\)</span>; the rest is a binary classifier on
+logits, written with <code>np.logaddexp</code> so nothing overflows:</p>
+<pre class="highlight"><code>    <span class="k">def</span><span class="w"> </span><span class="nf">_discriminator_step</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">z</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">rng</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">Generator</span><span class="p">,</span>
+                            <span class="n">opt</span><span class="p">:</span> <span class="n">_Adam</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">shuffled</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">stack</span><span class="p">([</span><span class="n">z</span><span class="p">[</span><span class="n">rng</span><span class="o">.</span><span class="n">permutation</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">z</span><span class="p">)),</span> <span class="n">j</span><span class="p">]</span>
+                             <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">latent</span><span class="p">)],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">real</span><span class="p">,</span> <span class="n">cache_r</span> <span class="o">=</span> <span class="n">_mlp_forward</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">disc</span><span class="p">,</span> <span class="n">z</span><span class="p">)</span>
+        <span class="n">fake</span><span class="p">,</span> <span class="n">cache_f</span> <span class="o">=</span> <span class="n">_mlp_forward</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">disc</span><span class="p">,</span> <span class="n">shuffled</span><span class="p">)</span>
+        <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">z</span><span class="p">)</span>
+        <span class="n">g_r</span> <span class="o">=</span> <span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="o">-</span><span class="n">real</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">logaddexp</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="o">-</span><span class="n">real</span><span class="p">))</span> <span class="o">/</span> <span class="n">n</span>
+        <span class="n">g_f</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">fake</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">logaddexp</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">fake</span><span class="p">))</span> <span class="o">/</span> <span class="n">n</span>
+        <span class="n">_</span><span class="p">,</span> <span class="n">gr</span> <span class="o">=</span> <span class="n">_mlp_backward</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">disc</span><span class="p">,</span> <span class="n">cache_r</span><span class="p">,</span> <span class="n">g_r</span><span class="p">)</span>
+        <span class="n">_</span><span class="p">,</span> <span class="n">gf</span> <span class="o">=</span> <span class="n">_mlp_backward</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">disc</span><span class="p">,</span> <span class="n">cache_f</span><span class="p">,</span> <span class="n">g_f</span><span class="p">)</span>
+        <span class="n">opt</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">disc</span><span class="p">,</span> <span class="p">[</span><span class="n">a</span> <span class="o">+</span> <span class="n">b</span> <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">gr</span><span class="p">,</span> <span class="n">gf</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)])</span>
+</code></pre>
+<p><code>-exp(-r - logaddexp(0, -r))</code> is <span class="math inline">\(-\sigma(-r)\)</span> and
+<code>exp(f - logaddexp(0, f))</code> is <span class="math inline">\(\sigma(f)\)</span>: the derivatives of (10). The shuffle
+is per column, so each column is a permutation of itself — the fake sample has
+exactly the real marginals. <code>rng.permutation</code> inside the column loop draws a
+different order per column, which is what makes the product of marginals
+genuinely multivariate rather than a single shared permutation.</p>
+<h3 id="the-covariance-penalty">The covariance penalty <a class="header-anchor" href="#the-covariance-penalty">#</a></h3>
+<pre class="highlight"><code>    <span class="k">def</span><span class="w"> </span><span class="nf">dip_grad</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">z</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""d/dz of ||Cov(z) - I||_F^2."""</span>
+        <span class="n">centred</span> <span class="o">=</span> <span class="n">z</span> <span class="o">-</span> <span class="n">z</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+        <span class="n">cov</span> <span class="o">=</span> <span class="n">centred</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">centred</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">z</span><span class="p">)</span>
+        <span class="n">a</span> <span class="o">=</span> <span class="n">cov</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">latent</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">(</span><span class="mf">4.0</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">z</span><span class="p">))</span> <span class="o">*</span> <span class="n">centred</span> <span class="o">@</span> <span class="n">a</span>
+</code></pre>
+<p>This is (12) in five lines. The factor <span class="math inline">\(4/n\)</span> is easy to drop by accident, and
+dropping it turns off the penalty's scale relative to reconstruction — the
+variant then behaves like a plain autoencoder. The demo checks every gradient in
+this section against central differences, one coordinate at a time, and the
+worst error is <span class="math inline">\(1.2\times10^{-7}\)</span>.</p>
+<h2 id="complexity">Complexity <a class="header-anchor" href="#complexity">#</a></h2>
+<p>For one fit: <span class="math inline">\(T\)</span> steps, batch <span class="math inline">\(n\)</span>, latent <span class="math inline">\(d\)</span>, hidden width <span class="math inline">\(h\)</span>.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">term</th>
+<th style="text-align:left">cost per step</th>
+<th style="text-align:left">here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">encoder</td>
+<td style="text-align:left"><span class="math inline">\(O(n\,(D h + h^2 + h d))\)</span></td>
+<td style="text-align:left">256 points</td>
+</tr>
+<tr>
+<td style="text-align:left">decoder</td>
+<td style="text-align:left"><span class="math inline">\(O(n\,(d h + h^2 + h D))\)</span></td>
+<td style="text-align:left">256 points</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>beta_tc</code> mixture</td>
+<td style="text-align:left"><span class="math inline">\(O(n^2 d)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(256^2\cdot6\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>dip_vae</code> covariance</td>
+<td style="text-align:left"><span class="math inline">\(O(n d^2)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(256\cdot36\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">discriminator</td>
+<td style="text-align:left"><span class="math inline">\(O(n\,(d h_d + h_d^2))\)</span></td>
+<td style="text-align:left">3 steps</td>
+</tr>
+</tbody>
+</table>
+<p>The mixture terms dominate by roughly <span class="math inline">\(40\times\)</span> the network. At
+<span class="math inline">\(n=256\)</span>, <span class="math inline">\(d=6\)</span> that is <span class="math inline">\(3.1\)</span> MB per temporary and <span class="math inline">\(0.4\)</span> million multiply-adds
+per step, which is why <code>beta_tc</code> is the slowest variant and why the batch size
+is a compromise: the TC estimate wants a large <span class="math inline">\(n\)</span> and the cost is quadratic in
+it. The covariance penalty has no such problem and is essentially free.</p>
+<p>The whole demo — eleven fits plus the diagnostics — runs in about a minute on
+one core, with 11312 parameters per model.</p>
+<h2 id="failure-modes">Failure modes <a class="header-anchor" href="#failure-modes">#</a></h2>
+<p><strong>β too large collapses the posterior.</strong> At <span class="math inline">\(\beta=16\)</span> reconstruction is
+<span class="math inline">\(1.03\)</span> times the floor and the gaps fall to <span class="math inline">\(0.42/0.82/0.53\)</span>. The diagnostic is
+the pair (reconstruction over floor, number of latent dimensions with
+<span class="math inline">\(\mathrm{Var}(\mu_j)>0.05\)</span>): the second drops while the first rises. Lower β
+until both stabilise; the sweep in the demo shows the useful band is
+<span class="math inline">\(4\)</span>–<span class="math inline">\(8\)</span> for this data.</p>
+<p><strong>TC near zero is not the same as disentangled.</strong> The estimator has a finite
+batch floor: independent columns with the same marginals still report
+<span class="math inline">\(\mathrm{TC}=0.078\)</span> for the <span class="math inline">\(\beta=8\)</span> model and <span class="math inline">\(0.102\)</span> for <code>beta_tc</code>, while
+the <span class="math inline">\(\beta=1\)</span> model — whose latents are far from the prior — has a floor of
+<span class="math inline">\(1.486\)</span>. <code>beta_tc</code> reports <span class="math inline">\(0.282\)</span> and <code>beta</code> <span class="math inline">\(0.536\)</span>: both are a few tenths
+above their own floor and neither is distinguishable from independence at this
+batch size. Report the floor with the number, or the number means nothing.</p>
+<p><strong>A discriminator reports chance for two different reasons.</strong> When the latents
+really are independent, and when it is too weak to learn, its accuracy is
+<span class="math inline">\(0.5\)</span>. The demo controls for this by training the same discriminator on the
+<span class="math inline">\(\beta=1\)</span> latents, which have <span class="math inline">\(\mathrm{TC}=3.2\)</span>: it reaches <span class="math inline">\(0.623\)</span>, while on
+the <span class="math inline">\(\beta=8\)</span> and <code>beta_tc</code> latents it reaches <span class="math inline">\(0.565\)</span> and <span class="math inline">\(0.563\)</span>. A FactorVAE
+run with a chance-level discriminator and a high TC is broken; one with a
+chance-level discriminator and a floor-level TC is finished.</p>
+<p><strong>Covariance zero, dependence not.</strong> <code>dip_vae</code> cuts the off-diagonal mass from
+<span class="math inline">\(0.659\)</span> to <span class="math inline">\(0.142\)</span> while TC rises from <span class="math inline">\(5.47\)</span> to <span class="math inline">\(7.05\)</span>, and one pair of factors
+ends up sharing its best latent dimension where the other variants share none.
+The diagnostic is to compare the two: if <span class="math inline">\(\Omega\)</span> falls and TC does not, the
+model has learned a second-moment decorrelation and nothing more. This is the
+expected behaviour of (11), not a bug, and it is the reason DIP is a poor choice
+when the downstream consumer needs independent coordinates rather than merely
+uncorrelated ones.</p>
+<p><strong>The aggregate estimate is a minibatch quantity.</strong> Every TC and I value in the
+output is computed from 1024 latents and is a within-batch statistic. It
+converges slowly (the <span class="math inline">\(n^2\)</span> table is an average over <span class="math inline">\(n\)</span> components, not over
+the true data distribution), so comparing TC across models with different batch
+sizes is meaningless.</p>
+<h2 id="applications">Applications <a class="header-anchor" href="#applications">#</a></h2>
+<p><strong>β-VAE.</strong> Attribute manipulation in images (Higgins et al.'s dSprites and
+CelebA experiments): turn one latent dimension and one attribute moves.
+Single-cell expression, where the factors really are independent programmes.
+State abstraction for reinforcement learning, where a factorised latent gives
+one coordinate per task-relevant variable.</p>
+<p><strong>β-TCVAE.</strong> Anywhere a VAE is already the product and reconstruction quality
+is what the user sees: image and audio compression, denoising, super-resolution
+front-ends. The separated weights let the reconstruction term stay at <span class="math inline">\(\beta=1\)</span>
+while the coupling is squeezed, which is where the <span class="math inline">\(3\times\)</span> error reduction in
+the table comes from.</p>
+<p><strong>FactorVAE.</strong> Dense latents where a density model is impractical and a small
+classifier is cheap; the same trick powers any density-ratio estimator. It is
+also the simplest way to <em>measure</em> TC without a closed form, provided the
+discriminator is validated on a known-dependent control.</p>
+<p><strong>DIP.</strong> Axis alignment for a controller, a physical model, or a downstream
+linear layer that benefits from one knob per factor. Not disentanglement: the
+demo's numbers are the counterexample.</p>
+<p><strong>The trap.</strong> <span class="math inline">\(\eta^2\)</span> needs the true factors. Every number in this atom is
+computed with <code>f</code> in hand; on real data nobody has <code>f</code>, and the standard
+substitute — training a classifier to predict a factor from a latent dimension
+— measures the same thing only if the factor labels are right. Locatello et
+al. showed that with an unsupervised model and no inductive bias, the choice
+among equally good solutions is arbitrary; the prior is that bias, and a
+factorised prior is an assumption about the world, not a discovery about it.</p>
+<h2 id="references">References <a class="header-anchor" href="#references">#</a></h2>
+<ul>
+<li>Higgins, Amos, Pfau, Racanière, Matthey, Rezende, Mohamed, Lerchner.
+<em>β-VAE: Learning Basic Visual Concepts with a Constrained Variational
+Framework.</em> ICLR 2017. The original knob and the disentanglement metric.</li>
+<li>Burgess, Higgins, Pal, Matthey, Watters, Desjardins, Lerchner.
+<em>Understanding Disentangling in β-VAE.</em> 2018. Why the pressure works and
+where it breaks; the source of the &quot;increase capacity slowly&quot; fix.</li>
+<li>Chen, Li, Grosse, Duvenaud. <em>Isolating Sources of Disentanglement in VAEs.</em>
+ICLR 2018. The decomposition in (4) and the β-TCVAE weights.</li>
+<li>Kim, Mnih. <em>Disentangling by Factorising.</em> ICML 2018. The density-ratio TC
+estimator in (9)–(10).</li>
+<li>Kumar, Sattigeri, Balakrishnan. <em>Variational Inference of Disentangled
+Latent Variables using a Total Correlation Penalty.</em> ICLR 2018. The
+covariance-penalty family, of which DIP-VAE is the member implemented here.</li>
+<li>Locatello, Bauer, Lucic, Rätsch, Gelly, Schölkopf, Bachem. <em>Challenging
+Common Assumptions in the Unsupervised Learning of Disentangled
+Representations.</em> ICML 2019. The negative result that keeps the field honest.</li>
+</ul>
+</div><nav class="pager" aria-label="Pagination"><a class="prev" href="vq_vae.html"><small>Previous</small><span>VQ-VAE</span></a><a class="next" href="../15-graphs/index.html"><small>Next</small><span>15 · Graphs</span></a></nav></div><aside class="layout__rail" aria-label="Section"><div class="rail-inner"><p class="rail-title">14 · Generative models</p><ul class="rail-list"><li><a href="vae.html"><span class="tick">✓</span><span>Variational autoencoder</span></a></li><li><a href="gan.html"><span class="tick">✓</span><span>GAN</span></a></li><li><a href="diffusion.html"><span class="tick">✓</span><span>Diffusion (DDPM)</span></a></li><li><a href="wgan.html"><span class="tick">✓</span><span>Wasserstein GAN</span></a></li><li><a href="ddim.html"><span class="tick">✓</span><span>DDIM</span></a></li><li><a href="guidance.html"><span class="tick">✓</span><span>Guidance</span></a></li><li><a href="flows.html"><span class="tick">✓</span><span>Normalising flows</span></a></li><li><a href="vq_vae.html"><span class="tick">✓</span><span>VQ-VAE</span></a></li><li><a href="beta_vae.html" aria-current="page"><span class="tick">✓</span><span>Beta-VAE</span></a></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Score-based models</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Autoregressive generation</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Energy-based models</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Flow matching</span></span></li></ul><div class="rail-sub"><p class="rail-title">Chapters</p><ul class="rail-list"><li><a href="../13-training/index.html"><span class="jump">← 13 · Training</span></a></li><li><a href="../15-graphs/index.html"><span class="jump">15 · Graphs&nbsp;→</span></a></li></ul></div><div class="rail-sub rail-toc"><p class="rail-title">On this page</p><ul class="rail-list"><li class="lvl2"><a href="#intuition">Intuition</a></li><li class="lvl2"><a href="#variants">Variants</a></li><li class="lvl3"><a href="#beta">beta</a></li><li class="lvl3"><a href="#beta_tc">betatc</a></li><li class="lvl3"><a href="#factor_vae">factorvae</a></li><li class="lvl3"><a href="#dip_vae">dipvae</a></li><li class="lvl2"><a href="#derivation">Derivation</a></li><li class="lvl3"><a href="#the-objective">The objective</a></li><li class="lvl3"><a href="#the-aggregate-decomposition">The aggregate decomposition</a></li><li class="lvl3"><a href="#why-the-per-sample-kl-cannot-see-coupling">Why the per-sample KL cannot see coupling</a></li><li class="lvl3"><a href="#what-the-code-adds-to-the-gradient-of-z">What the code adds to the gradient of z</a></li><li class="lvl3"><a href="#factorvae-tc-as-a-density-ratio">FactorVAE: TC as a density ratio</a></li><li class="lvl3"><a href="#dip-second-moments-only">DIP: second moments only</a></li><li class="lvl2"><a href="#code-walkthrough">Code walkthrough</a></li><li class="lvl3"><a href="#the-data">The data</a></li><li class="lvl3"><a href="#the-score">The score</a></li><li class="lvl3"><a href="#the-kl-estimator">The KL estimator</a></li><li class="lvl3"><a href="#the-training-step">The training step</a></li><li class="lvl3"><a href="#the-mixture-score">The mixture score</a></li><li class="lvl3"><a href="#the-marginal-score">The marginal score</a></li><li class="lvl3"><a href="#the-discriminator">The discriminator</a></li><li class="lvl3"><a href="#the-covariance-penalty">The covariance penalty</a></li><li class="lvl2"><a href="#complexity">Complexity</a></li><li class="lvl2"><a href="#failure-modes">Failure modes</a></li></ul></div></div></aside></div>
+</main>
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <span>MLAtoms · MIT · built from Markdown</span>
+    <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/14-generative/beta_vae.md">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../index.html">Home</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js?v=c30b083d" defer></script>
+</body>
+</html>
