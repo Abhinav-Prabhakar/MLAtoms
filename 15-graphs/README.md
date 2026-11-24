@@ -5,13 +5,13 @@
 When the unit of data is a relationship, the model has to respect it. This folder covers the classical graph algorithms that still run at scale and the GNN layers that generalise them.
 
 <!-- catalog:begin -->
-**12 atoms · 56 variants · 2 implemented**
+**12 atoms · 56 variants · 3 implemented**
 
 | Atom | File | Tier | Variants | What it does |
 |:--|:--|:--:|--:|:--|
 | ✓ Graph basics | [`graph_basics.py`](graph_basics.py) | 1 | 6 | Adjacency, Laplacian, degrees, components and spectral gap. |
 | ✓ PageRank | [`pagerank.py`](pagerank.py) | 1 | 5 | Power iteration, damping and personalised PageRank. |
-| · Graph convolutional network | [`gcn.py`](gcn.py) | 1 | 5 | Spectral motivation and normalised-adjacency propagation. |
+| ✓ Graph convolutional network | [`gcn.py`](gcn.py) | 1 | 5 | Spectral motivation and normalised-adjacency propagation. |
 | · Label propagation | [`label_propagation.py`](label_propagation.py) | 2 | 4 | Harmonic functions and clamping for semi-supervised labels. |
 | · Community detection | [`community.py`](community.py) | 2 | 6 | Partitions that maximise internal density. |
 | · node2vec | [`node2vec.py`](node2vec.py) | 2 | 4 | Biased random walks plus skip-gram embeddings. |
