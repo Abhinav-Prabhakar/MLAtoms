@@ -1,0 +1,576 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graph convolutional network · MLAtoms</title>
+<meta name="description" content="Spectral motivation and normalised-adjacency propagation. A graph convolution replaces each node&#x27;s feature vector with a weighted average of its neighbours&#x27;…">
+<meta name="author" content="Abhinav Prabhakar">
+<meta name="generator" content="tools/site.py">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0e10" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://abhinav-prabhakar.github.io/MLAtoms/15-graphs/gcn.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="sitemap" href="../sitemap.xml" type="application/xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MLAtoms">
+<meta property="og:title" content="Graph convolutional network">
+<meta property="og:description" content="Spectral motivation and normalised-adjacency propagation. A graph convolution replaces each node&#x27;s feature vector with a weighted average of its neighbours&#x27;…">
+<meta property="og:url" content="https://abhinav-prabhakar.github.io/MLAtoms/15-graphs/gcn.html">
+<meta property="og:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MLAtoms — the periodic table of machine learning">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Graph convolutional network">
+<meta name="twitter:description" content="Spectral motivation and normalised-adjacency propagation. A graph convolution replaces each node&#x27;s feature vector with a weighted average of its neighbours&#x27;…">
+<meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta name="twitter:image:alt" content="The MLAtoms wordmark and tagline">
+<script type="application/ld+json">{"@type": "TechArticle", "headline": "Graph convolutional network", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/15-graphs/gcn.html", "description": "Spectral motivation and normalised-adjacency propagation. A graph convolution replaces each node's feature vector with a weighted average of its neighbours'\u2026", "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
+<link rel="stylesheet" href="../assets/style.css?v=c30b083d">
+<script>
+  try {
+    var t = localStorage.getItem("mlatoms-theme");
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+<script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]],displayMath:[["\\[","\\]"]] ,tags:"none",processEscapes:true},options:{skipHtmlTags:["script","noscript","style","textarea","pre","code"]},svg:{fontCache:"global"}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+</head>
+<body data-root="../">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="../index.html">
+      <img src="../assets/favicon.svg" alt="" width="22" height="22">
+      <span>MLAtoms</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html#contents" aria-current="page">Chapters</a><a href="../docs/index.html">Docs</a><a href="https://github.com/Abhinav-Prabhakar/MLAtoms">GitHub</a></nav>
+    <button class="icon-btn" type="button" data-search-open aria-label="Search">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg></span>
+      <span class="icon-btn__label">Search</span>
+      <kbd class="search-key">/</kbd>
+    </button>
+    <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg></span>
+    </button>
+  </div>
+</header>
+<dialog class="search" aria-label="Search MLAtoms">
+  <form class="search__form" method="dialog" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>
+    <input type="search" name="q" placeholder="Search atoms, variants, chapters…" autocomplete="off" spellcheck="false" aria-label="Search query">
+    <kbd class="search-key">esc</kbd>
+  </form>
+  <ul class="search__results"></ul>
+  <p class="search__status search__hint">Type to search atoms, variants, chapters and docs.</p>
+</dialog>
+<main id="main" class="shell">
+<div class="layout"><div><div class="prose"><p class="page-meta"><a href="index.html">15 · Graphs</a><span class="page-meta__sep">/</span><span class="pill pill--t1">tier 1</span><span class="page-meta__sep">/</span><span>5 variants</span><span class="page-meta__sep">/</span><a href="gcn.py.html">source</a></p><h1>Graph convolutional network — from the spectral filter to the layer</h1>
+<p>A graph convolution replaces each node's feature vector with a weighted average
+of its neighbours' features, then applies a learned linear map. The averaging
+matrix is a normalised adjacency, and the spectral derivation explains which
+normalisation: start from a filter in the graph Fourier basis, approximate it by
+a first-order polynomial, and renormalise the self-loop so that the largest
+eigenvalue stays at one. The result is the Kipf-Welling layer
+<span class="math inline">\(H'=\sigma(\tilde D^{-1/2}\tilde A\tilde D^{-1/2}HW)\)</span>.</p>
+<p>This atom keeps five views of that idea. <code>spectral_gcn</code> is the exact Fourier
+filter, with one learnable coefficient per eigenvalue. <code>normalized_adjacency</code> is
+the no-self-loop operator <span class="math inline">\(D^{-1/2}AD^{-1/2}\)</span>. <code>self_loop</code> is the row-stochastic
+<span class="math inline">\(\tilde D^{-1}(A+I)\)</span>. <code>gcn</code> is the symmetric renormalised layer with a fully
+labelled sanity check. <code>node_classification</code> is the same layer trained on six
+labels out of twelve. The demo checks the spectra, the identity
+<span class="math inline">\(I-L_{\mathrm{sym}}=D^{-1/2}AD^{-1/2}\)</span>, the first-order Chebyshev identity, and
+the semi-supervised accuracy.</p>
+<h2 id="intuition">Intuition <a class="header-anchor" href="#intuition">#</a></h2>
+<p>A graph convolution is a neighbour average with learned weights. Each node <span class="math inline">\(i\)</span>
+has a feature vector <span class="math inline">\(x_i\)</span>. The layer computes <span class="math inline">\(PXW\)</span>, where <span class="math inline">\(P\)</span> is an
+<span class="math inline">\(n\times n\)</span> propagation matrix and <span class="math inline">\(W\)</span> is a <span class="math inline">\(d\times h\)</span> weight matrix. <span class="math inline">\(P\)</span>
+decides which neighbours matter; <span class="math inline">\(W\)</span> decides which feature directions matter.
+Stack two layers with a ReLU between them and each output sees two hops of
+neighbourhood.</p>
+<p>The spectral view starts from the graph Laplacian.
+<span class="math inline">\(L_{\mathrm{sym}}=I-D^{-1/2}AD^{-1/2}\)</span> is symmetric and positive semidefinite,
+so it has an orthonormal eigenbasis <span class="math inline">\(U\)</span> and eigenvalues
+<span class="math inline">\(0=\lambda_1\le\cdots\le\lambda_n\le2\)</span>. The eigenvectors are the graph's
+frequencies: a smooth vector puts most of its energy on small eigenvalues. A
+spectral filter <span class="math inline">\(g\)</span> scales each frequency, <span class="math inline">\(y=Ug(\Lambda)U^\top x\)</span>.</p>
+<p>A general <span class="math inline">\(g\)</span> costs <span class="math inline">\(n\)</span> parameters and an eigendecomposition. The GCN's
+approximation is a polynomial in <span class="math inline">\(\Lambda\)</span>: a first-order expansion uses only
+<span class="math inline">\(I\)</span> and <span class="math inline">\(\Lambda\)</span>, which in the node domain is the identity and the Laplacian,
+i.e., one hop. With the right coefficients, the first-order filter is
+<span class="math inline">\(I-L_{\mathrm{sym}}=D^{-1/2}AD^{-1/2}\)</span>: a neighbour average with no self-loop.</p>
+<p>The Kipf-Welling layer adds the self-loop and renormalises. The naive
+<span class="math inline">\(I+P_{\mathrm{sym}}\)</span> has eigenvalues in <span class="math inline">\([0,2]\)</span>; the top eigenvalue 2 doubles the
+component along <span class="math inline">\(\sqrt d\)</span> at every layer. The renormalised
+<span class="math inline">\(\tilde D^{-1/2}\tilde A\tilde D^{-1/2}\)</span> has top eigenvalue 1, with eigenvector
+<span class="math inline">\(\sqrt{\tilde d}\)</span>, so the scale is preserved. The self-loop also removes the
+<span class="math inline">\(-1\)</span> eigenvalue that a bipartite graph gives <span class="math inline">\(P_{\mathrm{sym}}\)</span>: on the path of
+four nodes, <span class="math inline">\(P_{\mathrm{sym}}\)</span> has <span class="math inline">\(-1.000000\)</span> and the renormalised operator has
+<span class="math inline">\(-0.228714\)</span>.</p>
+<p>The task is semi-supervised node classification. A few nodes are labelled, the
+rest are not, and the graph is the only bridge between them. The loss is
+cross-entropy on the labelled nodes; the propagation carries the gradient to the
+unlabelled ones. The demo's graph has 12 nodes in three communities, 6 labels,
+and the model recovers all 12.</p>
+<pre class="highlight"><code>   x_0 ──┐
+   x_1 ──┼──▶ P X W_1 ──▶ ReLU ──▶ P (...) W_2 ──▶ softmax
+   x_2 ──┘
+</code></pre>
+<h2 id="variants">Variants <a class="header-anchor" href="#variants">#</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Variant</th>
+<th style="text-align:left">Propagation</th>
+<th style="text-align:left">Model</th>
+<th style="text-align:left">Shows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>gcn</code></td>
+<td style="text-align:left"><span class="math inline">\(\tilde D^{-1/2}\tilde A\tilde D^{-1/2}\)</span></td>
+<td style="text-align:left">all labels</td>
+<td style="text-align:left">renormalised</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>spectral_gcn</code></td>
+<td style="text-align:left"><span class="math inline">\(U\mathrm{diag}(\theta)U^\top\)</span></td>
+<td style="text-align:left">1 layer</td>
+<td style="text-align:left">Fourier filter</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>normalized_adjacency</code></td>
+<td style="text-align:left"><span class="math inline">\(D^{-1/2}AD^{-1/2}\)</span></td>
+<td style="text-align:left">2 layers</td>
+<td style="text-align:left">no self-loop</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>self_loop</code></td>
+<td style="text-align:left"><span class="math inline">\(\tilde D^{-1}\tilde A\)</span></td>
+<td style="text-align:left">2 layers</td>
+<td style="text-align:left">row-stochastic</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>node_classification</code></td>
+<td style="text-align:left">same as <code>gcn</code></td>
+<td style="text-align:left">2 layers, masked</td>
+<td style="text-align:left">semi-supervised</td>
+</tr>
+</tbody>
+</table>
+<p><strong><code>gcn</code></strong> is the symmetric renormalisation <span class="math inline">\(\tilde D^{-1/2}\tilde A\tilde
+D^{-1/2}\)</span>, the layer in the paper. It has top eigenvalue 1 and no <span class="math inline">\(-1\)</span> mode, but
+it is not positive semidefinite: the community graph's minimum eigenvalue is
+<span class="math inline">\(-0.3000\)</span>, and the path's is <span class="math inline">\(-0.228714\)</span>. The demo trains it with all 12 labels
+to isolate the operator; it reaches 100%.</p>
+<p><strong><code>spectral_gcn</code></strong> learns one coefficient per eigenvalue. It is the historical
+spectral network: <span class="math inline">\(Y=U\mathrm{diag}(\theta)U^\top XW+b\)</span>, with <span class="math inline">\(n\)</span> filter
+parameters. The demo trains it with the same cross-entropy and Adam, and it
+reaches 100% on the 12 nodes. The cost is the eigendecomposition, <span class="math inline">\(O(n^3)\)</span>, and
+the filter is global: changing one eigenvalue changes every node.</p>
+<p><strong><code>normalized_adjacency</code></strong> is the no-self-loop operator
+<span class="math inline">\(P_{\mathrm{sym}}=D^{-1/2}AD^{-1/2}\)</span>. It has zero diagonal and eigenvalues in
+<span class="math inline">\([-1,1]\)</span>. It is the first-order Chebyshev filter with
+<span class="math inline">\(\theta_0=0,\theta_1=-1\)</span>. On a bipartite graph it has eigenvalue <span class="math inline">\(-1\)</span>, so two
+layers can alternate sign. The demo's path of four nodes shows <span class="math inline">\(-1.000000\)</span>.</p>
+<p><strong><code>self_loop</code></strong> is the row-stochastic operator <span class="math inline">\(\tilde D^{-1}\tilde A\)</span>. It is
+not symmetric, but it is similar to the symmetric renormalisation via
+<span class="math inline">\(\tilde D^{1/2}\)</span>, so the spectra match. The demo's table shows row sums of 1 and
+the same eigenvalues as <code>gcn</code>; the two-layer model reaches 100%.</p>
+<p><strong><code>node_classification</code></strong> uses the same propagation with only 6 labels, two per
+class. The unlabelled nodes contribute no loss, but their features are
+propagated, so the weights still see the graph. The demo reaches 100% on all 12
+nodes, which is the point of the semi-supervised setting.</p>
+<p>The three propagation matrices, measured on the community graph:</p>
+<pre class="highlight"><code>   matrix                  sym  row sum   min eig   max eig
+   normalized_adjacency   True   varies   -0.7242    1.0000
+   gcn                    True   varies   -0.3000    1.0000
+   self_loop             False        1   -0.3000    1.0000
+</code></pre>
+<p>The no-self-loop operator has the most negative spectrum; the self-loop halves
+its magnitude and removes the <span class="math inline">\(-1\)</span> mode on a bipartite graph. The two
+renormalisations have identical spectra, as the similarity promises.</p>
+<p>The five trained models, first and last loss and accuracy on the labelled nodes
+and on all 12:</p>
+<pre class="highlight"><code>   variant                    loss       -&gt;  labelled    all
+   gcn                      1.2572   0.0097     1.000  1.000
+   normalized_adjacency     1.2393   0.0079     1.000  1.000
+   self_loop                1.2578   0.0098     1.000  1.000
+   spectral_gcn             1.6528   0.0019     1.000  1.000
+   node_classification      1.2372   0.0119     1.000  1.000
+</code></pre>
+<p>The graph is easy enough that every variant classifies all 12 nodes. The
+differences that matter are the spectra and the cost, not the accuracy on this
+fixture.</p>
+<h2 id="derivation">Derivation <a class="header-anchor" href="#derivation">#</a></h2>
+<h3 id="the-graph-fourier-transform">The graph Fourier transform <a class="header-anchor" href="#the-graph-fourier-transform">#</a></h3>
+<p>Let <span class="math inline">\(L_{\mathrm{sym}}=I-D^{-1/2}AD^{-1/2}=U\Lambda U^\top\)</span> with <span class="math inline">\(U\)</span> orthogonal.
+The graph Fourier transform of <span class="math inline">\(x\)</span> is <span class="math inline">\(\hat x=U^\top x\)</span>, and a spectral filter is</p>
+<div class="math block">
+\[y=Ug(\Lambda)U^\top x \qquad (1)\]
+</div>
+<p>where <span class="math inline">\(g(\Lambda)\)</span> applies <span class="math inline">\(g\)</span> to each eigenvalue. This is the graph analogue of
+the convolution theorem: the filter is diagonal in the Fourier basis, so it
+scales each frequency independently.</p>
+<h3 id="the-first-order-chebyshev-approximation">The first-order Chebyshev approximation <a class="header-anchor" href="#the-first-order-chebyshev-approximation">#</a></h3>
+<p>A general <span class="math inline">\(g\)</span> costs <span class="math inline">\(n\)</span> parameters and an eigendecomposition. Approximate it by a
+polynomial. The Chebyshev variable is
+<span class="math inline">\(\tilde\Lambda=2\Lambda/\lambda_{\max}-I\)</span>; since
+<span class="math inline">\(\lambda_{\max}(L_{\mathrm{sym}})\le2\)</span>, <span class="math inline">\(\tilde\Lambda=\Lambda-I\)</span>. The
+first-order expansion is</p>
+<div class="math block">
+\[g(\Lambda)\approx\theta_0I+\theta_1(\Lambda-I) \qquad (2)\]
+</div>
+<p>so</p>
+<div class="math block">
+\[y\approx\theta_0x+\theta_1(L_{\mathrm{sym}}-I)x \qquad (3)\]
+</div>
+<p>which is <span class="math inline">\((\theta_0-\theta_1)x+\theta_1L_{\mathrm{sym}}x\)</span>. With <span class="math inline">\(\theta_0=0\)</span> and
+<span class="math inline">\(\theta_1=-1\)</span>, (3) is <span class="math inline">\((I-L_{\mathrm{sym}})x=P_{\mathrm{sym}}x\)</span>. The demo's
+<code>chebyshev([0, -1])</code> matches <code>P_sym @ x</code> to 0.</p>
+<p>The lesson is that a first-order spectral filter is a one-hop operation:
+identity plus Laplacian. Higher orders give <span class="math inline">\(K\)</span>-hop neighbourhoods, which is the
+Defferrard et al. Chebyshev network. The GCN keeps only the first order and
+learns the weights.</p>
+<h3 id="the-gcn-layer">The GCN layer <a class="header-anchor" href="#the-gcn-layer">#</a></h3>
+<p>Kipf and Welling set <span class="math inline">\(\theta_0=\theta_1=\theta\)</span>, one scalar per feature channel,
+and replace <span class="math inline">\(I+P_{\mathrm{sym}}\)</span> by the renormalised
+<span class="math inline">\(\tilde P=\tilde D^{-1/2}\tilde A\tilde D^{-1/2}\)</span>. The layer is</p>
+<div class="math block">
+\[H'=\sigma(\tilde PHW) \qquad (4)\]
+</div>
+<p>and two layers are</p>
+<div class="math block">
+\[Z=\tilde P\,\mathrm{ReLU}(\tilde PXW_1)W_2 \qquad (5)\]
+</div>
+<p>with biases omitted. The demo uses exactly (5), with biases.</p>
+<p>Why renormalise? <span class="math inline">\(I+P_{\mathrm{sym}}\)</span> has eigenvalues in <span class="math inline">\([0,2]\)</span>. Its top
+eigenvalue 2 has eigenvector <span class="math inline">\(\sqrt d\)</span>, so applying it repeatedly doubles the
+norm of that component:</p>
+<div class="math block">
+\[(I+P_{\mathrm{sym}})^k\sqrt d=2^k\sqrt d \qquad (6)\]
+</div>
+<p>The renormalised operator fixes the top eigenvalue at 1:</p>
+<div class="math block">
+\[\tilde P\sqrt{\tilde d}=\sqrt{\tilde d} \qquad (7)\]
+</div>
+<p>so the scale is stable. The self-loop also makes the walk aperiodic. On a
+bipartite graph, <span class="math inline">\(P_{\mathrm{sym}}\)</span> has eigenvalue <span class="math inline">\(-1\)</span>, so a two-layer model
+alternates between the two sides. <span class="math inline">\(\tilde P\)</span> has no <span class="math inline">\(-1\)</span> eigenvalue because
+every node has a positive self-loop. It is still not positive semidefinite: the
+community graph's minimum eigenvalue is <span class="math inline">\(-0.3000\)</span>. The renormalisation controls
+the top of the spectrum, not the sign of the bottom.</p>
+<h3 id="the-self-loop-operator">The self-loop operator <a class="header-anchor" href="#the-self-loop-operator">#</a></h3>
+<p>Define <span class="math inline">\(\tilde A=A+I\)</span> and <span class="math inline">\(\tilde d=\tilde A\mathbf{1}=d+\mathbf{1}\)</span>. Then</p>
+<div class="math block">
+\[\tilde P=\tilde D^{-1/2}\tilde A\tilde D^{-1/2} \qquad (8)\]
+</div>
+<div class="math block">
+\[P_{\mathrm{rw}}=\tilde D^{-1}\tilde A \qquad (9)\]
+</div>
+<p>are similar:</p>
+<div class="math block">
+\[\tilde P=\tilde D^{1/2}P_{\mathrm{rw}}\tilde D^{-1/2} \qquad (10)\]
+</div>
+<p>so they have the same eigenvalues. <span class="math inline">\(P_{\mathrm{rw}}\)</span> is row-stochastic; <span class="math inline">\(\tilde P\)</span>
+is symmetric. The demo asserts the spectra match to round-off and that
+<span class="math inline">\(P_{\mathrm{rw}}\)</span> rows sum to 1. The diagonal of <span class="math inline">\(\tilde P\)</span> is
+<span class="math inline">\(1/\tilde d_i\)</span>, not 1: the self-loop contributes one to <span class="math inline">\(\tilde A_{ii}\)</span>, but the
+normalisation divides by <span class="math inline">\(\tilde d_i\)</span>.</p>
+<h3 id="the-spectral-model">The spectral model <a class="header-anchor" href="#the-spectral-model">#</a></h3>
+<p>The <code>spectral_gcn</code> variant learns the filter directly:</p>
+<div class="math block">
+\[Y=U\,\mathrm{diag}(\theta)\,U^\top XW+b \qquad (11)\]
+</div>
+<p>with <span class="math inline">\(\theta\)</span> of length <span class="math inline">\(n\)</span>, <span class="math inline">\(W\)</span> of shape <span class="math inline">\((d,c)\)</span>, and <span class="math inline">\(b\)</span> of shape <span class="math inline">\((c,)\)</span>. Let
+<span class="math inline">\(Q=U^\top XW\)</span> and <span class="math inline">\(G=U^\top\partial L/\partial Y\)</span>. The gradient is</p>
+<div class="math block">
+\[\frac{\partial L}{\partial\theta_k}=\sum_i G_{ik}Q_{ik} \qquad (12)\]
+</div>
+<p>and the weight gradient is <span class="math inline">\(X^\top U\,\mathrm{diag}(\theta)G\)</span>. The demo trains it
+with the same cross-entropy and Adam. The cost is <span class="math inline">\(O(n^3)\)</span> for the
+eigendecomposition and <span class="math inline">\(O(n^2d+ndc)\)</span> per step.</p>
+<h3 id="the-semi-supervised-loss">The semi-supervised loss <a class="header-anchor" href="#the-semi-supervised-loss">#</a></h3>
+<p>Only labelled nodes contribute to the loss:</p>
+<div class="math block">
+\[L=-\frac{1}{|V_L|}\sum_{i\in V_L}\log
+\frac{\exp(z_{i,y_i})}{\sum_c\exp(z_{i,c})} \qquad (13)\]
+</div>
+<p>plus <span class="math inline">\(\lambda/2(\lVert W_1\rVert^2+\lVert W_2\rVert^2)\)</span>. The gradient at an
+unlabelled node is zero at the output, but the propagation mixes labelled and
+unlabelled features, so the weights still learn from the graph. The demo's six
+labels out of twelve are enough for 100% accuracy on all twelve.</p>
+<h3 id="backprop-through-a-layer">Backprop through a layer <a class="header-anchor" href="#backprop-through-a-layer">#</a></h3>
+<p>For one layer <span class="math inline">\(H=PXW\)</span>, the gradients are</p>
+<div class="math block">
+\[dW=(PX)^\top dH,\qquad dX=P^\top dH\,W^\top \qquad (14)\]
+</div>
+<p>The two-layer version is the chain rule; the only graph-specific line is the
+transpose <span class="math inline">\(P^\top\)</span> in the backward pass. For the symmetric variants <span class="math inline">\(P^\top=P\)</span>,
+but for <code>self_loop</code> it is not, so the code uses <code>p.T</code> everywhere.</p>
+<h2 id="code-walkthrough">Code walkthrough <a class="header-anchor" href="#code-walkthrough">#</a></h2>
+<p>The class owns the graph, the features and the labels. <code>propagation</code> builds the
+matrix, <code>laplacian</code> and <code>_eigh</code> provide the Fourier basis, <code>spectral_filter</code> and
+<code>chebyshev</code> expose the two spectral views, and <code>fit</code> trains either the two-layer
+spatial model or the one-layer spectral model. The propagation dispatch is where
+the five variants become three matrices plus one filter:</p>
+<pre class="highlight"><code>        <span class="k">if</span> <span class="n">v</span> <span class="o">==</span> <span class="s2">"normalized_adjacency"</span><span class="p">:</span>
+            <span class="n">d</span> <span class="o">=</span> <span class="n">a</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+            <span class="n">inv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n</span><span class="p">)</span>
+            <span class="n">inv</span><span class="p">[</span><span class="n">d</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">d</span><span class="p">[</span><span class="n">d</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">])</span>
+            <span class="k">return</span> <span class="n">inv</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="n">a</span> <span class="o">*</span> <span class="n">inv</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:]</span>
+        <span class="n">at</span> <span class="o">=</span> <span class="n">a</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">v</span> <span class="o">==</span> <span class="s2">"self_loop"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">at</span> <span class="o">/</span> <span class="n">at</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)[:,</span> <span class="kc">None</span><span class="p">]</span>
+        <span class="n">deg</span> <span class="o">=</span> <span class="n">at</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">inv</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">deg</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">inv</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="n">at</span> <span class="o">*</span> <span class="n">inv</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:]</span>
+</code></pre>
+<p>The three matrices differ by two choices: add <span class="math inline">\(I\)</span> or not, and normalise by the
+row sum or symmetrically. <code>inv[:, None] * a * inv[None, :]</code> is the
+<span class="math inline">\(D^{-1/2}AD^{-1/2}\)</span> sandwich; <code>at / at.sum(axis=1)[:, None]</code> is the row-stochastic
+<span class="math inline">\(\tilde D^{-1}\tilde A\)</span>. The last two lines are the symmetric renormalisation
+that gives <code>gcn</code> and <code>node_classification</code>.</p>
+<p>The Laplacian is the bridge to the spectral view:</p>
+<pre class="highlight"><code>    <span class="k">def</span><span class="w"> </span><span class="nf">laplacian</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">normalized</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""(n, n) Laplacian, symmetric-normalised by default."""</span>
+        <span class="n">a</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">adjacency</span><span class="p">()</span>
+        <span class="n">d</span> <span class="o">=</span> <span class="n">a</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">normalized</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">diag</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="o">-</span> <span class="n">a</span>
+        <span class="n">inv</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n</span><span class="p">)</span>
+        <span class="n">inv</span><span class="p">[</span><span class="n">d</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">d</span><span class="p">[</span><span class="n">d</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">])</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n</span><span class="p">)</span> <span class="o">-</span> <span class="n">inv</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="n">a</span> <span class="o">*</span> <span class="n">inv</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:]</span>
+</code></pre>
+<p><code>L_sym = I - P_sym</code>, so the eigendecomposition is shared by the filter and by
+the identity <code>spectral_filter(1 - lambda) == P_sym @ x</code>. The <code>inv</code> is zero for
+an isolated node, which leaves a 1 on that diagonal; the propagation matrix
+<span class="math inline">\(P_{\mathrm{sym}}\)</span> has a zero row there instead. The self-loop variants handle
+the isolated node with a self-edge.</p>
+<p>The filter itself is three lines:</p>
+<pre class="highlight"><code>        <span class="n">lam</span><span class="p">,</span> <span class="n">u</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_eigh</span><span class="p">()</span>
+        <span class="n">g</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">response</span><span class="p">(</span><span class="n">lam</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">g</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="n">lam</span><span class="o">.</span><span class="n">shape</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"response must return one value per eigenvalue"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">g</span><span class="p">)):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"response must be finite"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">(</span><span class="n">u</span> <span class="o">*</span> <span class="n">g</span><span class="p">)</span> <span class="o">@</span> <span class="n">u</span><span class="o">.</span><span class="n">T</span>
+</code></pre>
+<p><code>u * g</code> scales the columns of <span class="math inline">\(U\)</span> by the filter values, and <code>@ u.T</code> transforms
+back, which is (1) with a diagonal <span class="math inline">\(g(\Lambda)\)</span>. The response is a callable, so
+the demo can pass <code>lambda v: 1 - v</code> and <code>lambda v: 1 / (1 + v)</code> without a new
+class. <code>_eigh</code> caches the decomposition because the graph never changes.</p>
+<p>The first-order Chebyshev helper is the exact bridge to the GCN:</p>
+<pre class="highlight"><code>        <span class="n">lap</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">laplacian</span><span class="p">(</span><span class="kc">True</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">c</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="n">x</span> <span class="o">+</span> <span class="n">c</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">*</span> <span class="p">((</span><span class="n">lap</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n</span><span class="p">))</span> <span class="o">@</span> <span class="n">x</span><span class="p">)</span>
+</code></pre>
+<p>The Chebyshev variable is <span class="math inline">\(\Lambda-I\)</span> because <span class="math inline">\(\lambda_{\max}(L_{\mathrm{sym}})
+\le2\)</span>. With <code>c = [0, -1]</code>, this is <span class="math inline">\((I-L_{\mathrm{sym}})x=P_{\mathrm{sym}}x\)</span>,
+which the demo asserts. The same expansion with learnable coefficients is the
+Defferrard network; the GCN fixes the coefficients and learns the feature map.</p>
+<p>The two-layer forward pass is the paper's (5):</p>
+<pre class="highlight"><code>        <span class="n">p</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">propagation</span><span class="p">()</span>
+        <span class="n">z1</span> <span class="o">=</span> <span class="n">p</span> <span class="o">@</span> <span class="n">x</span> <span class="o">@</span> <span class="n">params</span><span class="p">[</span><span class="s2">"W1"</span><span class="p">]</span> <span class="o">+</span> <span class="n">params</span><span class="p">[</span><span class="s2">"b1"</span><span class="p">]</span>
+        <span class="n">h1</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">z1</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+        <span class="n">z2</span> <span class="o">=</span> <span class="n">p</span> <span class="o">@</span> <span class="n">h1</span> <span class="o">@</span> <span class="n">params</span><span class="p">[</span><span class="s2">"W2"</span><span class="p">]</span> <span class="o">+</span> <span class="n">params</span><span class="p">[</span><span class="s2">"b2"</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">z2</span><span class="p">,</span> <span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">p</span><span class="p">,</span> <span class="n">z1</span><span class="p">,</span> <span class="n">h1</span><span class="p">)</span>
+</code></pre>
+<p>The propagation is applied twice with the same <span class="math inline">\(P\)</span>; the ReLU is the only
+nonlinearity. The cache holds <span class="math inline">\(x\)</span>, <span class="math inline">\(P\)</span>, <span class="math inline">\(z_1\)</span> and <span class="math inline">\(h_1\)</span> for the backward pass.
+The <code>spectral_gcn</code> branch above this block uses
+<code>u @ (theta[:, None] * (u.T @ z))</code> instead, which is (11).</p>
+<p>The backward pass is the chain rule with <span class="math inline">\(P^\top\)</span>:</p>
+<pre class="highlight"><code>        <span class="n">grads</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"W2"</span><span class="p">:</span> <span class="p">(</span><span class="n">p</span> <span class="o">@</span> <span class="n">h1</span><span class="p">)</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">d2</span> <span class="o">+</span> <span class="n">wd</span> <span class="o">*</span> <span class="n">params</span><span class="p">[</span><span class="s2">"W2"</span><span class="p">],</span>
+            <span class="s2">"b2"</span><span class="p">:</span> <span class="n">d2</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span>
+        <span class="p">}</span>
+        <span class="n">dh1</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="p">(</span><span class="n">d2</span> <span class="o">@</span> <span class="n">params</span><span class="p">[</span><span class="s2">"W2"</span><span class="p">]</span><span class="o">.</span><span class="n">T</span><span class="p">)</span>
+        <span class="n">dz1</span> <span class="o">=</span> <span class="n">dh1</span> <span class="o">*</span> <span class="p">(</span><span class="n">z1</span> <span class="o">&gt;</span> <span class="mf">0.0</span><span class="p">)</span>
+        <span class="n">grads</span><span class="p">[</span><span class="s2">"W1"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">p</span> <span class="o">@</span> <span class="n">x</span><span class="p">)</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">dz1</span> <span class="o">+</span> <span class="n">wd</span> <span class="o">*</span> <span class="n">params</span><span class="p">[</span><span class="s2">"W1"</span><span class="p">]</span>
+        <span class="n">grads</span><span class="p">[</span><span class="s2">"b1"</span><span class="p">]</span> <span class="o">=</span> <span class="n">dz1</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">loss</span><span class="p">,</span> <span class="n">grads</span>
+</code></pre>
+<p>For the symmetric variants <span class="math inline">\(P^\top=P\)</span>, but <code>self_loop</code> is not symmetric, so
+using <code>p.T</code> is not optional. The ReLU derivative is the mask <code>z1 &gt; 0.0</code>. The
+weight decay is added to the weight gradients only, not to the biases.</p>
+<p>The spectral model has its own backward pass, and the filter gradient is the
+elementwise product of two Fourier transforms:</p>
+<pre class="highlight"><code>        <span class="n">q</span> <span class="o">=</span> <span class="n">u</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">z</span>
+        <span class="n">dr</span> <span class="o">=</span> <span class="n">u</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">dy</span>
+        <span class="n">grads</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"W"</span><span class="p">:</span> <span class="n">x</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="p">(</span><span class="n">u</span> <span class="o">@</span> <span class="p">(</span><span class="n">params</span><span class="p">[</span><span class="s2">"theta"</span><span class="p">][:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="n">dr</span><span class="p">))</span>
+                 <span class="o">+</span> <span class="n">wd</span> <span class="o">*</span> <span class="n">params</span><span class="p">[</span><span class="s2">"W"</span><span class="p">],</span>
+            <span class="s2">"b"</span><span class="p">:</span> <span class="n">dy</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span>
+            <span class="s2">"theta"</span><span class="p">:</span> <span class="p">(</span><span class="n">dr</span> <span class="o">*</span> <span class="n">q</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>
+        <span class="p">}</span>
+        <span class="k">return</span> <span class="n">loss</span><span class="p">,</span> <span class="n">grads</span>
+</code></pre>
+<p><code>q</code> is <span class="math inline">\(U^\top XW\)</span>, <code>dr</code> is <span class="math inline">\(U^\top\partial L/\partial Y\)</span>, and <code>theta</code>'s gradient
+is their product summed over nodes, which is (12). The <code>W</code> gradient transforms
+the filtered gradient back to the node domain and then applies <span class="math inline">\(X^\top\)</span>.</p>
+<p>The mask is the only difference between the fully and semi-supervised variants:</p>
+<pre class="highlight"><code>        <span class="n">mask</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">labels</span> <span class="o">&gt;=</span> <span class="mi">0</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">mask</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"at least one label is required"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"gcn"</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">mask</span><span class="o">.</span><span class="n">all</span><span class="p">():</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"gcn needs every node labelled"</span><span class="p">)</span>
+</code></pre>
+<p><code>gcn</code> is the fully labelled sanity check; <code>node_classification</code> accepts the
+<code>-1</code> entries and trains on the rest. Both use the same <code>_loss_and_grad</code> and the
+same Adam loop, so the comparison isolates the supervision, not the optimiser.</p>
+<h2 id="complexity">Complexity <a class="header-anchor" href="#complexity">#</a></h2>
+<p>With <span class="math inline">\(n\)</span> nodes, <span class="math inline">\(m\)</span> edges, <span class="math inline">\(d\)</span> input features, <span class="math inline">\(h\)</span> hidden units and <span class="math inline">\(c\)</span> classes,
+in dense storage:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Operation</th>
+<th style="text-align:left">Time</th>
+<th style="text-align:left">Memory</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">adjacency</td>
+<td style="text-align:left"><span class="math inline">\(O(n^2+m)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(n^2)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">one propagation matrix</td>
+<td style="text-align:left"><span class="math inline">\(O(n^2)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(n^2)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">one layer forward</td>
+<td style="text-align:left"><span class="math inline">\(O(n^2d+ndh)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(n^2+nd+dh)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">two layers</td>
+<td style="text-align:left"><span class="math inline">\(O(n^2d+ndh+nhc)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(n^2+nd+dh+hc)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">one backward pass</td>
+<td style="text-align:left">same order as forward</td>
+<td style="text-align:left">same order</td>
+</tr>
+<tr>
+<td style="text-align:left">spectral filter</td>
+<td style="text-align:left"><span class="math inline">\(O(n^3)\)</span> for <code>eigh</code>, then <span class="math inline">\(O(n^2d)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(n^2)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">training</td>
+<td style="text-align:left">epochs times one forward and backward</td>
+<td style="text-align:left">—</td>
+</tr>
+</tbody>
+</table>
+<p>The dense <span class="math inline">\(n\times n\)</span> propagation is the cost of this implementation, not of the
+layer. A sparse implementation multiplies by the adjacency in <span class="math inline">\(O(m)\)</span> and never
+forms <span class="math inline">\(P\)</span>; the layer cost becomes <span class="math inline">\(O(md+ndh)\)</span>. The spectral variant is the
+exception: the eigendecomposition is genuinely <span class="math inline">\(O(n^3)\)</span> and the filter has <span class="math inline">\(n\)</span>
+parameters, which is why the spatial layer replaced it. The demo's <span class="math inline">\(n=12\)</span>,
+<span class="math inline">\(d=2\)</span>, <span class="math inline">\(h=8\)</span>, <span class="math inline">\(c=3\)</span> runs five 400-epoch models in about 0.3 s of CPU.</p>
+<h2 id="failure-modes">Failure modes <a class="header-anchor" href="#failure-modes">#</a></h2>
+<p><strong>Oversmoothing.</strong> Repeated propagation makes node features converge to the same
+vector. The limit is the top eigenvector <span class="math inline">\(\sqrt{\tilde d}\)</span>, and after enough
+layers every node in a connected component has the same representation.
+Diagnose by measuring the pairwise variance of the hidden features as depth
+grows; it falls. The demo uses two layers, where the three communities are still
+separable.</p>
+<p><strong>The self-loop is not a positivity fix.</strong> <span class="math inline">\(\tilde P\)</span> has eigenvalues in
+<span class="math inline">\((-1,1]\)</span>, not <span class="math inline">\([0,1]\)</span>. The community graph's minimum is <span class="math inline">\(-0.3000\)</span>, so the
+negative modes are still there. The self-loop removes the <span class="math inline">\(-1\)</span> bipartite mode
+and fixes the top eigenvalue at 1; it does not make the operator positive
+semidefinite.</p>
+<p><strong>The no-self-loop operator is unstable on bipartite graphs.</strong> <span class="math inline">\(P_{\mathrm{sym}}\)</span>
+has eigenvalue <span class="math inline">\(-1\)</span> on a bipartite graph, so two layers can flip the sign of the
+top mode and the representation alternates. The path of four nodes shows
+<span class="math inline">\(-1.000000\)</span>. If the graph is bipartite, use the self-loop renormalisation.</p>
+<p><strong>Isolated nodes.</strong> <span class="math inline">\(P_{\mathrm{sym}}\)</span> gives an isolated node a zero row, so it
+is ignored by every layer. <span class="math inline">\(\tilde P\)</span> and <span class="math inline">\(P_{\mathrm{rw}}\)</span> give it a self-loop,
+so it keeps its own features. The demo prints both rows: the no-self-loop row is
+zero, the self-loop row is the unit vector.</p>
+<p><strong>The spectral variant does not scale.</strong> The eigendecomposition is <span class="math inline">\(O(n^3)\)</span> and
+the filter has <span class="math inline">\(n\)</span> parameters. It is a historical reference, not a production
+method. Use the spatial layer or a Chebyshev truncation for large graphs.</p>
+<p><strong>Dense adjacency.</strong> <span class="math inline">\(O(n^2)\)</span> memory at <span class="math inline">\(n=10^6\)</span> is 8 TB. The algorithm is
+sparse; this implementation is not. Neighbour sampling (GraphSAGE) is the usual
+escape for graphs that do not fit.</p>
+<p><strong>Label leakage.</strong> The semi-supervised split must be by node, not by feature. If
+a labelled node's features are duplicated in an unlabelled node, the accuracy is
+optimistic. The demo uses a fixed split and a separate truth array for the
+held-out evaluation.</p>
+<p><strong>Class imbalance.</strong> The loss averages over labelled nodes, so a rare class with
+one label contributes one term and can be ignored. The demo requires at least
+one label per class, but that is a floor, not a fix. Check per-class recall
+before trusting the overall accuracy.</p>
+<p><strong>Feature scale.</strong> The propagation averages features, so unscaled features with
+different units dominate the distance. Standardise the features before building
+the graph or the model. The demo's two dimensions are already on the same
+scale.</p>
+<h2 id="applications">Applications <a class="header-anchor" href="#applications">#</a></h2>
+<ul>
+<li><strong>Citation networks.</strong> Cora, Citeseer and Pubmed are the canonical benchmark:
+bag-of-words features, citation edges, and a few labelled papers per class.
+The GCN's semi-supervised setting was designed for exactly this.</li>
+<li><strong>Molecular property prediction.</strong> Atoms are nodes, bonds are edges, and the
+convolution aggregates local chemistry. The same layer is a building block in
+drug discovery and materials screening.</li>
+<li><strong>Recommendation.</strong> User-item graphs are bipartite; a graph convolution
+propagates preferences across users and items, and the self-loop keeps a
+node's own history.</li>
+<li><strong>Traffic forecasting.</strong> Sensors are nodes and the road network is the graph;
+spatial-temporal GCNs stack a graph layer with a recurrent or convolutional
+time model.</li>
+<li><strong>Knowledge graphs.</strong> Entities and relations form a heterogeneous graph; graph
+convolutions learn embeddings that respect the local neighbourhood.</li>
+<li><strong>Point clouds and meshes.</strong> A k-nearest-neighbour graph turns a point cloud
+into a graph, and the convolution aggregates local geometry.</li>
+<li><strong>Fraud detection.</strong> Transaction graphs are sparse and imbalanced; label
+propagation with a few confirmed frauds is the semi-supervised use case.</li>
+<li><strong>The trap.</strong> A GCN is a low-pass filter with learned weights, not a universal
+graph isomorphism test. It cannot distinguish some non-isomorphic graphs (see
+<code>gin</code>), and it assumes homophily: neighbours tend to share labels. On a
+heterophilous graph, the neighbour average can hurt, and the self-loop or a
+signed propagation is the repair.</li>
+</ul>
+<h2 id="references">References <a class="header-anchor" href="#references">#</a></h2>
+<ul>
+<li>Hammond, Vandergheynst &amp; Gribonval, <em>Wavelets on graphs via spectral graph
+theory</em>, Applied and Computational Harmonic Analysis, 2011.</li>
+<li>Shuman, Narang, Frossard, Ortega &amp; Vandergheynst, <em>The emerging field of
+signal processing on graphs</em>, IEEE Signal Processing Magazine, 2013.</li>
+<li>Bruna, Zaremba, Szlam &amp; LeCun, <em>Spectral networks and locally connected
+networks on graphs</em>, ICLR, 2014.</li>
+<li>Defferrard, Bresson &amp; Vandergheynst, <em>Convolutional neural networks on graphs
+with fast localized spectral filtering</em>, NeurIPS, 2016.</li>
+<li>Kipf &amp; Welling, <em>Semi-supervised classification with graph convolutional
+networks</em>, ICLR, 2017.</li>
+<li>Wu, Cui, Chen, Pan &amp; Yu, <em>A comprehensive survey on graph neural networks</em>,
+IEEE Transactions on Neural Networks and Learning Systems, 2021.</li>
+<li>Chen, Lin, Li, Li, Zhou &amp; Sun, <em>Measuring and relieving the over-smoothing
+problem for graph neural networks from the topological view</em>, AAAI, 2020.</li>
+<li>Hamilton, <em>Graph Representation Learning</em>, Morgan &amp; Claypool, 2020.</li>
+</ul>
+</div><nav class="pager" aria-label="Pagination"><a class="prev" href="pagerank.html"><small>Previous</small><span>PageRank</span></a><a class="next" href="../16-representation/index.html"><small>Next</small><span>16 · Representation</span></a></nav></div><aside class="layout__rail" aria-label="Section"><div class="rail-inner"><p class="rail-title">15 · Graphs</p><ul class="rail-list"><li><a href="graph_basics.html"><span class="tick">✓</span><span>Graph basics</span></a></li><li><a href="pagerank.html"><span class="tick">✓</span><span>PageRank</span></a></li><li><a href="gcn.html" aria-current="page"><span class="tick">✓</span><span>Graph convolutional network</span></a></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Label propagation</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Community detection</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>node2vec</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>GraphSAGE</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Graph attention network</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Message passing (MPNN)</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>DeepWalk</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Graph isomorphism network</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Graph kernels</span></span></li></ul><div class="rail-sub"><p class="rail-title">Chapters</p><ul class="rail-list"><li><a href="../14-generative/index.html"><span class="jump">← 14 · Generative models</span></a></li><li><a href="../16-representation/index.html"><span class="jump">16 · Representation&nbsp;→</span></a></li></ul></div><div class="rail-sub rail-toc"><p class="rail-title">On this page</p><ul class="rail-list"><li class="lvl2"><a href="#intuition">Intuition</a></li><li class="lvl2"><a href="#variants">Variants</a></li><li class="lvl2"><a href="#derivation">Derivation</a></li><li class="lvl3"><a href="#the-graph-fourier-transform">The graph Fourier transform</a></li><li class="lvl3"><a href="#the-first-order-chebyshev-approximation">The first-order Chebyshev approximation</a></li><li class="lvl3"><a href="#the-gcn-layer">The GCN layer</a></li><li class="lvl3"><a href="#the-self-loop-operator">The self-loop operator</a></li><li class="lvl3"><a href="#the-spectral-model">The spectral model</a></li><li class="lvl3"><a href="#the-semi-supervised-loss">The semi-supervised loss</a></li><li class="lvl3"><a href="#backprop-through-a-layer">Backprop through a layer</a></li><li class="lvl2"><a href="#code-walkthrough">Code walkthrough</a></li><li class="lvl2"><a href="#complexity">Complexity</a></li><li class="lvl2"><a href="#failure-modes">Failure modes</a></li><li class="lvl2"><a href="#applications">Applications</a></li><li class="lvl2"><a href="#references">References</a></li></ul></div></div></aside></div>
+</main>
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <span>MLAtoms · MIT · built from Markdown</span>
+    <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/15-graphs/gcn.md">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../index.html">Home</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js?v=c30b083d" defer></script>
+</body>
+</html>
