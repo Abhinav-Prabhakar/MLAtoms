@@ -1,0 +1,687 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>node2vec · MLAtoms</title>
+<meta name="description" content="Biased random walks plus skip-gram embeddings. A graph has no sentences, so node2vec writes its own. Every node starts a random walk, the walk is a sentence…">
+<meta name="author" content="Abhinav Prabhakar">
+<meta name="generator" content="tools/site.py">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0e10" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://abhinav-prabhakar.github.io/MLAtoms/15-graphs/node2vec.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="sitemap" href="../sitemap.xml" type="application/xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MLAtoms">
+<meta property="og:title" content="node2vec">
+<meta property="og:description" content="Biased random walks plus skip-gram embeddings. A graph has no sentences, so node2vec writes its own. Every node starts a random walk, the walk is a sentence…">
+<meta property="og:url" content="https://abhinav-prabhakar.github.io/MLAtoms/15-graphs/node2vec.html">
+<meta property="og:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MLAtoms — the periodic table of machine learning">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="node2vec">
+<meta name="twitter:description" content="Biased random walks plus skip-gram embeddings. A graph has no sentences, so node2vec writes its own. Every node starts a random walk, the walk is a sentence…">
+<meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta name="twitter:image:alt" content="The MLAtoms wordmark and tagline">
+<script type="application/ld+json">{"@type": "TechArticle", "headline": "node2vec", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/15-graphs/node2vec.html", "description": "Biased random walks plus skip-gram embeddings. A graph has no sentences, so node2vec writes its own. Every node starts a random walk, the walk is a sentence\u2026", "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
+<link rel="stylesheet" href="../assets/style.css?v=c30b083d">
+<script>
+  try {
+    var t = localStorage.getItem("mlatoms-theme");
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+<script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]],displayMath:[["\\[","\\]"]] ,tags:"none",processEscapes:true},options:{skipHtmlTags:["script","noscript","style","textarea","pre","code"]},svg:{fontCache:"global"}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+</head>
+<body data-root="../">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="../index.html">
+      <img src="../assets/favicon.svg" alt="" width="22" height="22">
+      <span>MLAtoms</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html#contents" aria-current="page">Chapters</a><a href="../docs/index.html">Docs</a><a href="https://github.com/Abhinav-Prabhakar/MLAtoms">GitHub</a></nav>
+    <button class="icon-btn" type="button" data-search-open aria-label="Search">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg></span>
+      <span class="icon-btn__label">Search</span>
+      <kbd class="search-key">/</kbd>
+    </button>
+    <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg></span>
+    </button>
+  </div>
+</header>
+<dialog class="search" aria-label="Search MLAtoms">
+  <form class="search__form" method="dialog" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>
+    <input type="search" name="q" placeholder="Search atoms, variants, chapters…" autocomplete="off" spellcheck="false" aria-label="Search query">
+    <kbd class="search-key">esc</kbd>
+  </form>
+  <ul class="search__results"></ul>
+  <p class="search__status search__hint">Type to search atoms, variants, chapters and docs.</p>
+</dialog>
+<main id="main" class="shell">
+<div class="layout"><div><div class="prose"><p class="page-meta"><a href="index.html">15 · Graphs</a><span class="page-meta__sep">/</span><span class="pill pill--t2">tier 2</span><span class="page-meta__sep">/</span><span>4 variants</span><span class="page-meta__sep">/</span><a href="node2vec.py.html">source</a></p><h1>node2vec — biased walks, skip-gram and the matrix-factorisation view</h1>
+<p>A graph has no sentences, so node2vec writes its own. Every node starts a
+random walk, the walk is a sentence, the nodes it visits are the words, and a
+skip-gram model learns one vector per node from the contexts it appears in.
+What separates node2vec from DeepWalk is the walk: two parameters, <span class="math inline">\(p\)</span> and
+<span class="math inline">\(q\)</span>, bend it between a local, breadth-first scan and a long, depth-first
+exploration. The same corpus then supports two objectives, negative sampling
+and hierarchical softmax, and the negative-sampling version has a clean
+reading as the factorisation of a shifted pointwise mutual information
+matrix.</p>
+<p>This atom keeps four views of that idea. <code>node2vec</code> is the biased walk with
+negative sampling. <code>deepwalk</code> is the uniform walk with hierarchical softmax,
+the original DeepWalk recipe and the <span class="math inline">\(p=q=1\)</span> special case. <code>biased_walk</code>
+produces the corpus and nothing else, so the transition law can be checked
+directly. <code>negative_sampling</code> isolates the skip-gram objective. The demo
+verifies the exact second-order probabilities on a path, a triangle and a
+star, the <span class="math inline">\(1/(4q+1)\)</span> bridge law on two cliques, the corpus frequencies, the
+Huffman code's Kraft equality and entropy bound, the negative-sampling
+distribution, the collapse without negatives, and both analytic gradients
+against finite differences.</p>
+<h2 id="intuition">Intuition <a class="header-anchor" href="#intuition">#</a></h2>
+<p>A node's neighbours define two different notions of similarity. <strong>Homophily</strong>
+says nodes in the same community are alike: two papers in the same subfield
+cite each other, two users in the same circle follow each other. <strong>Structural
+equivalence</strong> says nodes with the same role are alike even when they are far
+apart: every bridge in a road network looks like every other bridge. A
+breadth-first walk samples the immediate neighbourhood and sees roles; a
+depth-first walk travels and sees communities. The <span class="math inline">\(q\)</span> parameter moves the
+walk along that axis.</p>
+<p><span class="math inline">\(p\)</span> controls return. A small <span class="math inline">\(p\)</span> makes the walk double back, which keeps it
+in a small region; a large <span class="math inline">\(p\)</span> discourages the step it just took. <span class="math inline">\(q\)</span>
+controls outward travel. With <span class="math inline">\(q<1\)</span> the walk prefers nodes not adjacent to
+the previous one, so it moves away; with <span class="math inline">\(q>1\)</span> it prefers nodes inside the
+previous triangle, so it stays. The two parameters are independent, and the
+original paper tunes them on the downstream task.</p>
+<pre class="highlight"><code>p=1, q=0.5   forward 1/q = 2    return 1/p = 1
+0 ────── 1 ────── 2 ────── 3
+         │
+     prev=0, cur=1:  P(1→2) = 2/3
+
+p=1, q=4     forward 1/q = 1/4  return 1/p = 1
+0 ────── 1 ────── 2 ────── 3
+         │
+     prev=0, cur=1:  P(1→2) = 1/5
+</code></pre>
+<p>The walk is second-order because the next step depends on the previous node,
+not just the current one. That single extra slot of memory is what lets the
+same graph produce a local corpus or a global one. Once the corpus exists,
+the graph is gone: the learner sees only centre-context pairs, exactly as a
+language model sees words.</p>
+<p>A walk of length <span class="math inline">\(\ell\)</span> with window <span class="math inline">\(k\)</span> turns one start into <span class="math inline">\(\ell\)</span> centres
+and about <span class="math inline">\(2k\ell\)</span> pairs. Two nodes become similar when they appear in
+similar contexts, and the context is whatever the walk puts there. If the
+walk stays inside a clique, only clique members share contexts; if it crosses
+bridges, the bridge nodes appear everywhere and their vectors become a
+mixture.</p>
+<p>The two training objectives differ in how they normalise the prediction. The
+full softmax sums over every node, which is exact and expensive. Negative
+sampling replaces the sum with a few random contrasts, and hierarchical
+softmax replaces it with a path down a binary tree. Both are approximations
+to the same conditional likelihood, and both push co-occurring pairs together
+and random pairs apart.</p>
+<h2 id="variants">Variants <a class="header-anchor" href="#variants">#</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Variant</th>
+<th style="text-align:left">Walk</th>
+<th style="text-align:left">Objective</th>
+<th style="text-align:left">What it isolates</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>node2vec</code></td>
+<td style="text-align:left">biased, <span class="math inline">\(p\)</span> and <span class="math inline">\(q\)</span></td>
+<td style="text-align:left">negative sampling</td>
+<td style="text-align:left">the full method</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>deepwalk</code></td>
+<td style="text-align:left">uniform, <span class="math inline">\(p=q=1\)</span></td>
+<td style="text-align:left">hierarchical softmax</td>
+<td style="text-align:left">DeepWalk's original recipe</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>biased_walk</code></td>
+<td style="text-align:left">biased, <span class="math inline">\(p\)</span> and <span class="math inline">\(q\)</span></td>
+<td style="text-align:left">none</td>
+<td style="text-align:left">the walk distribution</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>negative_sampling</code></td>
+<td style="text-align:left">uniform by default</td>
+<td style="text-align:left">negative sampling</td>
+<td style="text-align:left">the SGNS objective</td>
+</tr>
+</tbody>
+</table>
+<p><strong><code>node2vec</code></strong> is the method from the paper: a second-order walk with the
+return and in-out parameters, then skip-gram with negative sampling. The
+defaults are <span class="math inline">\(p=q=1\)</span>, which is the uniform walk, and the demo uses that
+setting for the quality comparison. On two <span class="math inline">\(K_5\)</span> joined by a bridge, seed <span class="math inline">\(0\)</span>
+gives a mean cosine of <span class="math inline">\(0.525\)</span> within a clique and <span class="math inline">\(-0.120\)</span> across cliques, a
+gap of <span class="math inline">\(0.645\)</span>. The four nearest neighbours of node <span class="math inline">\(0\)</span> are all in its own
+clique.</p>
+<p><strong><code>deepwalk</code></strong> pins <span class="math inline">\(p=q=1\)</span> in the constructor, so passing <span class="math inline">\(p=4,q=0.25\)</span> does
+not change the corpus, and trains with hierarchical softmax over a Huffman
+tree. That is the original DeepWalk recipe: uniform truncated walks plus a
+Huffman tree, before node2vec replaced the tree with negative sampling. The
+demo checks the equivalence directly: the <code>deepwalk</code> corpus is identical to
+the <code>node2vec</code> corpus at <span class="math inline">\(p=q=1\)</span> with the same seed, walk count and length.
+The two objectives then see exactly the same pairs.</p>
+<p>Hierarchical softmax is the stronger of the two on this fixture. With the
+same corpus, dimension, window, epochs and seed, it reaches a within-clique
+mean of <span class="math inline">\(0.695\)</span> and an across-clique mean of <span class="math inline">\(-0.298\)</span>, a gap of <span class="math inline">\(0.994\)</span>,
+against <span class="math inline">\(0.645\)</span> for negative sampling. The reason is that every update walks
+the whole root-to-leaf path, so a frequent node's vector is touched by many
+different contexts; three sampled negatives are a coarser signal. The
+comparison is controlled, but it is still one graph and one seed, not a
+universal ranking.</p>
+<p><strong><code>biased_walk</code></strong> stops after the corpus. <code>fit</code> returns without allocating
+<code>W</code>, and <code>similarity</code> raises until a training variant is used. The variant
+exists so the transition law can be measured without the learner in the way.
+On the two-clique graph, the exact bridge step is
+<span class="math inline">\(P(4\to5\mid t\in A)=1/(4q+1)\)</span>: <span class="math inline">\(1/5\)</span> at <span class="math inline">\(q=1\)</span> and <span class="math inline">\(1/33=0.030303\)</span> at <span class="math inline">\(q=8\)</span>.
+The corpus gives <span class="math inline">\(0.0308\)</span>. The fraction of all steps that cross the bridge
+falls from <span class="math inline">\(0.0478\)</span> at <span class="math inline">\(q=1\)</span> to <span class="math inline">\(0.0216\)</span> at <span class="math inline">\(q=8\)</span>, which is the bias doing
+what it claims.</p>
+<p><strong><code>negative_sampling</code></strong> is the skip-gram objective on the uniform walk by
+default. It shares the trainer with <code>node2vec</code>, so with <span class="math inline">\(p=q=1\)</span> it is
+DeepWalk's walk distribution with a different objective. The demo uses it for
+the noise-distribution check and for the negative-free ablation. The sampler
+follows <span class="math inline">\(P_n(v)\propto d_v^{3/4}\)</span>: on a star with four leaves the hub gets
+probability <span class="math inline">\(0.4142\)</span> and each leaf <span class="math inline">\(0.1464\)</span>, and <span class="math inline">\(20{,}000\)</span> draws deviate from
+that law by at most <span class="math inline">\(0.0033\)</span>. Removing the negatives removes the contrast:
+after 80 epochs every pair has cosine at least <span class="math inline">\(0.796\)</span>, and the within/across
+gap is only <span class="math inline">\(0.138\)</span>. The model has learned to make everything similar, which
+is the trivial optimum of a positive-only objective.</p>
+<h2 id="derivation">Derivation <a class="header-anchor" href="#derivation">#</a></h2>
+<h3 id="the-second-order-walk">The second-order walk <a class="header-anchor" href="#the-second-order-walk">#</a></h3>
+<p>Let <span class="math inline">\(W\)</span> be the symmetric weighted adjacency, <span class="math inline">\(d_i=\sum_jw_{ij}\)</span>, and
+<span class="math inline">\(P=D^{-1}W\)</span>. A first-order walk ignores history: <span class="math inline">\(P(v\to x)=w_{vx}/d_v\)</span>.
+node2vec makes the step depend on the previous node <span class="math inline">\(t\)</span> through</p>
+<div class="math block">
+\[\alpha_{pq}(t,x)=\begin{cases}
+1/p & x=t,\\
+1 & w_{tx}>0,\\
+1/q & \text{otherwise}.
+\end{cases} \qquad (1)\]
+</div>
+<p>The unnormalised weight of <span class="math inline">\(v\to x\)</span> is <span class="math inline">\(w_{vx}\alpha_{pq}(t,x)\)</span>, so</p>
+<div class="math block">
+\[P(x\mid t,v)=
+\frac{w_{vx}\,\alpha_{pq}(t,x)}
+{\sum_{x'}w_{vx'}\,\alpha_{pq}(t,x')}. \qquad (2)\]
+</div>
+<p>The first step has no <span class="math inline">\(t\)</span> and uses <span class="math inline">\(P\)</span>. When <span class="math inline">\(p=q=1\)</span>, <span class="math inline">\(\alpha\equiv1\)</span> and (2)
+is the first-order walk. The bias is multiplicative and applied after the edge
+weight, so a heavy edge still attracts the walk even when <span class="math inline">\(q\)</span> penalises it.</p>
+<p>On a path with <span class="math inline">\(t=0,v=1\)</span>, the candidates are <span class="math inline">\(0\)</span> and <span class="math inline">\(2\)</span>: the return has
+weight <span class="math inline">\(1/p\)</span>, the forward step <span class="math inline">\(1/q\)</span>, so <span class="math inline">\(P(1\to0)=q/(p+q)\)</span>. The demo checks
+<span class="math inline">\(2/3\)</span>, <span class="math inline">\(1/3\)</span> and <span class="math inline">\(1/2\)</span>. In a triangle both candidates are adjacent to <span class="math inline">\(t\)</span>, so
+both weights are one and <span class="math inline">\(q\)</span> cancels; on a leaf there is only one candidate,
+so the step is forced. On two cliques joined at <span class="math inline">\(4\)</span>--<span class="math inline">\(5\)</span>, node <span class="math inline">\(4\)</span> has four
+neighbours in its clique and the bridge, so with <span class="math inline">\(p=1\)</span>, for any previous node
+<span class="math inline">\(t\)</span> in the same clique,</p>
+<div class="math block">
+\[P(4\to5\mid t\in A)=\frac{1/q}{4+1/q}=\frac{1}{4q+1}.\]
+</div>
+<p>For <span class="math inline">\(q=1\)</span> that is <span class="math inline">\(1/5\)</span>; for <span class="math inline">\(q=8\)</span> it is <span class="math inline">\(1/33=0.030303\)</span>, and the corpus
+gives <span class="math inline">\(0.0308\)</span>.</p>
+<h3 id="corpus-and-skip-gram">Corpus and skip-gram <a class="header-anchor" href="#corpus-and-skip-gram">#</a></h3>
+<p>Run <span class="math inline">\(r\)</span> walks of length <span class="math inline">\(\ell\)</span> from every non-isolated node and slide a
+window of size <span class="math inline">\(k\)</span> along each. The centre is the node at the window's middle
+and the context is every other node in the window, in both directions. The
+co-occurrence count <span class="math inline">\(\#(u,v)\)</span> is the number of times <span class="math inline">\(v\)</span> is a context of <span class="math inline">\(u\)</span>.
+The corpus is a multiset: repeated pairs count repeatedly, which is the
+point.</p>
+<p>The full softmax objective is</p>
+<div class="math block">
+\[\max_{W,C}\sum_{u}\sum_{v\in C(u)}
+\log\frac{\exp(w_u\cdot c_v)}
+{\sum_{v'}\exp(w_u\cdot c_{v'})} \qquad (3)\]
+</div>
+<p>with one centre vector <span class="math inline">\(w_u\)</span> and one context vector <span class="math inline">\(c_v\)</span> per node. The
+denominator sums over every node, so a single update costs <span class="math inline">\(O(n)\)</span>. Negative
+sampling replaces the sum with <span class="math inline">\(k\)</span> binary decisions:</p>
+<div class="math block">
+\[\ell(u,v)=-\log\sigma(w_u\cdot c_v)
+-\sum_{i=1}^{k}\log\sigma(-w_u\cdot c_{k_i}) \qquad (4)\]
+</div>
+<p>where each <span class="math inline">\(k_i\)</span> is drawn from</p>
+<div class="math block">
+\[P_n(v)=\frac{d_v^{3/4}}{\sum_{v'}d_{v'}^{3/4}}. \qquad (5)\]
+</div>
+<p>The <span class="math inline">\(3/4\)</span> exponent is a word2vec heuristic. It flattens the degree
+distribution, so rare nodes are sampled more often than their degree
+suggests and hubs do not dominate every update. The gradients are</p>
+<div class="math block">
+\[\frac{\partial\ell}{\partial w_u}
+=(\sigma(w_u\cdot c_v)-1)\,c_v
++\sum_{i=1}^{k}\sigma(w_u\cdot c_{k_i})\,c_{k_i} \qquad (6)\]
+</div>
+<p>and</p>
+<div class="math block">
+\[\frac{\partial\ell}{\partial c_v}=(\sigma(w_u\cdot c_v)-1)\,w_u,
+\qquad
+\frac{\partial\ell}{\partial c_{k_i}}=\sigma(w_u\cdot c_{k_i})\,w_u.
+\qquad (7)\]
+</div>
+<p>The positive term raises the score of a co-occurring pair; the negative terms
+lower the score of random pairs. At equilibrium a node's vector points in the
+direction of the contexts it predicts, and the dot product is a log-odds
+score.</p>
+<h3 id="hierarchical-softmax">Hierarchical softmax <a class="header-anchor" href="#hierarchical-softmax">#</a></h3>
+<p>Hierarchical softmax replaces the <span class="math inline">\(n\)</span>-way sum with a binary tree whose leaves
+are nodes. A Huffman tree over the frequencies minimises the expected code
+length, so frequent nodes have short paths. Each internal node <span class="math inline">\(j\)</span> carries a
+vector <span class="math inline">\(\theta_j\)</span>, and the path of <span class="math inline">\(v\)</span> is a sequence of left and right turns
+<span class="math inline">\(\delta\in\{+1,-1\}\)</span>. Then</p>
+<div class="math block">
+\[p(v\mid u)=\prod_{(j,\delta)\in\mathrm{path}(v)}
+\sigma(\delta\,w_u\cdot\theta_j) \qquad (8)\]
+</div>
+<p>and the loss is</p>
+<div class="math block">
+\[\ell_{\mathrm{HS}}(u,v)
+=-\sum_{(j,\delta)\in\mathrm{path}(v)}
+\log\sigma(\delta\,w_u\cdot\theta_j). \qquad (9)\]
+</div>
+<p>The gradient with respect to the centre vector is</p>
+<div class="math block">
+\[\frac{\partial\ell_{\mathrm{HS}}}{\partial w_u}
+=\sum_{(j,\delta)\in\mathrm{path}(v)}
+\delta\,(\sigma(\delta\,w_u\cdot\theta_j)-1)\,\theta_j. \qquad (10)\]
+</div>
+<p>Every leaf has probability one in total because each internal node splits its
+mass into <span class="math inline">\(\sigma(s)\)</span> and <span class="math inline">\(\sigma(-s)=1-\sigma(s)\)</span>. The code lengths obey the
+Kraft equality</p>
+<div class="math block">
+\[\sum_{v}2^{-\ell(v)}=1 \qquad (11)\]
+</div>
+<p>and the expected length <span class="math inline">\(L=\sum_vP(v)\ell(v)\)</span> satisfies the entropy bound</p>
+<div class="math block">
+\[H(P)\le L<H(P)+1. \qquad (12)\]
+</div>
+<p>The demo checks (11) and (12) on the two-clique stationary distribution,
+where <span class="math inline">\(H=3.3157\)</span> and <span class="math inline">\(L=3.3810\)</span>, and checks <span class="math inline">\(L=H=2\)</span> exactly on a star. The
+star is the case where Huffman is optimal: the hub gets one bit and each leaf
+three, which is exactly the entropy of the distribution
+<span class="math inline">\((1/2,1/8,1/8,1/8,1/8)\)</span>.</p>
+<h3 id="the-matrix-factorisation-view">The matrix-factorisation view <a class="header-anchor" href="#the-matrix-factorisation-view">#</a></h3>
+<p>For a fixed pair, set the derivative of (4) with respect to the score
+<span class="math inline">\(s=w_u\cdot c_v\)</span> to zero. The positive term contributes
+<span class="math inline">\(\#(u,v)(1-\sigma(s))\)</span>, and the <span class="math inline">\(k\)</span> negatives contribute
+<span class="math inline">\(k\#(u)P_n(v)\sigma(s)\)</span>, so</p>
+<div class="math block">
+\[\sigma(w_u\cdot c_v)=
+\frac{\#(u,v)}{\#(u,v)+k\,\#(u)\,P_n(v)}. \qquad (13)\]
+</div>
+<p>Solving for the score gives</p>
+<div class="math block">
+\[w_u\cdot c_v=\log\frac{\#(u,v)}{k\,\#(u)\,P_n(v)}
+=\mathrm{PMI}(u,v)-\log k \qquad (14)\]
+</div>
+<p>when <span class="math inline">\(P_n(v)=\#(v)/|C|\)</span>, because
+<span class="math inline">\(\mathrm{PMI}(u,v)=\log\frac{\#(u,v)|C|}{\#(u)\#(v)}\)</span>. The score matrix that
+the model can realise is therefore a shifted PMI matrix, and the embedding
+dimension bounds its rank. This is the Levy-Goldberg result; the argument
+assumes the vectors can realise any score matrix, so it describes the
+objective's optimum rather than every finite run.</p>
+<p>Our sampler uses <span class="math inline">\(d^{3/4}\)</span> rather than the corpus unigram, and it excludes
+the centre and the positive context from the negative pool. The identity is
+therefore approximate: the implied matrix is a degree-smoothed PMI, and the
+renormalisation changes it slightly. The structure is unchanged, and it
+explains why the method works at all: the walk decides which PMI cells are
+sampled and how often, and the learner fills in the rest.</p>
+<h3 id="what-the-parameters-change">What the parameters change <a class="header-anchor" href="#what-the-parameters-change">#</a></h3>
+<p>The second-order walk is a Markov chain on directed edges <span class="math inline">\((t,v)\)</span>. Its
+stationary distribution is not <span class="math inline">\(d/2m\)</span> unless <span class="math inline">\(p=q=1\)</span>, because the bias
+reweights the transitions. That is the point: the corpus is a biased sample
+of the graph, and the embedding inherits the bias. <span class="math inline">\(q>1\)</span> over-represents
+triangles and local neighbourhoods; <span class="math inline">\(q<1\)</span> over-represents long paths and
+community structure; <span class="math inline">\(p<1\)</span> over-represents returns and two-cycles. The demo's
+crossing rates, <span class="math inline">\(0.0478\)</span> at <span class="math inline">\(q=1\)</span> and <span class="math inline">\(0.0216\)</span> at <span class="math inline">\(q=8\)</span>, are one measurement
+of that shift.</p>
+<p>There is no unbiased choice. <span class="math inline">\(p=q=1\)</span> is DeepWalk, which is itself a choice of
+uniform walks, and a uniform walk still over-represents high-degree nodes in
+the corpus. The parameters are a prior on which neighbours matter, and the
+only honest way to set them is a validation split of the downstream task.</p>
+<h2 id="code-walkthrough">Code walkthrough <a class="header-anchor" href="#code-walkthrough">#</a></h2>
+<p>The bias is the three-case table of (1). <code>deepwalk</code> short-circuits it, which
+is why the variant ignores <span class="math inline">\(p\)</span> and <span class="math inline">\(q\)</span>:</p>
+<pre class="highlight"><code>        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"deepwalk"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="mf">1.0</span>
+        <span class="k">if</span> <span class="n">nxt</span> <span class="o">==</span> <span class="n">prev</span><span class="p">:</span>
+            <span class="k">return</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">p</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">_adj</span><span class="p">[</span><span class="n">prev</span><span class="p">,</span> <span class="n">nxt</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mf">0.0</span><span class="p">:</span>
+            <span class="k">return</span> <span class="mf">1.0</span>
+        <span class="k">return</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">q</span>
+</code></pre>
+<p>The walk keeps the last two nodes and renormalises the biased weights at each
+step. The first step is drawn from the ordinary degree distribution because
+there is no previous node yet:</p>
+<pre class="highlight"><code>        <span class="k">while</span> <span class="nb">len</span><span class="p">(</span><span class="n">out</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">length</span><span class="p">:</span>
+            <span class="n">prev</span><span class="p">,</span> <span class="n">cur</span> <span class="o">=</span> <span class="n">out</span><span class="p">[</span><span class="o">-</span><span class="mi">2</span><span class="p">],</span> <span class="n">out</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+            <span class="n">nbrs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_adj</span><span class="p">[</span><span class="n">cur</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mf">0.0</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">nbrs</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="k">break</span>
+            <span class="n">bias</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="bp">self</span><span class="o">.</span><span class="n">_bias</span><span class="p">(</span><span class="n">prev</span><span class="p">,</span> <span class="n">cur</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">v</span><span class="p">))</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">nbrs</span><span class="p">])</span>
+            <span class="n">w</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_adj</span><span class="p">[</span><span class="n">cur</span><span class="p">,</span> <span class="n">nbrs</span><span class="p">]</span> <span class="o">*</span> <span class="n">bias</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="n">nbrs</span><span class="p">,</span> <span class="n">p</span><span class="o">=</span><span class="n">w</span> <span class="o">/</span> <span class="n">w</span><span class="o">.</span><span class="n">sum</span><span class="p">())))</span>
+</code></pre>
+<p><code>transition</code> is the same arithmetic without sampling, after the zero checks
+and the neighbour list, so the demo can compare an exact probability with a
+corpus frequency:</p>
+<pre class="highlight"><code>        <span class="k">if</span> <span class="n">prev</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_adj</span><span class="p">[</span><span class="n">cur</span><span class="p">,</span> <span class="n">nxt</span><span class="p">]</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">_deg</span><span class="p">[</span><span class="n">cur</span><span class="p">])</span>
+        <span class="n">bias</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="bp">self</span><span class="o">.</span><span class="n">_bias</span><span class="p">(</span><span class="n">prev</span><span class="p">,</span> <span class="n">cur</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">v</span><span class="p">))</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">nbrs</span><span class="p">])</span>
+        <span class="n">w</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_adj</span><span class="p">[</span><span class="n">cur</span><span class="p">,</span> <span class="n">nbrs</span><span class="p">]</span> <span class="o">*</span> <span class="n">bias</span>
+        <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_adj</span><span class="p">[</span><span class="n">cur</span><span class="p">,</span> <span class="n">nxt</span><span class="p">]</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">_bias</span><span class="p">(</span><span class="n">prev</span><span class="p">,</span> <span class="n">cur</span><span class="p">,</span> <span class="n">nxt</span><span class="p">)</span> <span class="o">/</span> <span class="n">w</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span>
+</code></pre>
+<p>The context pairs are generated by index arithmetic rather than by slicing,
+which keeps both directions and handles the ends of the walk without special
+cases:</p>
+<pre class="highlight"><code>        <span class="k">for</span> <span class="n">walk</span> <span class="ow">in</span> <span class="n">walks</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">u</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">walk</span><span class="p">):</span>
+                <span class="n">lo</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">i</span> <span class="o">-</span> <span class="n">window</span><span class="p">)</span>
+                <span class="n">hi</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">walk</span><span class="p">),</span> <span class="n">i</span> <span class="o">+</span> <span class="n">window</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">lo</span><span class="p">,</span> <span class="n">hi</span><span class="p">):</span>
+                    <span class="k">if</span> <span class="n">j</span> <span class="o">!=</span> <span class="n">i</span><span class="p">:</span>
+                        <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="nb">int</span><span class="p">(</span><span class="n">u</span><span class="p">),</span> <span class="nb">int</span><span class="p">(</span><span class="n">walk</span><span class="p">[</span><span class="n">j</span><span class="p">])))</span>
+</code></pre>
+<p>The Huffman tree is built with a heap of weights and a counter that breaks
+ties deterministically. Internal nodes get ids from <span class="math inline">\(n\)</span> upward, so a node id
+below <span class="math inline">\(n\)</span> is always a leaf:</p>
+<pre class="highlight"><code>        <span class="k">while</span> <span class="nb">len</span><span class="p">(</span><span class="n">heap</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="n">w1</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">left</span> <span class="o">=</span> <span class="n">heapq</span><span class="o">.</span><span class="n">heappop</span><span class="p">(</span><span class="n">heap</span><span class="p">)</span>
+            <span class="n">w2</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">right</span> <span class="o">=</span> <span class="n">heapq</span><span class="o">.</span><span class="n">heappop</span><span class="p">(</span><span class="n">heap</span><span class="p">)</span>
+            <span class="n">children</span><span class="p">[</span><span class="n">counter</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">left</span><span class="p">,</span> <span class="n">right</span><span class="p">)</span>
+            <span class="n">heapq</span><span class="o">.</span><span class="n">heappush</span><span class="p">(</span><span class="n">heap</span><span class="p">,</span> <span class="p">(</span><span class="n">w1</span> <span class="o">+</span> <span class="n">w2</span><span class="p">,</span> <span class="n">counter</span><span class="p">,</span> <span class="n">counter</span><span class="p">))</span>
+            <span class="n">counter</span> <span class="o">+=</span> <span class="mi">1</span>
+</code></pre>
+<p>The code for each leaf is the sequence of turns from the root. The traversal
+is iterative, so a degenerate tree does not hit the recursion limit:</p>
+<pre class="highlight"><code>        <span class="k">while</span> <span class="n">stack</span><span class="p">:</span>
+            <span class="n">node</span><span class="p">,</span> <span class="n">path</span> <span class="o">=</span> <span class="n">stack</span><span class="o">.</span><span class="n">pop</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">node</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">n</span><span class="p">:</span>
+                <span class="n">codes</span><span class="p">[</span><span class="n">node</span><span class="p">]</span> <span class="o">=</span> <span class="n">path</span>
+                <span class="k">continue</span>
+            <span class="n">left</span><span class="p">,</span> <span class="n">right</span> <span class="o">=</span> <span class="n">children</span><span class="p">[</span><span class="n">node</span><span class="p">]</span>
+            <span class="n">stack</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">left</span><span class="p">,</span> <span class="n">path</span> <span class="o">+</span> <span class="p">[(</span><span class="n">node</span><span class="p">,</span> <span class="mi">1</span><span class="p">)]))</span>
+            <span class="n">stack</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">right</span><span class="p">,</span> <span class="n">path</span> <span class="o">+</span> <span class="p">[(</span><span class="n">node</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)]))</span>
+</code></pre>
+<p>Hierarchical softmax accumulates the gradient over the path before touching
+the parameters. <code>wu</code> is a snapshot, so every term in the sum uses the same
+centre vector, and the inner-node updates use the same snapshot:</p>
+<pre class="highlight"><code>                <span class="k">for</span> <span class="n">node</span><span class="p">,</span> <span class="n">direction</span> <span class="ow">in</span> <span class="n">codes</span><span class="p">[</span><span class="n">v</span><span class="p">]:</span>
+                    <span class="n">s</span> <span class="o">=</span> <span class="n">direction</span> <span class="o">*</span> <span class="nb">float</span><span class="p">(</span><span class="n">wu</span> <span class="o">@</span> <span class="n">h</span><span class="p">[</span><span class="n">node</span><span class="p">])</span>
+                    <span class="n">loss</span> <span class="o">+=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">logaddexp</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="o">-</span><span class="n">s</span><span class="p">))</span>
+                    <span class="n">g</span> <span class="o">=</span> <span class="n">direction</span> <span class="o">*</span> <span class="p">(</span><span class="n">_sigmoid</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">)</span>
+                    <span class="n">gw</span> <span class="o">+=</span> <span class="n">g</span> <span class="o">*</span> <span class="n">h</span><span class="p">[</span><span class="n">node</span><span class="p">]</span>
+                    <span class="n">gh</span><span class="p">[</span><span class="n">node</span><span class="p">]</span> <span class="o">=</span> <span class="n">gh</span><span class="p">[</span><span class="n">node</span><span class="p">]</span> <span class="o">+</span> <span class="n">g</span> <span class="o">*</span> <span class="n">wu</span> <span class="k">if</span> <span class="n">node</span> <span class="ow">in</span> <span class="n">gh</span> <span class="k">else</span> <span class="n">g</span> <span class="o">*</span> <span class="n">wu</span>
+                <span class="n">w</span><span class="p">[</span><span class="n">u</span><span class="p">]</span> <span class="o">-=</span> <span class="bp">self</span><span class="o">.</span><span class="n">lr</span> <span class="o">*</span> <span class="n">gw</span>
+                <span class="k">for</span> <span class="n">node</span><span class="p">,</span> <span class="n">g</span> <span class="ow">in</span> <span class="n">gh</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                    <span class="n">h</span><span class="p">[</span><span class="n">node</span><span class="p">]</span> <span class="o">-=</span> <span class="bp">self</span><span class="o">.</span><span class="n">lr</span> <span class="o">*</span> <span class="n">g</span>
+</code></pre>
+<p>The negative distribution is the <span class="math inline">\(3/4\)</span> power of the degree, normalised once
+per training run:</p>
+<pre class="highlight"><code>        <span class="n">d</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_deg</span> <span class="o">**</span> <span class="bp">self</span><span class="o">.</span><span class="n">smoothing</span>
+        <span class="n">total</span> <span class="o">=</span> <span class="n">d</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">total</span> <span class="o">&lt;=</span> <span class="mf">0.0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"graph has no edges"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">d</span> <span class="o">/</span> <span class="n">total</span>
+</code></pre>
+<p>The sampler removes the centre and the positive context before renormalising,
+so a negative is never a trivial self-pair. With <code>negatives=0</code> it returns an
+empty list, which is the ablation the demo uses:</p>
+<pre class="highlight"><code>        <span class="n">p</span> <span class="o">=</span> <span class="n">freq</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="n">p</span><span class="p">[</span><span class="n">u</span><span class="p">]</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="n">p</span><span class="p">[</span><span class="n">v</span><span class="p">]</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="n">total</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">negatives</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">[]</span>
+        <span class="k">if</span> <span class="n">total</span> <span class="o">&lt;=</span> <span class="mf">0.0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"no node is available as a negative"</span><span class="p">)</span>
+        <span class="n">p</span> <span class="o">/=</span> <span class="n">total</span>
+        <span class="k">return</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">x</span><span class="p">)</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="n">rng</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">negatives</span><span class="p">,</span> <span class="n">p</span><span class="o">=</span><span class="n">p</span><span class="p">)]</span>
+</code></pre>
+<p>The SGNS update takes one positive pair and its negatives. The centre vector
+is copied first, because the positive and negative updates must all use the
+pre-step value; otherwise the later terms would see a partially updated row:</p>
+<pre class="highlight"><code>        <span class="n">wu</span> <span class="o">=</span> <span class="n">w</span><span class="p">[</span><span class="n">u</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="n">s</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">wu</span> <span class="o">@</span> <span class="n">c</span><span class="p">[</span><span class="n">v</span><span class="p">])</span>
+        <span class="n">g</span> <span class="o">=</span> <span class="n">_sigmoid</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="o">-</span> <span class="mf">1.0</span>
+        <span class="n">loss</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">logaddexp</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="o">-</span><span class="n">s</span><span class="p">))</span>
+        <span class="n">w</span><span class="p">[</span><span class="n">u</span><span class="p">]</span> <span class="o">-=</span> <span class="bp">self</span><span class="o">.</span><span class="n">lr</span> <span class="o">*</span> <span class="n">g</span> <span class="o">*</span> <span class="n">c</span><span class="p">[</span><span class="n">v</span><span class="p">]</span>
+        <span class="n">c</span><span class="p">[</span><span class="n">v</span><span class="p">]</span> <span class="o">-=</span> <span class="bp">self</span><span class="o">.</span><span class="n">lr</span> <span class="o">*</span> <span class="n">g</span> <span class="o">*</span> <span class="n">wu</span>
+        <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">negs</span><span class="p">:</span>
+            <span class="n">s</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">wu</span> <span class="o">@</span> <span class="n">c</span><span class="p">[</span><span class="n">k</span><span class="p">])</span>
+            <span class="n">g</span> <span class="o">=</span> <span class="n">_sigmoid</span><span class="p">(</span><span class="n">s</span><span class="p">)</span>
+            <span class="n">loss</span> <span class="o">+=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">logaddexp</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">s</span><span class="p">))</span>
+            <span class="n">w</span><span class="p">[</span><span class="n">u</span><span class="p">]</span> <span class="o">-=</span> <span class="bp">self</span><span class="o">.</span><span class="n">lr</span> <span class="o">*</span> <span class="n">g</span> <span class="o">*</span> <span class="n">c</span><span class="p">[</span><span class="n">k</span><span class="p">]</span>
+            <span class="n">c</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">-=</span> <span class="bp">self</span><span class="o">.</span><span class="n">lr</span> <span class="o">*</span> <span class="n">g</span> <span class="o">*</span> <span class="n">wu</span>
+</code></pre>
+<p><code>fit</code> is the only place the variant name is read. The corpus is always
+built; <code>biased_walk</code> returns before the pair list, and the two objectives
+split on the variant:</p>
+<pre class="highlight"><code>        <span class="bp">self</span><span class="o">.</span><span class="n">walks</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">corpus</span><span class="p">(</span><span class="n">rng</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"biased_walk"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span>
+        <span class="n">pairs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">pairs</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">walks</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"deepwalk"</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_train_hs</span><span class="p">(</span><span class="n">pairs</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_train_sgns</span><span class="p">(</span><span class="n">pairs</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span>
+</code></pre>
+<p>Similarity is cosine, with a zero guard for a row that never received a
+gradient. An isolated node keeps its random initialisation, so its cosine is
+noise; the guard only prevents a division by zero:</p>
+<pre class="highlight"><code>        <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">W</span><span class="p">[</span><span class="n">i</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">W</span><span class="p">[</span><span class="n">j</span><span class="p">]</span>
+        <span class="n">na</span><span class="p">,</span> <span class="n">nb</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">a</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">b</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">na</span> <span class="o">==</span> <span class="mf">0.0</span> <span class="ow">or</span> <span class="n">nb</span> <span class="o">==</span> <span class="mf">0.0</span><span class="p">:</span>
+            <span class="k">return</span> <span class="mf">0.0</span>
+        <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">a</span> <span class="o">@</span> <span class="n">b</span> <span class="o">/</span> <span class="p">(</span><span class="n">na</span> <span class="o">*</span> <span class="n">nb</span><span class="p">))</span>
+</code></pre>
+<h2 id="complexity">Complexity <a class="header-anchor" href="#complexity">#</a></h2>
+<p>With <span class="math inline">\(n\)</span> nodes, <span class="math inline">\(m\)</span> edges, <span class="math inline">\(r\)</span> walks per node, walk length <span class="math inline">\(\ell\)</span>, window <span class="math inline">\(k\)</span>,
+embedding dimension <span class="math inline">\(d\)</span>, <span class="math inline">\(P\)</span> centre-context pairs and mean Huffman depth <span class="math inline">\(h\)</span>:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Phase</th>
+<th style="text-align:left">Time</th>
+<th style="text-align:left">Memory</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">adjacency</td>
+<td style="text-align:left"><span class="math inline">\(O(n^2+m)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(n^2)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">corpus</td>
+<td style="text-align:left"><span class="math inline">\(O(nr\ell)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(nr\ell)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">pairs</td>
+<td style="text-align:left"><span class="math inline">\(O(nr\ell k)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(nr\ell k)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">SGNS epoch</td>
+<td style="text-align:left"><span class="math inline">\(O(P(k+1)d)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(nd)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">HS epoch</td>
+<td style="text-align:left"><span class="math inline">\(O(Phd)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(nd)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">similarity</td>
+<td style="text-align:left"><span class="math inline">\(O(nd)\)</span> per query</td>
+<td style="text-align:left"><span class="math inline">\(O(nd)\)</span></td>
+</tr>
+</tbody>
+</table>
+<p>The dense adjacency is the memory bottleneck. A sparse implementation would
+store <span class="math inline">\(O(m)\)</span>, sample a neighbour in <span class="math inline">\(O(\deg)\)</span> or <span class="math inline">\(O(\log\deg)\)</span> with an alias
+table, and replace each dense product by a sparse one. The corpus and the
+pair list can be streamed, so they need not be materialised; the code builds
+them because the demo inspects them. The mean code length <span class="math inline">\(h\)</span> is
+<span class="math inline">\(O(\log n)\)</span> for a balanced tree and at most <span class="math inline">\(n-1\)</span> for a degenerate one;
+Huffman minimises it for the given frequencies but does not guarantee
+balance.</p>
+<p>The demo has <span class="math inline">\(n=10\)</span>, <span class="math inline">\(m=21\)</span>, <span class="math inline">\(r=10\)</span>, <span class="math inline">\(\ell=10\)</span>, <span class="math inline">\(k=2\)</span>, <span class="math inline">\(d=8\)</span>, three
+negatives and ten epochs. The corpus is 100 walks and 1,000 tokens; the
+window produces 3,400 pairs. SGNS performs about
+<span class="math inline">\(3{,}400\times10\times4=136{,}000\)</span> vector updates, and HS performs about
+<span class="math inline">\(3{,}400\times10\times3.4\approx116{,}000\)</span> node updates, because the average
+Huffman depth on this fixture is <span class="math inline">\(3.4\)</span>. These are operation counts, not
+timings.</p>
+<p>The iteration count is not the whole cost. The corpus generation is linear in
+the number of tokens, but the pair list is quadratic in the window and linear
+in the walk length. A window of <span class="math inline">\(k=5\)</span> on the same corpus more than doubles
+the number of pairs, and a walk of length <span class="math inline">\(40\)</span> more than quadruples the
+corpus. The two knobs interact: a long walk with a small window sees many
+local contexts, while a short walk with a large window sees the same few
+nodes repeatedly.</p>
+<h2 id="failure-modes">Failure modes <a class="header-anchor" href="#failure-modes">#</a></h2>
+<p><strong>Isolated nodes.</strong> A node with degree zero starts no walk, has probability
+zero under <span class="math inline">\(P_n\)</span>, and never appears as a negative. Its row of <span class="math inline">\(W\)</span> stays at
+the random initialisation, so <code>similarity</code> returns noise for it. Handle
+isolated nodes separately, or add a self-loop, or drop them from the
+downstream task.</p>
+<p><strong>Seed variance.</strong> The walks and the negative draws both depend on the seed.
+On the two-clique fixture the SGNS gap ranges from
+<span class="math inline">\(0.549\)</span> to <span class="math inline">\(0.645\)</span> over seeds <span class="math inline">\(0\)</span> to <span class="math inline">\(5\)</span>, and the HS gap from <span class="math inline">\(0.926\)</span> to
+<span class="math inline">\(1.050\)</span>. A single run is not a result. Run several seeds and report the
+spread, or fix the seed and report it.</p>
+<p><strong>No negatives.</strong> With <code>negatives=0</code> the objective has no contrast. Every
+pair is a positive, so the model can make every cosine close to one: the demo
+measures a minimum of <span class="math inline">\(0.796\)</span> and a within/across gap of <span class="math inline">\(0.138\)</span> after 80
+epochs. Negative sampling is not an optimisation detail; it is what makes
+the representation discriminative.</p>
+<p><strong><span class="math inline">\(p\)</span> and <span class="math inline">\(q\)</span> are not universal.</strong> A small <span class="math inline">\(p\)</span> traps the walk in two-node
+oscillations, so the corpus says little about the wider neighbourhood. A
+small <span class="math inline">\(q\)</span> on a large graph mixes communities and washes out the local
+structure that a classifier needs; a large <span class="math inline">\(q\)</span> keeps the walk inside a
+triangle and misses the global community. The original paper tunes both on
+the downstream task, and so should you.</p>
+<p><strong>Hierarchical softmax is not free.</strong> Each pair costs <span class="math inline">\(O(h)\)</span> node updates
+(<span class="math inline">\(O(\log n)\)</span> for a balanced tree) instead of <span class="math inline">\(O(k)\)</span> negative updates, and the
+Huffman tree must be rebuilt if the frequencies change. On the demo's fixture
+it is the better objective, but on a graph with a flat degree distribution the
+tree is nearly balanced and the advantage shrinks. The choice is a budget
+decision, not a law.</p>
+<p><strong>Transductive leakage.</strong> The walks use every edge, including the edges that
+the downstream link-prediction task treats as test items. The embedding then
+knows the answer. Remove the test edges before generating the corpus, or the
+evaluation is optimistic. The same applies to node classification if the
+labels influenced the graph construction.</p>
+<p><strong>Disconnected components.</strong> No walk crosses a component boundary, so the
+embeddings of different components are trained on disjoint corpora. Cosine
+still returns a number, but it compares vectors that never shared a context.
+Compare within components, or add a weak virtual edge if a global geometry is
+required.</p>
+<p><strong>Degree bias.</strong> High-degree nodes appear in more walks and in more negative
+draws. The <span class="math inline">\(3/4\)</span> exponent dampens the effect but does not remove it: on a
+star, the hub is the context of every walk and the leaves are nearly
+interchangeable. If the task cares about leaves, reweight the corpus or use a
+structural method.</p>
+<p><strong>Window and length mismatch.</strong> A window larger than the walk length just
+duplicates pairs. A window of two on a walk of ten sees a five-node
+neighbourhood; the same window on a walk of three sees the whole walk. Tune
+the two together, and remember that the effective context is the walk, not
+the graph distance.</p>
+<p><strong>Evaluation is downstream.</strong> Intrinsic cosine is a sanity check, not the
+objective. A model with a larger within/across gap can still lose on a
+downstream classifier if the gap comes from overfitting the walk distribution.
+Report node classification or link prediction, with a held-out split.</p>
+<h2 id="applications">Applications <a class="header-anchor" href="#applications">#</a></h2>
+<ul>
+<li><strong>Node classification.</strong> The original benchmarks are citation networks
+(Cora, Citeseer, Pubmed), where a logistic regression on the embeddings is
+competitive with feature-based baselines. The embedding is transductive:
+every node in the test set was walked during training.</li>
+<li><strong>Link prediction.</strong> Cosine or dot product ranks candidate edges. Hold out
+edges before the walks, or the evaluation leaks. The matrix-factorisation
+view explains why the dot product is the natural score.</li>
+<li><strong>Community detection and visualisation.</strong> A two-dimensional projection of
+the embeddings usually shows the communities as clusters; the walk's <span class="math inline">\(q\)</span>
+parameter controls how much of the community structure survives.</li>
+<li><strong>Recommendation.</strong> A user-item or session graph produces item2vec-style
+embeddings; the walk is the session, and the context is the items viewed
+nearby. The same negative-sampling machinery applies.</li>
+<li><strong>Anomaly detection.</strong> A node whose vector is far from the vectors of its
+neighbours is a candidate anomaly. The score is local, so it needs a
+neighbourhood, not a global threshold.</li>
+<li><strong>Biology and chemistry.</strong> Protein-protein interaction graphs, drug-target
+graphs and molecular graphs all admit walks. The labels are expensive, so
+the unsupervised embedding is a pretraining step.</li>
+<li><strong>Knowledge graphs.</strong> metapath2vec generalises the walk to heterogeneous
+graphs by following typed metapaths; the skip-gram objective is unchanged.</li>
+<li><strong>Structural roles.</strong> With <span class="math inline">\(q>1\)</span> the walk is local and the embedding
+captures role rather than community. struc2vec goes further and builds a
+hierarchy of degree sequences, but the BFS intuition is the same.</li>
+<li><strong>Graph neural networks.</strong> The embeddings are a feature input or an
+initialisation for a GNN. The next atoms replace the walk with message
+passing and make the encoder inductive.</li>
+</ul>
+<h2 id="references">References <a class="header-anchor" href="#references">#</a></h2>
+<ul>
+<li>Perozzi, Al-Rfou &amp; Skiena, <em>DeepWalk: Online learning of social
+representations</em>, KDD, 2014.</li>
+<li>Grover &amp; Leskovec, <em>node2vec: Scalable feature learning for networks</em>,
+KDD, 2016.</li>
+<li>Mikolov, Sutskever, Chen, Corrado &amp; Dean, <em>Distributed representations of
+words and phrases and their compositionality</em>, NeurIPS, 2013.</li>
+<li>Mikolov, Chen, Corrado &amp; Dean, <em>Efficient estimation of word
+representations in vector space</em>, ICLR Workshop, 2013.</li>
+<li>Levy &amp; Goldberg, <em>Neural word embedding as implicit matrix factorization</em>,
+NeurIPS, 2014.</li>
+<li>Qiu, Dong, Ma, Li, Wang &amp; Tang, <em>Network embedding as matrix
+factorization: Unifying DeepWalk, LINE, PTE and node2vec</em>, WSDM, 2018.</li>
+<li>Tang, Qu, Wang, Zhang, Yan &amp; Mei, <em>LINE: Large-scale information network
+embedding</em>, WWW, 2015.</li>
+<li>Dong, Chawla &amp; Swami, <em>metapath2vec: Scalable representation learning for
+heterogeneous networks</em>, KDD, 2017.</li>
+<li>Ribeiro, Saverese &amp; Figueiredo, <em>struc2vec: Learning node representations
+from structural identity</em>, KDD, 2017.</li>
+<li>Hamilton, Ying &amp; Leskovec, <em>Inductive representation learning on large
+graphs</em>, NeurIPS, 2017.</li>
+<li>Kipf &amp; Welling, <em>Semi-supervised classification with graph convolutional
+networks</em>, ICLR, 2017.</li>
+<li>Hoff, Raftery &amp; Handcock, <em>Latent space approaches to social network
+analysis</em>, Journal of the American Statistical Association, 2002.</li>
+</ul>
+</div><nav class="pager" aria-label="Pagination"><a class="prev" href="community.html"><small>Previous</small><span>Community detection</span></a><a class="next" href="../16-representation/index.html"><small>Next</small><span>16 · Representation</span></a></nav></div><aside class="layout__rail" aria-label="Section"><div class="rail-inner"><p class="rail-title">15 · Graphs</p><ul class="rail-list"><li><a href="graph_basics.html"><span class="tick">✓</span><span>Graph basics</span></a></li><li><a href="pagerank.html"><span class="tick">✓</span><span>PageRank</span></a></li><li><a href="gcn.html"><span class="tick">✓</span><span>Graph convolutional network</span></a></li><li><a href="label_propagation.html"><span class="tick">✓</span><span>Label propagation</span></a></li><li><a href="community.html"><span class="tick">✓</span><span>Community detection</span></a></li><li><a href="node2vec.html" aria-current="page"><span class="tick">✓</span><span>node2vec</span></a></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>GraphSAGE</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Graph attention network</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Message passing (MPNN)</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>DeepWalk</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Graph isomorphism network</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Graph kernels</span></span></li></ul><div class="rail-sub"><p class="rail-title">Chapters</p><ul class="rail-list"><li><a href="../14-generative/index.html"><span class="jump">← 14 · Generative models</span></a></li><li><a href="../16-representation/index.html"><span class="jump">16 · Representation&nbsp;→</span></a></li></ul></div><div class="rail-sub rail-toc"><p class="rail-title">On this page</p><ul class="rail-list"><li class="lvl2"><a href="#intuition">Intuition</a></li><li class="lvl2"><a href="#variants">Variants</a></li><li class="lvl2"><a href="#derivation">Derivation</a></li><li class="lvl3"><a href="#the-second-order-walk">The second-order walk</a></li><li class="lvl3"><a href="#corpus-and-skip-gram">Corpus and skip-gram</a></li><li class="lvl3"><a href="#hierarchical-softmax">Hierarchical softmax</a></li><li class="lvl3"><a href="#the-matrix-factorisation-view">The matrix-factorisation view</a></li><li class="lvl3"><a href="#what-the-parameters-change">What the parameters change</a></li><li class="lvl2"><a href="#code-walkthrough">Code walkthrough</a></li><li class="lvl2"><a href="#complexity">Complexity</a></li><li class="lvl2"><a href="#failure-modes">Failure modes</a></li><li class="lvl2"><a href="#applications">Applications</a></li><li class="lvl2"><a href="#references">References</a></li></ul></div></div></aside></div>
+</main>
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <span>MLAtoms · MIT · built from Markdown</span>
+    <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/15-graphs/node2vec.md">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../index.html">Home</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js?v=c30b083d" defer></script>
+</body>
+</html>
