@@ -1,0 +1,822 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graph attention network · MLAtoms</title>
+<meta name="description" content="Attention over neighbours with multi-head aggregation. A graph convolutional network multiplies by a fixed, degree-normalised adjacency matrix. A graph…">
+<meta name="author" content="Abhinav Prabhakar">
+<meta name="generator" content="tools/site.py">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0e10" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://abhinav-prabhakar.github.io/MLAtoms/15-graphs/gat.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="sitemap" href="../sitemap.xml" type="application/xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MLAtoms">
+<meta property="og:title" content="Graph attention network">
+<meta property="og:description" content="Attention over neighbours with multi-head aggregation. A graph convolutional network multiplies by a fixed, degree-normalised adjacency matrix. A graph…">
+<meta property="og:url" content="https://abhinav-prabhakar.github.io/MLAtoms/15-graphs/gat.html">
+<meta property="og:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MLAtoms — the periodic table of machine learning">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Graph attention network">
+<meta name="twitter:description" content="Attention over neighbours with multi-head aggregation. A graph convolutional network multiplies by a fixed, degree-normalised adjacency matrix. A graph…">
+<meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta name="twitter:image:alt" content="The MLAtoms wordmark and tagline">
+<script type="application/ld+json">{"@type": "TechArticle", "headline": "Graph attention network", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/15-graphs/gat.html", "description": "Attention over neighbours with multi-head aggregation. A graph convolutional network multiplies by a fixed, degree-normalised adjacency matrix. A graph\u2026", "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
+<link rel="stylesheet" href="../assets/style.css?v=c30b083d">
+<script>
+  try {
+    var t = localStorage.getItem("mlatoms-theme");
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+<script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]],displayMath:[["\\[","\\]"]] ,tags:"none",processEscapes:true},options:{skipHtmlTags:["script","noscript","style","textarea","pre","code"]},svg:{fontCache:"global"}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+</head>
+<body data-root="../">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="../index.html">
+      <img src="../assets/favicon.svg" alt="" width="22" height="22">
+      <span>MLAtoms</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html#contents" aria-current="page">Chapters</a><a href="../docs/index.html">Docs</a><a href="https://github.com/Abhinav-Prabhakar/MLAtoms">GitHub</a></nav>
+    <button class="icon-btn" type="button" data-search-open aria-label="Search">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg></span>
+      <span class="icon-btn__label">Search</span>
+      <kbd class="search-key">/</kbd>
+    </button>
+    <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg></span>
+    </button>
+  </div>
+</header>
+<dialog class="search" aria-label="Search MLAtoms">
+  <form class="search__form" method="dialog" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>
+    <input type="search" name="q" placeholder="Search atoms, variants, chapters…" autocomplete="off" spellcheck="false" aria-label="Search query">
+    <kbd class="search-key">esc</kbd>
+  </form>
+  <ul class="search__results"></ul>
+  <p class="search__status search__hint">Type to search atoms, variants, chapters and docs.</p>
+</dialog>
+<main id="main" class="shell">
+<div class="layout"><div><div class="prose"><p class="page-meta"><a href="index.html">15 · Graphs</a><span class="page-meta__sep">/</span><span class="pill pill--t2">tier 2</span><span class="page-meta__sep">/</span><span>5 variants</span><span class="page-meta__sep">/</span><a href="gat.py.html">source</a></p><h1>Graph attention network — learned edge weights and multi-head pooling</h1>
+<p>A graph convolutional network multiplies by a fixed, degree-normalised
+adjacency matrix. A graph attention network learns the matrix instead: every
+edge gets a scalar weight computed from the two endpoint features, and the
+weights in each row are a softmax over the neighbourhood. The graph decides
+which pairs may interact; the features decide how much.</p>
+<p>This atom implements one GAT layer followed by a linear softmax head. The
+layer is the part that matters; stacking it is a loop. Five variants cover
+the published choices: <code>gat</code> is the single-head additive score from the
+original paper, <code>gatv2</code> moves the nonlinearity inside the score so attention
+can depend on the query, <code>multi_head</code> averages several independent heads at
+the readout, <code>edge_features</code> adds a learned edge term, and <code>sparse</code> keeps
+only the top-k scores per node. The first two differ in how the score is
+computed, <code>multi_head</code> repeats it, <code>edge_features</code> adds edge evidence, and
+<code>sparse</code> changes which scores survive.</p>
+<p>The demo checks a hand-computed attention row, shows the GATv2 ranking flip
+that GAT cannot express, matches every analytic gradient against finite
+differences, trains all five variants on a 40-node four-class graph, and
+verifies the exact equivalences that the variants imply: one head equals
+<code>gat</code>, zero edge features equal <code>gat</code>, and <code>sparse</code> with a large enough <code>k</code>
+equals <code>gat</code>.</p>
+<h2 id="intuition">Intuition <a class="header-anchor" href="#intuition">#</a></h2>
+<p>Attention is a soft adjacency matrix. In a GCN the weight on edge ((v,u))
+is (1/\sqrt{d_vd_u}), a function of degrees only. In a GAT the weight is
+(\alpha_{vu}), a function of the two feature vectors. A node can therefore
+listen to one neighbour for one task and ignore it for another, and the same
+weights are reused at every node, so the model stays inductive.</p>
+<p>The layer computes three things per edge: a score, a normalised weight, and a
+weighted sum. The score compares the centre and the neighbour through learned
+projections. The softmax runs over the centre's neighbourhood, so
+the weights compete. The weighted sum is the new feature. Every node also
+attends to itself, which gives the layer a residual path and guarantees that
+the softmax is never empty.</p>
+<pre class="highlight"><code>x_v ──W──► p_v ─┐
+                ├─► score ─► softmax ─► α ─► Σ α p_u ─► ELU ─► h_v
+x_u ──W──► p_u ─┘
+</code></pre>
+<p>The score is the main place where the variants differ. GAT uses
+(\mathrm{LeakyReLU}(a_l\cdot p_v+a_r\cdot p_u)). That is a sum of one term
+that depends only on the centre and one that depends only on the neighbour.
+If both terms are on the positive side of the kink, the ranking of two
+neighbours is independent of the centre: the centre contributes the same
+constant to both scores. GATv2 applies a linear map to the pair, then a
+nonlinearity, then a dot product with (a). The nonlinearity sees
+the sum, so the ranking can change with the query. The demo constructs two
+queries where GAT keeps the same winner and GATv2 switches.</p>
+<p>Multi-head attention repeats the whole score-softmax-sum block with
+independent parameters. The heads see the same graph and the same features
+but learn different similarity functions. In a hidden layer the paper
+concatenates the head outputs; in the final layer it averages them, which
+keeps the classifier width at (h) instead of (Kh). This atom has one
+layer, so <code>multi_head</code> uses the final-layer rule and averages. The other
+variants are single-head by construction.</p>
+<p>Two extensions change the score rather than the head count.
+<code>edge_features</code> adds (a_e\cdot r_{vu}), where (r_{vu}) is a feature
+vector attached to the undirected edge; the self-loop uses a zero vector.
+<code>sparse</code> keeps the top-k scores in each row and sets the rest to (-\infty)
+before the softmax. With (k) at least the maximum degree, the mask does
+nothing and <code>sparse</code> is exactly <code>gat</code>.</p>
+<h2 id="variants">Variants <a class="header-anchor" href="#variants">#</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Variant</th>
+<th style="text-align:left">Score</th>
+<th style="text-align:center">Heads</th>
+<th style="text-align:left">Pick when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>gat</code></td>
+<td style="text-align:left">additive</td>
+<td style="text-align:center">1</td>
+<td style="text-align:left">Default; strong baseline.</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>gatv2</code></td>
+<td style="text-align:left">pair nonlinearity</td>
+<td style="text-align:center">1</td>
+<td style="text-align:left">Ranking depends on query.</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>multi_head</code></td>
+<td style="text-align:left"><code>gat</code> per head</td>
+<td style="text-align:center">(K)</td>
+<td style="text-align:left">One pattern is not enough.</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>edge_features</code></td>
+<td style="text-align:left"><code>gat</code> + edge term</td>
+<td style="text-align:center">1</td>
+<td style="text-align:left">Edges carry types or weights.</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>sparse</code></td>
+<td style="text-align:left"><code>gat</code>, top-k kept</td>
+<td style="text-align:center">1</td>
+<td style="text-align:left">Hubs dominate.</td>
+</tr>
+</tbody>
+</table>
+<p><code>heads</code> defaults to four for <code>multi_head</code> and one for every other variant.
+Passing <code>heads &gt; 1</code> to a single-head variant raises; the variant name is the
+contract, and silently ignoring the argument would hide a mistake. The
+<code>multi_head</code> readout is the mean of the head outputs, not a concatenation.
+That is the paper's final-layer rule; concatenation belongs to hidden layers,
+where another projection follows.</p>
+<p><code>edge_features</code> expects an array of shape <code>(len(edges), f_e)</code>. Row (i)
+belongs to <code>edges[i]</code>, and the same vector is used in both directions. A
+self-loop has no row, so its edge vector is zero and the edge term contributes
+nothing; the additive term still lets the node attend to itself. Passing edge
+features to any other variant raises, and so does omitting them for
+<code>edge_features</code>.</p>
+<p><code>sparse</code> defaults to <code>top_k=2</code>. The mask is applied per node and per head
+after the score and before the softmax. A node with degree at most (k)
+keeps every neighbour, so the variant degrades gracefully to <code>gat</code>. The
+top-k operation is piecewise constant: the selected set can jump when two
+scores cross, and the gradient treats the set as fixed. That is the price of
+hard sparsity; the failure-modes section returns to it.</p>
+<h2 id="derivation">Derivation <a class="header-anchor" href="#derivation">#</a></h2>
+<p>Let (N(v)={v}\cup{u:(v,u)\in E}) be the closed neighbourhood. The
+graph is undirected, so every edge appears in both rows. There are (K)
+heads of width (h), (d) input features, and (C) classes. For head
+(k),</p>
+<div class="math block">
+\[N(v)=\{v\}\cup\{u:(v,u)\in E\} \qquad (1)\]
+</div>
+<div class="math block">
+\[p_v^k=W_k x_v+b_k,\qquad W_k\in R^{h\times d} \qquad (2)\]
+</div>
+<div class="math block">
+\[e_{vu}^k=\mathrm{LeakyReLU}\left(
+a_l^k\cdot p_v^k+a_r^k\cdot p_u^k\right) \qquad (3)\]
+</div>
+<div class="math block">
+\[\alpha_{vu}^k=\frac{\exp(e_{vu}^k)}
+{\sum_{w\in N(v)}\exp(e_{vw}^k)} \qquad (4)\]
+</div>
+<div class="math block">
+\[o_v^k=\sum_{u\in N(v)}\alpha_{vu}^k p_u^k \qquad (5)\]
+</div>
+<div class="math block">
+\[h_v=\mathrm{ELU}\left(\frac{1}{K}\sum_{k=1}^{K}o_v^k\right) \qquad (6)\]
+</div>
+<div class="math block">
+\[z_v=W_o h_v+b_o,\qquad p_v=\mathrm{softmax}(z_v) \qquad (7)\]
+</div>
+<div class="math block">
+\[L=-\frac{1}{|B|}\sum_{v\in B}\log p_{v,y_v} \qquad (8)\]
+</div>
+<p>Equation (6) is the <code>multi_head</code> readout. For a single-head variant (K=1)
+and the mean is the identity, so the same line covers <code>gat</code>, <code>gatv2</code>,
+<code>edge_features</code>, and <code>sparse</code>. The classifier sees width (h) in every
+case; only the number of attention patterns changes.</p>
+<p>GATv2 replaces (2)--(3) with a score that applies the nonlinearity before
+the dot product:</p>
+<div class="math block">
+\[e_{vu}^k=a^k\cdot\mathrm{LeakyReLU}
+\left(W_l^k x_v+W_r^k x_u+b^k\right) \qquad (9)\]
+</div>
+<p>The two projections are separate, so the centre and the neighbour can be
+mapped differently, but the LeakyReLU is applied to their sum. That is what
+makes the score depend on the pair rather than on each endpoint alone.
+<code>edge_features</code> keeps the additive score and adds one term:</p>
+<div class="math block">
+\[e_{vu}=\mathrm{LeakyReLU}\left(a_l\cdot p_v+a_r\cdot p_u
++a_e\cdot r_{vu}\right) \qquad (10)\]
+</div>
+<p>where (r_{vu}) is the edge vector and (r_{vv}=0). The self-loop still
+competes in the softmax; it simply has no edge evidence. For <code>sparse</code>, let
+(S_v) be the (k) largest scores in row (v). Then</p>
+<div class="math block">
+\[S_v=\mathrm{top}_k\left(\{e_{vu}:u\in N(v)\}\right),\qquad
+\alpha_{vu}=0\ \text{if}\ u\notin S_v \qquad (11)\]
+</div>
+<p>and the softmax in (4) runs over (S_v). If (k\ge|N(v)|), the mask is the
+identity and the variant is <code>gat</code>.</p>
+<h3 id="backward-pass">Backward pass <a class="header-anchor" href="#backward-pass">#</a></h3>
+<p>Let (\delta_v=\partial L/\partial z_v). For a labelled node,</p>
+<div class="math block">
+\[\delta_v=\frac{1}{|B|}\left(p_v-e_{y_v}\right) \qquad (12)\]
+</div>
+<p>and for an unlabelled node (\delta_v=0). The classifier and the layer then
+follow the usual chain rule:</p>
+<div class="math block">
+\[\frac{\partial L}{\partial W_o}=\sum_v\delta_v h_v^\top,\qquad
+\frac{\partial L}{\partial b_o}=\sum_v\delta_v \qquad (13)\]
+</div>
+<div class="math block">
+\[\frac{\partial L}{\partial h_v}=W_o^\top\delta_v \qquad (14)\]
+</div>
+<p>For <code>multi_head</code>, the ELU sees the mean of the head outputs. Write
+(\bar o_v=\frac{1}{K}\sum_k o_v^k). Then</p>
+<div class="math block">
+\[\frac{\partial L}{\partial o_v^k}=
+\begin{cases}
+\frac{1}{K}\frac{\partial L}{\partial h_v}\odot
+\mathrm{ELU}'(\bar o_v), & \text{multi-head},\\
+\frac{\partial L}{\partial h_v}\odot\mathrm{ELU}'(o_v^1), & \text{single head}.
+\end{cases} \qquad (15)\]
+</div>
+<p>The attention and value paths start from (do_v^k=\partial L/\partial
+o_v^k):</p>
+<div class="math block">
+\[\frac{\partial L}{\partial\alpha_{vu}^k}
+=do_v^k\cdot p_u^k \qquad (16)\]
+</div>
+<div class="math block">
+\[\frac{\partial L}{\partial e_{vu}^k}
+=\alpha_{vu}^k\left(
+\frac{\partial L}{\partial\alpha_{vu}^k}
+-\sum_{w\in N(v)}\alpha_{vw}^k
+\frac{\partial L}{\partial\alpha_{vw}^k}\right) \qquad (17)\]
+</div>
+<p>Equation (17) is the softmax Jacobian applied row by row. The subtraction
+is what makes the gradients of a row sum to zero: increasing one weight
+must decrease the others. A naive implementation that skips the subtraction
+still trains, but the attention drifts and the gradients no longer match
+finite differences.</p>
+<p>Write (dq_{vu}^k) for the score gradient after the LeakyReLU. For the
+additive score (3),</p>
+<div class="math block">
+\[\begin{aligned}
+\frac{\partial L}{\partial a_l^k}
+&=\sum_v\sum_{u\in N(v)}dq_{vu}^k\,p_v^k,\\
+\frac{\partial L}{\partial a_r^k}
+&=\sum_v\sum_{u\in N(v)}dq_{vu}^k\,p_u^k,\\
+\frac{\partial L}{\partial p_v^k}
+&=\sum_{u\in N(v)}dq_{vu}^k\,a_l^k,\\
+\frac{\partial L}{\partial p_u^k}
+&=dq_{vu}^k\,a_r^k
+\end{aligned} \qquad (18)\]
+</div>
+<p>For GATv2, let (q_{vu}^k=p_{l,v}^k+p_{r,u}^k),
+(r_{vu}^k=\mathrm{LeakyReLU}(q_{vu}^k)), and
+(de_{vu}^k=\partial L/\partial e_{vu}^k). Then</p>
+<div class="math block">
+\[\begin{aligned}
+\frac{\partial L}{\partial a^k}
+&=\sum_v\sum_{u\in N(v)}de_{vu}^k\,r_{vu}^k,\\
+dq_{vu}^k&=de_{vu}^k\,a^k\odot
+\mathrm{LeakyReLU}'\left(q_{vu}^k\right),\\
+\frac{\partial L}{\partial p_{l,v}^k}
+&=\sum_{u\in N(v)}dq_{vu}^k,\qquad
+\frac{\partial L}{\partial p_{r,u}^k}=dq_{vu}^k
+\end{aligned} \qquad (19)\]
+</div>
+<p>The value path is easy to forget because it does not involve the score:</p>
+<div class="math block">
+\[\frac{\partial L}{\partial p_u^k}
+\leftarrow \frac{\partial L}{\partial p_u^k}
++\alpha_{vu}^k\,do_v^k \qquad (20)\]
+</div>
+<p>Finally, the projection is shared by every node, so its gradient sums over
+both roles, centre and neighbour:</p>
+<div class="math block">
+\[\frac{\partial L}{\partial W_k}
+=\sum_{n=1}^{N}\frac{\partial L}{\partial p_n^k}
+\left(x_n\right)^\top,\qquad
+\frac{\partial L}{\partial b_k}
+=\sum_{n=1}^{N}\frac{\partial L}{\partial p_n^k} \qquad (21)\]
+</div>
+<p>For GATv2, (21) applies separately to (W_l) and (W_r); the bias belongs
+to the left projection only, so its gradient is the sum of
+(\partial L/\partial p_{l,v}^k). The edge term in (10) adds
+(\partial L/\partial a_e=\sum dq_{vu}r_{vu}) and no parameter gradient
+for (r), because edge features are inputs.</p>
+<h2 id="code-walkthrough">Code walkthrough <a class="header-anchor" href="#code-walkthrough">#</a></h2>
+<p>The file is one layer. <code>__init__</code> validates the graph and builds the closed
+neighbourhoods, <code>_forward</code> computes the scores and the weighted sums,
+<code>_backward</code> mirrors that computation, and <code>fit</code> is a full-batch Adam loop.
+The walkthrough follows that order and points at the line that would be
+wrong in a naive implementation.</p>
+<h3 id="edges-and-self-loops">Edges and self-loops <a class="header-anchor" href="#edges-and-self-loops">#</a></h3>
+<p><code>_check_edges</code> rejects self-loops because the layer adds them itself. If the
+input already contained one, the self term would appear twice in the softmax
+and the layer would count it twice.</p>
+<pre class="highlight"><code><span class="k">def</span><span class="w"> </span><span class="nf">_check_edges</span><span class="p">(</span><span class="n">edges</span><span class="p">,</span> <span class="n">n</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Validate an undirected edge list for a graph on `n` nodes."""</span>
+    <span class="n">e</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">edges</span><span class="p">))</span>
+    <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">2</span> <span class="ow">or</span> <span class="n">e</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"edges must be a list of (i, j) pairs"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">issubdtype</span><span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"edge endpoints must be integers"</span><span class="p">)</span>
+    <span class="n">e</span> <span class="o">=</span> <span class="n">e</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">min</span><span class="p">()</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">e</span><span class="o">.</span><span class="n">max</span><span class="p">()</span> <span class="o">&gt;=</span> <span class="n">n</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"edge endpoints must lie in [0, </span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">e</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="n">e</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">]):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"self-loops are added by the layer, not the input"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">({(</span><span class="nb">min</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">),</span> <span class="nb">max</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">))</span> <span class="k">for</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span> <span class="ow">in</span> <span class="n">e</span><span class="p">})</span> <span class="o">!=</span> <span class="nb">len</span><span class="p">(</span><span class="n">e</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"duplicate edges; merge them first"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">e</span>
+</code></pre>
+<p>The duplicate check uses a set of sorted pairs. Without it, two copies of
+the same edge would double that neighbour's score, and the attention row
+would no longer correspond to the graph.</p>
+<h3 id="one-head-or-many">One head or many <a class="header-anchor" href="#one-head-or-many">#</a></h3>
+<pre class="highlight"><code>        <span class="k">if</span> <span class="n">heads</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">heads</span> <span class="o">=</span> <span class="mi">4</span> <span class="k">if</span> <span class="n">variant</span> <span class="o">==</span> <span class="s2">"multi_head"</span> <span class="k">else</span> <span class="mi">1</span>
+        <span class="k">if</span> <span class="p">(</span><span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">heads</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">))</span>
+                <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">heads</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="ow">or</span> <span class="n">heads</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"heads must be an integer &gt;= 1"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">variant</span> <span class="o">!=</span> <span class="s2">"multi_head"</span> <span class="ow">and</span> <span class="n">heads</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"heads &gt; 1 belongs to the multi_head variant"</span><span class="p">)</span>
+</code></pre>
+<p>The <code>heads=None</code> default is resolved before validation. <code>multi_head</code> gets
+four heads; everything else gets one. The next check makes the variant name
+authoritative: <code>GAT(..., variant=&quot;gat&quot;, heads=4)</code> raises instead of silently
+dropping three heads.</p>
+<h3 id="closed-neighbourhoods">Closed neighbourhoods <a class="header-anchor" href="#closed-neighbourhoods">#</a></h3>
+<pre class="highlight"><code>        <span class="bp">self</span><span class="o">.</span><span class="n">nbrs</span> <span class="o">=</span> <span class="p">[[</span><span class="n">v</span><span class="p">]</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n</span><span class="p">)]</span>
+        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">j</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">edges</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">nbrs</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">i</span><span class="p">)]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">j</span><span class="p">))</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">nbrs</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">j</span><span class="p">)]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">i</span><span class="p">))</span>
+        <span class="k">for</span> <span class="n">nb</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">nbrs</span><span class="p">:</span>
+            <span class="n">nb</span><span class="o">.</span><span class="n">sort</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">edge_row</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="p">(</span><span class="nb">min</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">i</span><span class="p">),</span> <span class="nb">int</span><span class="p">(</span><span class="n">j</span><span class="p">)),</span> <span class="nb">max</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">i</span><span class="p">),</span> <span class="nb">int</span><span class="p">(</span><span class="n">j</span><span class="p">))):</span> <span class="n">k</span>
+            <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="n">j</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">edges</span><span class="p">)</span>
+        <span class="p">}</span>
+</code></pre>
+<p><code>[[v] for v in range(n)]</code> puts the self-loop first. The edge loop appends
+both directions, and <code>nb.sort()</code> makes the order deterministic, which the
+demo and the finite-difference check rely on. <code>edge_row</code> maps an unordered
+pair to its row in <code>edge_features</code>; the self-loop has no row and is handled
+by <code>_edge_vector</code>.</p>
+<h3 id="parameters">Parameters <a class="header-anchor" href="#parameters">#</a></h3>
+<pre class="highlight"><code>    <span class="k">def</span><span class="w"> </span><span class="nf">_init_params</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rng</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+        <span class="n">K</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="n">d</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">heads</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">hidden</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">f</span>
+        <span class="n">p</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"gatv2"</span><span class="p">:</span>
+            <span class="n">p</span><span class="p">[</span><span class="s2">"W_l"</span><span class="p">]</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mf">2.0</span> <span class="o">/</span> <span class="n">d</span><span class="p">),</span> <span class="p">(</span><span class="n">K</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="n">d</span><span class="p">))</span>
+            <span class="n">p</span><span class="p">[</span><span class="s2">"W_r"</span><span class="p">]</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mf">2.0</span> <span class="o">/</span> <span class="n">d</span><span class="p">),</span> <span class="p">(</span><span class="n">K</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="n">d</span><span class="p">))</span>
+            <span class="n">p</span><span class="p">[</span><span class="s2">"b"</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">K</span><span class="p">,</span> <span class="n">h</span><span class="p">))</span>
+            <span class="n">p</span><span class="p">[</span><span class="s2">"a"</span><span class="p">]</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.1</span><span class="p">,</span> <span class="p">(</span><span class="n">K</span><span class="p">,</span> <span class="n">h</span><span class="p">))</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">p</span><span class="p">[</span><span class="s2">"W"</span><span class="p">]</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mf">2.0</span> <span class="o">/</span> <span class="n">d</span><span class="p">),</span> <span class="p">(</span><span class="n">K</span><span class="p">,</span> <span class="n">h</span><span class="p">,</span> <span class="n">d</span><span class="p">))</span>
+            <span class="n">p</span><span class="p">[</span><span class="s2">"b"</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">K</span><span class="p">,</span> <span class="n">h</span><span class="p">))</span>
+            <span class="n">width</span> <span class="o">=</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">h</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">edge_dim</span>
+            <span class="n">p</span><span class="p">[</span><span class="s2">"a"</span><span class="p">]</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.1</span><span class="p">,</span> <span class="p">(</span><span class="n">K</span><span class="p">,</span> <span class="n">width</span><span class="p">))</span>
+        <span class="n">p</span><span class="p">[</span><span class="s2">"W_out"</span><span class="p">]</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mf">2.0</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">out_dim</span><span class="p">),</span>
+                                <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n_classes</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">out_dim</span><span class="p">))</span>
+        <span class="n">p</span><span class="p">[</span><span class="s2">"b_out"</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n_classes</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">p</span>
+</code></pre>
+<p>The projection is He-initialised with variance (2/d), the bias starts at
+zero, and the attention vector starts small ((0.1)). A small (a) keeps
+the initial scores near zero, so the first softmax is close to uniform; a
+large (a) would make the layer commit to arbitrary neighbours before it has
+seen a gradient. <code>out_dim</code> is (h) for <code>multi_head</code> and (Kh) for the
+others, with (K=1) in the single-head variants, which is why the classifier
+shape changes with the variant.</p>
+<h3 id="projections">Projections <a class="header-anchor" href="#projections">#</a></h3>
+<pre class="highlight"><code>        <span class="n">h</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">hidden</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"gatv2"</span><span class="p">:</span>
+            <span class="n">P_l</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="s2">"khd,nd-&gt;knh"</span><span class="p">,</span> <span class="n">p</span><span class="p">[</span><span class="s2">"W_l"</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">X</span><span class="p">)</span>
+            <span class="n">P_l</span> <span class="o">=</span> <span class="n">P_l</span> <span class="o">+</span> <span class="n">p</span><span class="p">[</span><span class="s2">"b"</span><span class="p">][:,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">:]</span>
+            <span class="n">P_r</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="s2">"khd,nd-&gt;knh"</span><span class="p">,</span> <span class="n">p</span><span class="p">[</span><span class="s2">"W_r"</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">X</span><span class="p">)</span>
+            <span class="n">proj</span> <span class="o">=</span> <span class="p">(</span><span class="n">P_l</span><span class="p">,</span> <span class="n">P_r</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">P</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="s2">"khd,nd-&gt;knh"</span><span class="p">,</span> <span class="n">p</span><span class="p">[</span><span class="s2">"W"</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">X</span><span class="p">)</span>
+            <span class="n">P</span> <span class="o">=</span> <span class="n">P</span> <span class="o">+</span> <span class="n">p</span><span class="p">[</span><span class="s2">"b"</span><span class="p">][:,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">:]</span>
+            <span class="n">proj</span> <span class="o">=</span> <span class="n">P</span>
+</code></pre>
+<p><code>einsum(&quot;khd,nd-&gt;knh&quot;, ...)</code> computes every head for every node in one call.
+The result is indexed <code>[head, node, feature]</code>. GATv2 has two projections,
+one for the centre and one for the neighbour; the other variants share one
+projection between both roles.</p>
+<h3 id="the-additive-score">The additive score <a class="header-anchor" href="#the-additive-score">#</a></h3>
+<pre class="highlight"><code>                <span class="n">a_l</span> <span class="o">=</span> <span class="n">p</span><span class="p">[</span><span class="s2">"a"</span><span class="p">][:,</span> <span class="p">:</span><span class="n">h</span><span class="p">]</span>
+                <span class="n">a_r</span> <span class="o">=</span> <span class="n">p</span><span class="p">[</span><span class="s2">"a"</span><span class="p">][:,</span> <span class="n">h</span><span class="p">:</span><span class="mi">2</span> <span class="o">*</span> <span class="n">h</span><span class="p">]</span>
+                <span class="n">q</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="s2">"kh,kh-&gt;k"</span><span class="p">,</span> <span class="n">P</span><span class="p">[:,</span> <span class="n">v</span><span class="p">,</span> <span class="p">:],</span> <span class="n">a_l</span><span class="p">)[:,</span> <span class="kc">None</span><span class="p">]</span>
+                <span class="n">q</span> <span class="o">=</span> <span class="n">q</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="s2">"knh,kh-&gt;kn"</span><span class="p">,</span> <span class="n">P</span><span class="p">[:,</span> <span class="n">nb</span><span class="p">,</span> <span class="p">:],</span> <span class="n">a_r</span><span class="p">)</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"edge_features"</span><span class="p">:</span>
+                    <span class="n">e</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">stack</span><span class="p">([</span><span class="bp">self</span><span class="o">.</span><span class="n">_edge_vector</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">v</span><span class="p">),</span> <span class="nb">int</span><span class="p">(</span><span class="n">u</span><span class="p">))</span>
+                                  <span class="k">for</span> <span class="n">u</span> <span class="ow">in</span> <span class="n">nb</span><span class="p">])</span>
+                    <span class="n">q</span> <span class="o">=</span> <span class="n">q</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="s2">"kf,nf-&gt;kn"</span><span class="p">,</span> <span class="n">p</span><span class="p">[</span><span class="s2">"a"</span><span class="p">][:,</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">h</span><span class="p">:],</span> <span class="n">e</span><span class="p">)</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">e</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">deg</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+                <span class="n">s</span> <span class="o">=</span> <span class="n">_leaky</span><span class="p">(</span><span class="n">q</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">leaky_slope</span><span class="p">)</span>
+</code></pre>
+<p><code>P[:, v, :]</code> is the centre's projection, shape <code>(K, h)</code>. The first
+<code>einsum</code> contracts it with <code>a_l</code> and produces <code>(K,)</code>; <code>[:, None]</code> turns that
+into <code>(K, 1)</code> so it broadcasts across the degree. The second <code>einsum</code>
+contracts every neighbour's projection with <code>a_r</code> and produces <code>(K, deg)</code>.
+The sum is the score before the LeakyReLU. For <code>edge_features</code>, the third
+term stacks one edge vector per neighbour and contracts it with the tail of
+<code>a</code>.</p>
+<p>The self-loop is in <code>nb</code>, so it gets a score and competes in the softmax.
+Its edge vector is zero, so the edge term contributes nothing; the additive
+term still lets the node attend to itself.</p>
+<h3 id="the-gatv2-score">The GATv2 score <a class="header-anchor" href="#the-gatv2-score">#</a></h3>
+<pre class="highlight"><code>            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"gatv2"</span><span class="p">:</span>
+                <span class="n">q</span> <span class="o">=</span> <span class="n">P_l</span><span class="p">[:,</span> <span class="n">v</span><span class="p">,</span> <span class="p">:][:,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">:]</span> <span class="o">+</span> <span class="n">P_r</span><span class="p">[:,</span> <span class="n">nb</span><span class="p">,</span> <span class="p">:]</span>
+                <span class="n">r</span> <span class="o">=</span> <span class="n">_leaky</span><span class="p">(</span><span class="n">q</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">leaky_slope</span><span class="p">)</span>
+                <span class="n">s</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="s2">"kdh,kh-&gt;kd"</span><span class="p">,</span> <span class="n">r</span><span class="p">,</span> <span class="n">p</span><span class="p">[</span><span class="s2">"a"</span><span class="p">])</span>
+                <span class="n">e</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">deg</span><span class="p">,</span> <span class="mi">0</span><span class="p">))</span>
+</code></pre>
+<p>The difference from the additive score is the order: <code>P_l[v] + P_r[u]</code> is
+computed first, then the LeakyReLU, then the dot product with <code>a</code>. The
+nonlinearity sees the pair, so the ranking of two neighbours can change when
+the centre changes. The additive score applies the nonlinearity to a sum of
+two independent terms; if both are positive, the centre adds the same
+constant to every neighbour and the ranking is fixed.</p>
+<h3 id="top-k-sparsification">Top-k sparsification <a class="header-anchor" href="#top-k-sparsification">#</a></h3>
+<pre class="highlight"><code>            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"sparse"</span> <span class="ow">and</span> <span class="bp">self</span><span class="o">.</span><span class="n">top_k</span> <span class="o">&lt;</span> <span class="n">deg</span><span class="p">:</span>
+                <span class="n">keep</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argpartition</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="o">-</span><span class="bp">self</span><span class="o">.</span><span class="n">top_k</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)[:,</span> <span class="o">-</span><span class="bp">self</span><span class="o">.</span><span class="n">top_k</span><span class="p">:]</span>
+                <span class="n">masked</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full_like</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">)</span>
+                <span class="n">np</span><span class="o">.</span><span class="n">put_along_axis</span><span class="p">(</span>
+                    <span class="n">masked</span><span class="p">,</span> <span class="n">keep</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">take_along_axis</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">keep</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>
+                    <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+                <span class="n">s</span> <span class="o">=</span> <span class="n">masked</span>
+</code></pre>
+<p><code>argpartition</code> finds the (k) largest scores per head without sorting the
+whole row. <code>put_along_axis</code> copies only those scores into a matrix of
+(-\infty); <code>exp(-\infty)</code> is zero, so the softmax ignores the rest. The
+<code>top_k &lt; deg</code> guard avoids the work when every neighbour fits.</p>
+<p>The mask is applied before the softmax, not after. Masking after would leave
+the kept weights summing to less than one; masking before renormalises them.</p>
+<h3 id="softmax-and-readout">Softmax and readout <a class="header-anchor" href="#softmax-and-readout">#</a></h3>
+<pre class="highlight"><code>            <span class="n">s</span> <span class="o">=</span> <span class="n">s</span> <span class="o">-</span> <span class="n">s</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="n">alpha</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">s</span><span class="p">)</span>
+            <span class="n">alpha</span> <span class="o">/=</span> <span class="n">alpha</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"gatv2"</span><span class="p">:</span>
+                <span class="n">o</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="s2">"kd,kdh-&gt;kh"</span><span class="p">,</span> <span class="n">alpha</span><span class="p">,</span> <span class="n">P_r</span><span class="p">[:,</span> <span class="n">nb</span><span class="p">,</span> <span class="p">:])</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">o</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="s2">"kd,kdh-&gt;kh"</span><span class="p">,</span> <span class="n">alpha</span><span class="p">,</span> <span class="n">P</span><span class="p">[:,</span> <span class="n">nb</span><span class="p">,</span> <span class="p">:])</span>
+            <span class="n">h_pre</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">o</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"multi_head"</span>
+                        <span class="k">else</span> <span class="n">o</span><span class="o">.</span><span class="n">ravel</span><span class="p">())</span>
+            <span class="n">caches</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="nb">int</span><span class="p">(</span><span class="n">v</span><span class="p">),</span> <span class="n">nb</span><span class="p">,</span> <span class="n">q</span><span class="p">,</span> <span class="n">alpha</span><span class="p">,</span> <span class="n">e</span><span class="p">))</span>
+</code></pre>
+<p>The row maximum is subtracted before <code>exp</code>; without it, a large score
+overflows and the row becomes <code>nan</code>. <code>alpha @ P[nb]</code> is the weighted sum.
+<code>multi_head</code> averages the head outputs, so <code>h_pre[i]</code> has width (h); the
+single-head variants ravel the <code>(1, h)</code> output to the same width. The cache
+stores <code>q</code>, <code>alpha</code>, <code>nb</code>, and <code>e</code> because the backward pass needs all four.</p>
+<h3 id="classifier-backward">Classifier backward <a class="header-anchor" href="#classifier-backward">#</a></h3>
+<pre class="highlight"><code>        <span class="n">K</span><span class="p">,</span> <span class="n">h</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">heads</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">hidden</span>
+        <span class="n">grads</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">v</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">p</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+        <span class="n">H</span> <span class="o">=</span> <span class="n">_elu</span><span class="p">(</span><span class="n">h_pre</span><span class="p">)</span>
+        <span class="n">grads</span><span class="p">[</span><span class="s2">"W_out"</span><span class="p">]</span> <span class="o">=</span> <span class="n">dlogits</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">H</span>
+        <span class="n">grads</span><span class="p">[</span><span class="s2">"b_out"</span><span class="p">]</span> <span class="o">=</span> <span class="n">dlogits</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+        <span class="n">dh</span> <span class="o">=</span> <span class="n">dlogits</span> <span class="o">@</span> <span class="n">p</span><span class="p">[</span><span class="s2">"W_out"</span><span class="p">]</span> <span class="o">*</span> <span class="n">_elu_grad</span><span class="p">(</span><span class="n">h_pre</span><span class="p">)</span>
+</code></pre>
+<p><code>H</code> is the post-ELU output, which the classifier weight gradient needs. <code>dh</code>
+multiplies by <code>_elu_grad(h_pre)</code>, the derivative at the pre-activation, not
+at the output. Using the post-ELU <code>H</code> where the derivative belongs is a
+common bug; the derivative is (1) for positive inputs and (\exp(x))
+for negative ones, not the output itself.</p>
+<h3 id="softmax-and-value-backward">Softmax and value backward <a class="header-anchor" href="#softmax-and-value-backward">#</a></h3>
+<pre class="highlight"><code>            <span class="n">do</span> <span class="o">=</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">tile</span><span class="p">(</span><span class="n">dh</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">/</span> <span class="n">K</span><span class="p">,</span> <span class="p">(</span><span class="n">K</span><span class="p">,</span> <span class="mi">1</span><span class="p">))</span>
+                  <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"multi_head"</span>
+                  <span class="k">else</span> <span class="n">dh</span><span class="p">[</span><span class="n">i</span><span class="p">]</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">K</span><span class="p">,</span> <span class="n">h</span><span class="p">))</span>
+            <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">K</span><span class="p">):</span>
+                <span class="n">P_nb</span> <span class="o">=</span> <span class="p">(</span><span class="n">P_r</span><span class="p">[</span><span class="n">k</span><span class="p">,</span> <span class="n">nb</span><span class="p">,</span> <span class="p">:]</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"gatv2"</span>
+                        <span class="k">else</span> <span class="n">P</span><span class="p">[</span><span class="n">k</span><span class="p">,</span> <span class="n">nb</span><span class="p">,</span> <span class="p">:])</span>
+                <span class="n">dalpha</span> <span class="o">=</span> <span class="n">P_nb</span> <span class="o">@</span> <span class="n">do</span><span class="p">[</span><span class="n">k</span><span class="p">]</span>
+                <span class="n">ds</span> <span class="o">=</span> <span class="n">alpha</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="n">dalpha</span> <span class="o">-</span> <span class="n">alpha</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">@</span> <span class="n">dalpha</span><span class="p">)</span>
+</code></pre>
+<p><code>do</code> is the gradient with respect to each head's output. For <code>multi_head</code>,
+the same vector is divided by (K) and tiled; for a single head it is
+reshaped. <code>dalpha</code> is the gradient before the softmax, and <code>ds</code> applies the
+softmax Jacobian. The line <code>dP[...] += alpha * do</code> in the next block is the
+value path from equation (20); it is independent of the score and easy to
+omit. The finite-difference check catches the omission immediately.</p>
+<h3 id="score-backward-additive">Score backward, additive <a class="header-anchor" href="#score-backward-additive">#</a></h3>
+<pre class="highlight"><code>                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">dP</span><span class="p">[</span><span class="n">k</span><span class="p">,</span> <span class="n">nb</span><span class="p">,</span> <span class="p">:]</span> <span class="o">+=</span> <span class="n">alpha</span><span class="p">[</span><span class="n">k</span><span class="p">][:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="n">do</span><span class="p">[</span><span class="n">k</span><span class="p">]</span>
+                    <span class="n">dq</span> <span class="o">=</span> <span class="n">ds</span> <span class="o">*</span> <span class="n">_leaky_grad</span><span class="p">(</span><span class="n">q</span><span class="p">[</span><span class="n">k</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">leaky_slope</span><span class="p">)</span>
+                    <span class="n">grads</span><span class="p">[</span><span class="s2">"a"</span><span class="p">][</span><span class="n">k</span><span class="p">,</span> <span class="p">:</span><span class="n">h</span><span class="p">]</span> <span class="o">+=</span> <span class="n">dq</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">*</span> <span class="n">P</span><span class="p">[</span><span class="n">k</span><span class="p">,</span> <span class="n">v</span><span class="p">,</span> <span class="p">:]</span>
+                    <span class="n">grads</span><span class="p">[</span><span class="s2">"a"</span><span class="p">][</span><span class="n">k</span><span class="p">,</span> <span class="n">h</span><span class="p">:</span><span class="mi">2</span> <span class="o">*</span> <span class="n">h</span><span class="p">]</span> <span class="o">+=</span> <span class="n">dq</span> <span class="o">@</span> <span class="n">P</span><span class="p">[</span><span class="n">k</span><span class="p">,</span> <span class="n">nb</span><span class="p">,</span> <span class="p">:]</span>
+                    <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"edge_features"</span><span class="p">:</span>
+                        <span class="n">grads</span><span class="p">[</span><span class="s2">"a"</span><span class="p">][</span><span class="n">k</span><span class="p">,</span> <span class="mi">2</span> <span class="o">*</span> <span class="n">h</span><span class="p">:]</span> <span class="o">+=</span> <span class="n">dq</span> <span class="o">@</span> <span class="n">e</span>
+                    <span class="n">dP</span><span class="p">[</span><span class="n">k</span><span class="p">,</span> <span class="n">v</span><span class="p">,</span> <span class="p">:]</span> <span class="o">+=</span> <span class="n">dq</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">*</span> <span class="n">p</span><span class="p">[</span><span class="s2">"a"</span><span class="p">][</span><span class="n">k</span><span class="p">,</span> <span class="p">:</span><span class="n">h</span><span class="p">]</span>
+                    <span class="n">dP</span><span class="p">[</span><span class="n">k</span><span class="p">,</span> <span class="n">nb</span><span class="p">,</span> <span class="p">:]</span> <span class="o">+=</span> <span class="n">dq</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="n">p</span><span class="p">[</span><span class="s2">"a"</span><span class="p">][</span><span class="n">k</span><span class="p">,</span> <span class="n">h</span><span class="p">:</span><span class="mi">2</span> <span class="o">*</span> <span class="n">h</span><span class="p">]</span>
+</code></pre>
+<p><code>dq</code> is the score gradient after the LeakyReLU. The gradient for <code>a_l</code> is
+<code>dq.sum() * P[k, v, :]</code>, not <code>dq @ P[k, v, :]</code>: <code>P[k, v, :]</code> is constant
+across the neighbours, so the sum of <code>dq</code> multiplies the whole vector. The
+gradient for <code>a_r</code> is <code>dq @ P[k, nb, :]</code>, a genuine contraction over the
+neighbour axis. The two <code>dP</code> lines mirror the two roles of the projection:
+the centre contributes through <code>a_l</code>, each neighbour through <code>a_r</code>.</p>
+<h3 id="score-backward-gatv2">Score backward, GATv2 <a class="header-anchor" href="#score-backward-gatv2">#</a></h3>
+<pre class="highlight"><code>                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"gatv2"</span><span class="p">:</span>
+                    <span class="n">dP_r</span><span class="p">[</span><span class="n">k</span><span class="p">,</span> <span class="n">nb</span><span class="p">,</span> <span class="p">:]</span> <span class="o">+=</span> <span class="n">alpha</span><span class="p">[</span><span class="n">k</span><span class="p">][:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="n">do</span><span class="p">[</span><span class="n">k</span><span class="p">]</span>
+                    <span class="n">da</span> <span class="o">=</span> <span class="n">ds</span> <span class="o">@</span> <span class="n">_leaky</span><span class="p">(</span><span class="n">q</span><span class="p">[</span><span class="n">k</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">leaky_slope</span><span class="p">)</span>
+                    <span class="n">dr</span> <span class="o">=</span> <span class="n">ds</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="n">p</span><span class="p">[</span><span class="s2">"a"</span><span class="p">][</span><span class="n">k</span><span class="p">]</span>
+                    <span class="n">dq</span> <span class="o">=</span> <span class="n">dr</span> <span class="o">*</span> <span class="n">_leaky_grad</span><span class="p">(</span><span class="n">q</span><span class="p">[</span><span class="n">k</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">leaky_slope</span><span class="p">)</span>
+                    <span class="n">grads</span><span class="p">[</span><span class="s2">"a"</span><span class="p">][</span><span class="n">k</span><span class="p">]</span> <span class="o">+=</span> <span class="n">da</span>
+                    <span class="n">dP_l</span><span class="p">[</span><span class="n">k</span><span class="p">,</span> <span class="n">v</span><span class="p">,</span> <span class="p">:]</span> <span class="o">+=</span> <span class="n">dq</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+                    <span class="n">dP_r</span><span class="p">[</span><span class="n">k</span><span class="p">,</span> <span class="n">nb</span><span class="p">,</span> <span class="p">:]</span> <span class="o">+=</span> <span class="n">dq</span>
+</code></pre>
+<p><code>r</code> is the post-LeakyReLU pair representation. <code>da</code> contracts <code>ds</code> with
+<code>r</code>; <code>dr</code> broadcasts <code>a</code> across the neighbours; <code>dq</code> applies the LeakyReLU
+derivative. The centre's projection gets the sum of <code>dq</code> over neighbours,
+and each neighbour's projection gets its own row.</p>
+<h3 id="projection-gradients">Projection gradients <a class="header-anchor" href="#projection-gradients">#</a></h3>
+<pre class="highlight"><code>        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"gatv2"</span><span class="p">:</span>
+            <span class="n">grads</span><span class="p">[</span><span class="s2">"W_l"</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="s2">"knh,nd-&gt;khd"</span><span class="p">,</span> <span class="n">dP_l</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">X</span><span class="p">)</span>
+            <span class="n">grads</span><span class="p">[</span><span class="s2">"W_r"</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="s2">"knh,nd-&gt;khd"</span><span class="p">,</span> <span class="n">dP_r</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">X</span><span class="p">)</span>
+            <span class="n">grads</span><span class="p">[</span><span class="s2">"b"</span><span class="p">]</span> <span class="o">=</span> <span class="n">dP_l</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">grads</span><span class="p">[</span><span class="s2">"W"</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="s2">"knh,nd-&gt;khd"</span><span class="p">,</span> <span class="n">dP</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">X</span><span class="p">)</span>
+            <span class="n">grads</span><span class="p">[</span><span class="s2">"b"</span><span class="p">]</span> <span class="o">=</span> <span class="n">dP</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">grads</span>
+</code></pre>
+<p><code>einsum(&quot;knh,nd-&gt;khd&quot;, dP, X)</code> sums over nodes and contracts the feature
+axis. The bias gradient is the sum over nodes. For GATv2, <code>b</code> is added only
+to <code>P_l</code>, so <code>grads[&quot;b&quot;]</code> comes from <code>dP_l</code>; <code>P_r</code> has no bias.</p>
+<h3 id="training">Training <a class="header-anchor" href="#training">#</a></h3>
+<pre class="highlight"><code>        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">epochs</span><span class="p">):</span>
+            <span class="n">loss</span><span class="p">,</span> <span class="n">grads</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">loss_and_grads</span><span class="p">(</span><span class="n">nodes</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">steps</span> <span class="o">+=</span> <span class="mi">1</span>
+            <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">g</span> <span class="ow">in</span> <span class="n">grads</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+                <span class="k">if</span> <span class="n">k</span><span class="o">.</span><span class="n">startswith</span><span class="p">(</span><span class="s2">"W"</span><span class="p">):</span>
+                    <span class="n">g</span> <span class="o">=</span> <span class="n">g</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">weight_decay</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">params</span><span class="p">[</span><span class="n">k</span><span class="p">]</span>
+                <span class="n">m</span><span class="p">,</span> <span class="n">v</span> <span class="o">=</span> <span class="n">state</span><span class="p">[</span><span class="n">k</span><span class="p">]</span>
+                <span class="n">m</span> <span class="o">=</span> <span class="n">b1</span> <span class="o">*</span> <span class="n">m</span> <span class="o">+</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">b1</span><span class="p">)</span> <span class="o">*</span> <span class="n">g</span>
+                <span class="n">v</span> <span class="o">=</span> <span class="n">b2</span> <span class="o">*</span> <span class="n">v</span> <span class="o">+</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">b2</span><span class="p">)</span> <span class="o">*</span> <span class="n">g</span> <span class="o">*</span> <span class="n">g</span>
+                <span class="n">state</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">m</span><span class="p">,</span> <span class="n">v</span><span class="p">)</span>
+                <span class="n">mhat</span> <span class="o">=</span> <span class="n">m</span> <span class="o">/</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">b1</span> <span class="o">**</span> <span class="bp">self</span><span class="o">.</span><span class="n">steps</span><span class="p">)</span>
+                <span class="n">vhat</span> <span class="o">=</span> <span class="n">v</span> <span class="o">/</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">b2</span> <span class="o">**</span> <span class="bp">self</span><span class="o">.</span><span class="n">steps</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">params</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">params</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">lr</span> <span class="o">*</span> <span class="n">mhat</span> <span class="o">/</span> <span class="p">(</span>
+                    <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">vhat</span><span class="p">)</span> <span class="o">+</span> <span class="n">eps</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">loss_history</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">loss</span><span class="p">)</span>
+</code></pre>
+<p>The loop is full-batch: every labelled node is in every update, so <code>steps</code>
+equals <code>epochs</code>. Weight decay is added to the gradient of every matrix whose
+name starts with <code>W</code>; the attention vectors <code>a</code> and the biases are not
+decayed. Adam's bias correction uses <code>self.steps</code>, which starts at zero and
+is incremented before the update, so the first step divides by (1-0.9^1),
+not by zero.</p>
+<h3 id="inspecting-attention">Inspecting attention <a class="header-anchor" href="#inspecting-attention">#</a></h3>
+<pre class="highlight"><code>        <span class="n">_</span><span class="p">,</span> <span class="n">cache</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_forward</span><span class="p">(</span><span class="n">nodes</span><span class="p">)</span>
+        <span class="n">caches</span> <span class="o">=</span> <span class="n">cache</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+        <span class="n">A</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="bp">self</span><span class="o">.</span><span class="n">heads</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">nodes</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">n</span><span class="p">))</span>
+        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="p">(</span><span class="n">_v</span><span class="p">,</span> <span class="n">nb</span><span class="p">,</span> <span class="n">_q</span><span class="p">,</span> <span class="n">alpha</span><span class="p">,</span> <span class="n">_e</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">caches</span><span class="p">):</span>
+            <span class="n">A</span><span class="p">[:,</span> <span class="n">i</span><span class="p">,</span> <span class="n">nb</span><span class="p">]</span> <span class="o">=</span> <span class="n">alpha</span>
+        <span class="k">return</span> <span class="n">A</span>
+</code></pre>
+<p><code>attention_weights</code> runs the forward pass and scatters each row's <code>alpha</code>
+into a dense <code>(heads, len(nodes), n)</code> array. Non-neighbours stay zero. Every
+row sums to one because the softmax runs over the closed neighbourhood. This
+is the array to plot or to check for collapse; a row with (1/\deg(v))
+everywhere means the layer is ignoring the features.</p>
+<h3 id="what-the-demo-checks">What the demo checks <a class="header-anchor" href="#what-the-demo-checks">#</a></h3>
+<pre class="highlight"><code>    <span class="n">gat</span> <span class="o">=</span> <span class="n">GAT</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">edges</span><span class="p">,</span> <span class="n">x</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">n_classes</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">variant</span><span class="o">=</span><span class="s2">"gat"</span><span class="p">,</span> <span class="n">hidden</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+              <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="n">_identity_params</span><span class="p">(</span><span class="n">gat</span><span class="p">)</span>
+    <span class="n">got</span> <span class="o">=</span> <span class="n">gat</span><span class="o">.</span><span class="n">attention_weights</span><span class="p">([</span><span class="mi">1</span><span class="p">])[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span>
+    <span class="n">q</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">])</span>
+    <span class="n">expected</span> <span class="o">=</span> <span class="n">_softmax</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">q</span> <span class="o">&gt;=</span> <span class="mf">0.0</span><span class="p">,</span> <span class="n">q</span><span class="p">,</span> <span class="mf">0.2</span> <span class="o">*</span> <span class="n">q</span><span class="p">))</span>
+    <span class="k">assert</span> <span class="n">np</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">got</span><span class="p">,</span> <span class="n">expected</span><span class="p">)</span>
+</code></pre>
+<p>The closed-form block sets (W=I), (b=0), (a_l=(1,0)), (a_r=(0,1)),
+and compares the attention row for node 1 with a hand-computed softmax. The
+expected scores are (0), (1), and (-1); the LeakyReLU turns the last
+one into (-0.2). The <code>edge_features</code> block repeats the check with edge
+values (2) and (-1) and (a_e=0.5).</p>
+<pre class="highlight"><code>    <span class="k">for</span> <span class="n">query</span><span class="p">,</span> <span class="n">static_winner</span><span class="p">,</span> <span class="n">dynamic_winner</span> <span class="ow">in</span> <span class="p">[</span>
+            <span class="p">((</span><span class="o">-</span><span class="mf">10.0</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">),</span> <span class="p">((</span><span class="mf">0.0</span><span class="p">,</span> <span class="o">-</span><span class="mf">10.0</span><span class="p">),</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)]:</span>
+        <span class="n">static</span><span class="o">.</span><span class="n">X</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">query</span>
+        <span class="n">dynamic</span><span class="o">.</span><span class="n">X</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">query</span>
+        <span class="n">a_static</span> <span class="o">=</span> <span class="n">static</span><span class="o">.</span><span class="n">attention_weights</span><span class="p">([</span><span class="mi">0</span><span class="p">])[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span>
+        <span class="n">a_dynamic</span> <span class="o">=</span> <span class="n">dynamic</span><span class="o">.</span><span class="n">attention_weights</span><span class="p">([</span><span class="mi">0</span><span class="p">])[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span>
+        <span class="k">assert</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">a_static</span><span class="p">[</span><span class="mi">1</span><span class="p">:]))</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">==</span> <span class="n">static_winner</span>
+        <span class="k">assert</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">a_dynamic</span><span class="p">[</span><span class="mi">1</span><span class="p">:]))</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">==</span> <span class="n">dynamic_winner</span>
+</code></pre>
+<p>The dynamic block uses a star with two leaves. For the first query, GAT
+keeps leaf 1 on top; GATv2 switches to leaf 2. For the second query, both
+pick leaf 1. The assertions are on the argmax of the attention row, not on
+the raw scores, because the softmax preserves order.</p>
+<pre class="highlight"><code>    <span class="n">one</span> <span class="o">=</span> <span class="n">GAT</span><span class="p">(</span><span class="n">n_a</span><span class="p">,</span> <span class="n">edges_a</span><span class="p">,</span> <span class="n">x_a</span><span class="p">,</span> <span class="n">y_train</span><span class="p">,</span> <span class="n">n_classes</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
+              <span class="n">variant</span><span class="o">=</span><span class="s2">"multi_head"</span><span class="p">,</span> <span class="n">heads</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">hidden</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="nb">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">array_equal</span><span class="p">(</span><span class="n">base</span><span class="o">.</span><span class="n">params</span><span class="p">[</span><span class="n">k</span><span class="p">],</span> <span class="n">one</span><span class="o">.</span><span class="n">params</span><span class="p">[</span><span class="n">k</span><span class="p">])</span>
+               <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">base</span><span class="o">.</span><span class="n">params</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">np</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">base</span><span class="o">.</span><span class="n">predict</span><span class="p">(),</span> <span class="n">one</span><span class="o">.</span><span class="n">predict</span><span class="p">())</span>
+</code></pre>
+<p>The invariant block checks the exact equivalences. <code>multi_head</code> with one
+head has the same parameter shapes and the same initialisation order as
+<code>gat</code>, so the parameters are equal, not merely close. Zero edge features
+make the edge term vanish, and a large <code>top_k</code> makes the mask the identity.
+The permutation test rebuilds the graph under a random relabelling and
+checks that logits and attention permute with it.</p>
+<h2 id="complexity">Complexity <a class="header-anchor" href="#complexity">#</a></h2>
+<p>Let (n) be nodes, (m) undirected edges, (d) input features, (h) the
+head width, (K) the number of heads, (C) classes, (f_e) the edge
+feature width, and (E) epochs. The closed neighbourhood has (n+2m)
+entries: one self term per node and two directions per edge.</p>
+<p>Per epoch, the projections cost (O(Kndh)), the scores and values cost
+(O(K(n+m)h)), the softmax costs (O(K(n+m))), and the classifier costs
+(O(nCh)). The <code>multi_head</code> readout averages to width (h), so the
+classifier does not pay a factor of (K). <code>edge_features</code> adds
+(O(Kmf_e)). The total is</p>
+<div class="math block">
+\[O\left(Kndh+K(n+m)h+nCh+Kmf_e\right) \qquad (22)\]
+</div>
+<p>per epoch, times (E) for training. For <code>sparse</code>, add (O(Km)) on
+average for the top-k mask. The backward pass has the same asymptotic cost
+with a larger constant; it stores the projections and the attention rows, so
+memory is (O(K(nh+m))) plus the Adam state.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Variant</th>
+<th style="text-align:left">Time per epoch</th>
+<th style="text-align:left">Extra memory</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>gat</code></td>
+<td style="text-align:left">(O(ndh+mh+nCh))</td>
+<td style="text-align:left">(O(nh+m))</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>gatv2</code></td>
+<td style="text-align:left">(O(ndh+mh+nCh))</td>
+<td style="text-align:left">(O(nh+m))</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>multi_head</code></td>
+<td style="text-align:left">(O(Kndh+Kmh+nCh))</td>
+<td style="text-align:left">(O(K(nh+m)))</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>edge_features</code></td>
+<td style="text-align:left">(O(ndh+mh+nCh+mf_e))</td>
+<td style="text-align:left">(O(nh+m))</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>sparse</code></td>
+<td style="text-align:left">(O(ndh+mh+nCh+m))</td>
+<td style="text-align:left">(O(nh+m))</td>
+</tr>
+</tbody>
+</table>
+<p><code>sparse</code> uses <code>argpartition</code>, which is (O(\deg)) on average and
+(O(\deg^2)) per node in the worst case; a heap-based top-k is
+(O(\deg\log k)). The table uses the average. The dense attention matrix returned by
+<code>attention_weights</code> is (O(Kn^2)), but the training loop never materialises
+it.</p>
+<p>The dominant term depends on the graph. On a sparse graph with
+(m=O(n)), the projections (Kndh) dominate when (d) or (h) is large.
+On a dense graph with (m=O(n^2)), the score and value terms dominate and
+the layer is quadratic. A single high-degree hub with degree (D) adds
+(O(KDh)) to every epoch, which is why full-batch GAT is rarely used on
+power-law graphs without neighbour sampling.</p>
+<h2 id="failure-modes">Failure modes <a class="header-anchor" href="#failure-modes">#</a></h2>
+<p><strong>Attention collapse.</strong> If the features are constant, uninformative, or
+washed out by standardisation, every score is nearly equal and each row
+becomes (1/\deg(v)). The layer is then a degree-normalised average, and
+extra heads do not help because they all see the same features. The
+diagnostic is the row entropy of <code>attention_weights</code>: it sits near
+(\log\deg(v)), and the maximum weight is near (1/\deg(v)). Fix the
+features or the initialisation before adding capacity.</p>
+<p><strong>Top-k churn.</strong> <code>sparse</code> selects a set, not a weight. When two scores
+cross, the selected set jumps and the loss can jump with it; the gradient
+treats the mask as fixed, so it is biased around the boundary. The
+diagnostic is a row that always has exactly (k) nonzeros but whose
+nonzeros change identity between epochs, often with a spike in the loss.
+Use a larger (k), a soft top-k, or no sparsity if the graph is small.</p>
+<p><strong>Hub blow-up.</strong> Full-batch attention costs (O(\deg(v)h)) per node per
+head. A power-law graph with a few (10^4)-degree hubs spends most of its
+time on those rows and stores (O(mh)) attention caches. The diagnostic is a
+heavy-tailed per-node time profile and a dense (O(Kn^2)) matrix if
+<code>attention_weights</code> is called. Sample neighbours (the GraphSAGE answer) or
+switch to a sparse implementation.</p>
+<p><strong>Over-smoothing with depth.</strong> One layer sees one hop. Stacking many GAT
+layers makes connected nodes' representations converge, because each layer
+is a convex combination of neighbours followed by a shared linear map.
+Attention does not prevent this; it only chooses the weights. The diagnostic
+is a pairwise feature distance that shrinks with depth and an accuracy curve
+that peaks at two or three layers. Residual connections, jumping knowledge,
+and dropout are the usual fixes.</p>
+<p><strong>Static attention in <code>gat</code>.</strong> The additive score cannot change the ranking
+of two neighbours when both pre-activations are positive: the centre adds
+the same constant to both. The diagnostic is a query perturbation that
+leaves the argmax unchanged while the neighbour features are unchanged.
+<code>gatv2</code> is the fix, not a bug fix; the limitation is in the score, not in
+the implementation.</p>
+<p><strong>Edge-feature leakage.</strong> If an edge feature encodes the label, for example
+a flag that says two nodes share a community, the model learns the shortcut
+and fails when the feature is missing or noisy at test time. The diagnostic
+is a large drop when edge features are shuffled or ablated. Remove the
+leaky feature, add noise, or make sure it is available at inference.</p>
+<h2 id="applications">Applications <a class="header-anchor" href="#applications">#</a></h2>
+<p><strong>Citation networks.</strong> Cora, Citeseer, and Pubmed are the standard node
+classification benchmarks: papers are nodes, citations are edges, and the
+bag-of-words vector is the feature. Attention lets a paper weigh the
+citations that are relevant to its topic instead of averaging all of them.
+The transductive setting is the easy case; the inductive case needs features
+for the new papers.</p>
+<p><strong>Social and user-item graphs.</strong> A user's interests are predicted from the
+users and items they interact with. GAT is a natural encoder for a
+recommender system's bipartite graph, and <code>edge_features</code> can carry the
+interaction type, timestamp, or rating. New users and items are handled
+inductively if they arrive with features.</p>
+<p><strong>Molecules and proteins.</strong> Atoms are nodes, bonds are edges, and the label
+is an atom type or a graph-level property. <code>edge_features</code> is the variant
+that matters here: bond order, distance, and angle are informative, and the
+plain <code>gat</code> score throws them away. A graph-level task adds a readout that
+pools the node vectors before the classifier.</p>
+<p><strong>Traffic and sensor networks.</strong> Sensors are nodes and road segments or
+proximity are edges. Attention can weigh upstream and downstream sensors
+differently, and edge features can encode distance or travel time. The
+graph is usually weighted and directed in reality; this atom treats it as
+undirected, so a directed version needs separate in/out projections.</p>
+<p><strong>Fraud and transaction graphs.</strong> Accounts are nodes and transactions are
+edges. Fraud rings are dense subgraphs, so a node's neighbours are
+informative, and edge features (amount, time, merchant category) are often
+the strongest signal. The class imbalance is severe, so per-class recall is
+a better diagnostic than accuracy.</p>
+<p><strong>Where it is a trap.</strong> A dense graph makes the attention matrix quadratic;
+a graph with no informative node features reduces to a structural baseline;
+a very deep GAT over-smooths; and a static graph cannot model edges that
+appear and disappear. For those cases, use a GCN or GraphSAGE with
+sampling, structural features, residual connections, or a temporal graph
+model instead.</p>
+<h2 id="references">References <a class="header-anchor" href="#references">#</a></h2>
+<ul>
+<li>Veličković, Cucurull, Casanova, Romero, Liò, and Bengio, <em>Graph Attention
+Networks</em>, ICLR 2018. The additive score, the multi-head layer, and the
+citation-network experiments.</li>
+<li>Brody, Alon, and Yahav, <em>How Attentive are Graph Attention Networks?</em>,
+ICLR 2022. The static-versus-dynamic argument and the GATv2 score.</li>
+<li>Gong and Cheng, <em>Exploiting Edge Features for Graph Neural Networks</em>,
+CVPR 2019. Edge-conditioned attention and the edge-feature term.</li>
+<li>Hamilton, Ying, and Leskovec, <em>Inductive Representation Learning on Large
+Graphs</em>, NeurIPS 2017. Neighbour sampling, the answer to hub blow-up.</li>
+<li>Zhou, Cui, Hu, Zhang, Yang, Liu, Wang, Li, and Sun, <em>Graph Neural
+Networks: A Review of Methods and Applications</em>, AI Open 2020. The survey
+that places GAT among the spectral and spatial families.</li>
+</ul>
+</div><nav class="pager" aria-label="Pagination"><a class="prev" href="graphsage.html"><small>Previous</small><span>GraphSAGE</span></a><a class="next" href="../16-representation/index.html"><small>Next</small><span>16 · Representation</span></a></nav></div><aside class="layout__rail" aria-label="Section"><div class="rail-inner"><p class="rail-title">15 · Graphs</p><ul class="rail-list"><li><a href="graph_basics.html"><span class="tick">✓</span><span>Graph basics</span></a></li><li><a href="pagerank.html"><span class="tick">✓</span><span>PageRank</span></a></li><li><a href="gcn.html"><span class="tick">✓</span><span>Graph convolutional network</span></a></li><li><a href="label_propagation.html"><span class="tick">✓</span><span>Label propagation</span></a></li><li><a href="community.html"><span class="tick">✓</span><span>Community detection</span></a></li><li><a href="node2vec.html"><span class="tick">✓</span><span>node2vec</span></a></li><li><a href="graphsage.html"><span class="tick">✓</span><span>GraphSAGE</span></a></li><li><a href="gat.html" aria-current="page"><span class="tick">✓</span><span>Graph attention network</span></a></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Message passing (MPNN)</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>DeepWalk</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Graph isomorphism network</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Graph kernels</span></span></li></ul><div class="rail-sub"><p class="rail-title">Chapters</p><ul class="rail-list"><li><a href="../14-generative/index.html"><span class="jump">← 14 · Generative models</span></a></li><li><a href="../16-representation/index.html"><span class="jump">16 · Representation&nbsp;→</span></a></li></ul></div><div class="rail-sub rail-toc"><p class="rail-title">On this page</p><ul class="rail-list"><li class="lvl2"><a href="#intuition">Intuition</a></li><li class="lvl2"><a href="#variants">Variants</a></li><li class="lvl2"><a href="#derivation">Derivation</a></li><li class="lvl3"><a href="#backward-pass">Backward pass</a></li><li class="lvl2"><a href="#code-walkthrough">Code walkthrough</a></li><li class="lvl3"><a href="#edges-and-self-loops">Edges and self-loops</a></li><li class="lvl3"><a href="#one-head-or-many">One head or many</a></li><li class="lvl3"><a href="#closed-neighbourhoods">Closed neighbourhoods</a></li><li class="lvl3"><a href="#parameters">Parameters</a></li><li class="lvl3"><a href="#projections">Projections</a></li><li class="lvl3"><a href="#the-additive-score">The additive score</a></li><li class="lvl3"><a href="#the-gatv2-score">The GATv2 score</a></li><li class="lvl3"><a href="#top-k-sparsification">Top-k sparsification</a></li><li class="lvl3"><a href="#softmax-and-readout">Softmax and readout</a></li><li class="lvl3"><a href="#classifier-backward">Classifier backward</a></li><li class="lvl3"><a href="#softmax-and-value-backward">Softmax and value backward</a></li><li class="lvl3"><a href="#score-backward-additive">Score backward, additive</a></li><li class="lvl3"><a href="#score-backward-gatv2">Score backward, GATv2</a></li><li class="lvl3"><a href="#projection-gradients">Projection gradients</a></li><li class="lvl3"><a href="#training">Training</a></li><li class="lvl3"><a href="#inspecting-attention">Inspecting attention</a></li><li class="lvl3"><a href="#what-the-demo-checks">What the demo checks</a></li><li class="lvl2"><a href="#complexity">Complexity</a></li><li class="lvl2"><a href="#failure-modes">Failure modes</a></li></ul></div></div></aside></div>
+</main>
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <span>MLAtoms · MIT · built from Markdown</span>
+    <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/15-graphs/gat.md">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../index.html">Home</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js?v=c30b083d" defer></script>
+</body>
+</html>
