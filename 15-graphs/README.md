@@ -5,7 +5,7 @@
 When the unit of data is a relationship, the model has to respect it. This folder covers the classical graph algorithms that still run at scale and the GNN layers that generalise them.
 
 <!-- catalog:begin -->
-**12 atoms · 56 variants · 7 implemented**
+**12 atoms · 56 variants · 8 implemented**
 
 | Atom | File | Tier | Variants | What it does |
 |:--|:--|:--:|--:|:--|
@@ -16,7 +16,7 @@ When the unit of data is a relationship, the model has to respect it. This folde
 | ✓ Community detection | [`community.py`](community.py) | 2 | 6 | Partitions that maximise internal density. |
 | ✓ node2vec | [`node2vec.py`](node2vec.py) | 2 | 4 | Biased random walks plus skip-gram embeddings. |
 | ✓ GraphSAGE | [`graphsage.py`](graphsage.py) | 2 | 6 | Neighbour sampling with inductive aggregation. |
-| · Graph attention network | [`gat.py`](gat.py) | 2 | 5 | Attention over neighbours with multi-head aggregation. |
+| ✓ Graph attention network | [`gat.py`](gat.py) | 2 | 5 | Attention over neighbours with multi-head aggregation. |
 | · Message passing (MPNN) | [`mpnn.py`](mpnn.py) | 2 | 4 | The general message-passing framework with edge features. |
 | · DeepWalk | [`deepwalk.py`](deepwalk.py) | 3 | 3 | Truncated walks and the matrix-factorisation view. |
 | · Graph isomorphism network | [`gin.py`](gin.py) | 3 | 4 | Sum aggregation and Weisfeiler-Lehman expressivity. |
