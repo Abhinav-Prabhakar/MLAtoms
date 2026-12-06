@@ -5,7 +5,7 @@
 When the unit of data is a relationship, the model has to respect it. This folder covers the classical graph algorithms that still run at scale and the GNN layers that generalise them.
 
 <!-- catalog:begin -->
-**12 atoms · 56 variants · 11 implemented**
+**12 atoms · 56 variants · 12 implemented**
 
 | Atom | File | Tier | Variants | What it does |
 |:--|:--|:--:|--:|:--|
@@ -20,7 +20,7 @@ When the unit of data is a relationship, the model has to respect it. This folde
 | ✓ Message passing (MPNN) | [`mpnn.py`](mpnn.py) | 2 | 4 | The general message-passing framework with edge features. |
 | ✓ DeepWalk | [`deepwalk.py`](deepwalk.py) | 3 | 3 | Truncated walks and the matrix-factorisation view. |
 | ✓ Graph isomorphism network | [`gin.py`](gin.py) | 3 | 4 | Sum aggregation and Weisfeiler-Lehman expressivity. |
-| · Graph kernels | [`graph_kernels.py`](graph_kernels.py) | 3 | 4 | Kernels for whole graphs, without a GNN. |
+| ✓ Graph kernels | [`graph_kernels.py`](graph_kernels.py) | 3 | 4 | Kernels for whole graphs, without a GNN. |
 
 **Variant map** — every variant below is implemented in its atom's file and derived in its companion `.md`.
 
