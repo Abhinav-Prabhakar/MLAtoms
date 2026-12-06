@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Byte-pair encoding — bpe.py · MLAtoms</title>
+<meta name="description" content="Source of bpe.py: How text becomes tokens, from merges to unigram models.">
+<meta name="author" content="Abhinav Prabhakar">
+<meta name="generator" content="tools/site.py">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0e10" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://abhinav-prabhakar.github.io/MLAtoms/16-representation/bpe.py.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="sitemap" href="../sitemap.xml" type="application/xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MLAtoms">
+<meta property="og:title" content="Byte-pair encoding — bpe.py">
+<meta property="og:description" content="Source of bpe.py: How text becomes tokens, from merges to unigram models.">
+<meta property="og:url" content="https://abhinav-prabhakar.github.io/MLAtoms/16-representation/bpe.py.html">
+<meta property="og:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MLAtoms — the periodic table of machine learning">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Byte-pair encoding — bpe.py">
+<meta name="twitter:description" content="Source of bpe.py: How text becomes tokens, from merges to unigram models.">
+<meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta name="twitter:image:alt" content="The MLAtoms wordmark and tagline">
+<script type="application/ld+json">{"@type": "SoftwareSourceCode", "name": "Byte-pair encoding \u2014 bpe.py", "programmingLanguage": "Python", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/16-representation/bpe.py.html", "description": "Source of bpe.py: How text becomes tokens, from merges to unigram models.", "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
+<link rel="stylesheet" href="../assets/style.css?v=c30b083d">
+<script>
+  try {
+    var t = localStorage.getItem("mlatoms-theme");
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+</head>
+<body data-root="../">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="../index.html">
+      <img src="../assets/favicon.svg" alt="" width="22" height="22">
+      <span>MLAtoms</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html#contents" aria-current="page">Chapters</a><a href="../docs/index.html">Docs</a><a href="https://github.com/Abhinav-Prabhakar/MLAtoms">GitHub</a></nav>
+    <button class="icon-btn" type="button" data-search-open aria-label="Search">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg></span>
+      <span class="icon-btn__label">Search</span>
+      <kbd class="search-key">/</kbd>
+    </button>
+    <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg></span>
+    </button>
+  </div>
+</header>
+<dialog class="search" aria-label="Search MLAtoms">
+  <form class="search__form" method="dialog" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>
+    <input type="search" name="q" placeholder="Search atoms, variants, chapters…" autocomplete="off" spellcheck="false" aria-label="Search query">
+    <kbd class="search-key">esc</kbd>
+  </form>
+  <ul class="search__results"></ul>
+  <p class="search__status search__hint">Type to search atoms, variants, chapters and docs.</p>
+</dialog>
+<main id="main" class="shell">
+<div class="layout layout--wide"><div><div class="prose code-page"><p class="page-meta"><a href="./index.html">16 · Representation</a><span class="page-meta__sep">/</span><a href="bpe.html">Byte-pair encoding</a><span class="page-meta__sep">/</span><span>source</span></p><h1>bpe.py</h1><p class="code-page__bar"><span>516 lines</span><span>·</span><span>6 variants</span><a class="btn" href="bpe.py">Raw file</a><a class="btn" href="bpe.html">Companion</a></p><pre class="highlight"><code><span class="sd">"""bpe — learn a vocabulary of frequent pieces.</span>
+
+<span class="sd">Chapter:   16-representation</span>
+<span class="sd">Companion: bpe.md</span>
+<span class="sd">Tier 1 · 6 variants: bpe, wordpiece, unigram, sentencepiece, byte_level,</span>
+<span class="sd">merges</span>
+<span class="sd">"""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="n">VARIANTS</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"bpe"</span><span class="p">,</span> <span class="s2">"wordpiece"</span><span class="p">,</span> <span class="s2">"unigram"</span><span class="p">,</span> <span class="s2">"sentencepiece"</span><span class="p">,</span> <span class="s2">"byte_level"</span><span class="p">,</span>
+            <span class="s2">"merges"</span><span class="p">)</span>
+
+<span class="n">UNK</span> <span class="o">=</span> <span class="s2">"&lt;unk&gt;"</span>
+<span class="n">END</span> <span class="o">=</span> <span class="s2">"&lt;/w&gt;"</span>
+<span class="n">SPACE</span> <span class="o">=</span> <span class="s2">"▁"</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_check_text</span><span class="p">(</span><span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">require_word</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Validate raw text for fitting or encoding."""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="nb">str</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"text must be a string"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">require_word</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">():</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"text must contain at least one token"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">text</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_pair_counts</span><span class="p">(</span><span class="n">sequences</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Count adjacent symbol pairs, weighted by sequence frequency."""</span>
+    <span class="n">counts</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">symbols</span><span class="p">,</span> <span class="n">frequency</span> <span class="ow">in</span> <span class="n">sequences</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">left</span><span class="p">,</span> <span class="n">right</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">symbols</span><span class="p">,</span> <span class="n">symbols</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span> <span class="n">strict</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+            <span class="n">pair</span> <span class="o">=</span> <span class="p">(</span><span class="n">left</span><span class="p">,</span> <span class="n">right</span><span class="p">)</span>
+            <span class="n">counts</span><span class="p">[</span><span class="n">pair</span><span class="p">]</span> <span class="o">=</span> <span class="n">counts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">pair</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="n">frequency</span>
+    <span class="k">return</span> <span class="n">counts</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_symbol_counts</span><span class="p">(</span><span class="n">sequences</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Count individual symbols, weighted by sequence frequency."""</span>
+    <span class="n">counts</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">symbols</span><span class="p">,</span> <span class="n">frequency</span> <span class="ow">in</span> <span class="n">sequences</span><span class="p">:</span>
+        <span class="k">for</span> <span class="n">symbol</span> <span class="ow">in</span> <span class="n">symbols</span><span class="p">:</span>
+            <span class="n">counts</span><span class="p">[</span><span class="n">symbol</span><span class="p">]</span> <span class="o">=</span> <span class="n">counts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">symbol</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="n">frequency</span>
+    <span class="k">return</span> <span class="n">counts</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_merge</span><span class="p">(</span><span class="n">symbols</span><span class="p">,</span> <span class="n">pair</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Replace every non-overlapping occurrence of `pair` left to right."""</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">i</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="k">while</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">symbols</span><span class="p">):</span>
+        <span class="k">if</span> <span class="p">(</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">symbols</span><span class="p">)</span> <span class="ow">and</span> <span class="n">symbols</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">==</span> <span class="n">pair</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+                <span class="ow">and</span> <span class="n">symbols</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="o">==</span> <span class="n">pair</span><span class="p">[</span><span class="mi">1</span><span class="p">]):</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">pair</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="n">pair</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+            <span class="n">i</span> <span class="o">+=</span> <span class="mi">2</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">out</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">symbols</span><span class="p">[</span><span class="n">i</span><span class="p">])</span>
+            <span class="n">i</span> <span class="o">+=</span> <span class="mi">1</span>
+    <span class="k">return</span> <span class="n">out</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_log_probs</span><span class="p">(</span><span class="n">counts</span><span class="p">:</span> <span class="nb">dict</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Turn token counts into log probabilities."""</span>
+    <span class="n">total</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">counts</span><span class="o">.</span><span class="n">values</span><span class="p">()))</span>
+    <span class="k">return</span> <span class="p">{</span><span class="n">token</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">count</span> <span class="o">/</span> <span class="n">total</span><span class="p">))</span> <span class="k">for</span> <span class="n">token</span><span class="p">,</span> <span class="n">count</span> <span class="ow">in</span> <span class="n">counts</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_best_segmentation</span><span class="p">(</span><span class="n">symbols</span><span class="p">,</span> <span class="n">log_probs</span><span class="p">:</span> <span class="nb">dict</span><span class="p">,</span> <span class="n">max_piece</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+                       <span class="n">unk_log_prob</span><span class="p">:</span> <span class="nb">float</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Viterbi segmentation of a symbol sequence under a unigram model."""</span>
+    <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">symbols</span><span class="p">)</span>
+    <span class="n">best</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">n</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span><span class="p">)</span>
+    <span class="n">back</span> <span class="o">=</span> <span class="p">[</span><span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="n">n</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="n">best</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="mf">0.0</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n</span><span class="p">):</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">best</span><span class="p">[</span><span class="n">i</span><span class="p">]):</span>
+            <span class="k">continue</span>
+        <span class="n">matched</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">i</span> <span class="o">+</span> <span class="n">max_piece</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
+            <span class="n">token</span> <span class="o">=</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">symbols</span><span class="p">[</span><span class="n">i</span><span class="p">:</span><span class="n">j</span><span class="p">])</span>
+            <span class="k">if</span> <span class="n">token</span> <span class="ow">in</span> <span class="n">log_probs</span><span class="p">:</span>
+                <span class="n">matched</span> <span class="o">=</span> <span class="kc">True</span>
+                <span class="n">score</span> <span class="o">=</span> <span class="n">best</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">+</span> <span class="n">log_probs</span><span class="p">[</span><span class="n">token</span><span class="p">]</span>
+                <span class="k">if</span> <span class="n">score</span> <span class="o">&gt;</span> <span class="n">best</span><span class="p">[</span><span class="n">j</span><span class="p">]:</span>
+                    <span class="n">best</span><span class="p">[</span><span class="n">j</span><span class="p">]</span> <span class="o">=</span> <span class="n">score</span>
+                    <span class="n">back</span><span class="p">[</span><span class="n">j</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="n">token</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">matched</span><span class="p">:</span>
+            <span class="n">score</span> <span class="o">=</span> <span class="n">best</span><span class="p">[</span><span class="n">i</span><span class="p">]</span> <span class="o">+</span> <span class="n">unk_log_prob</span>
+            <span class="k">if</span> <span class="n">score</span> <span class="o">&gt;</span> <span class="n">best</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]:</span>
+                <span class="n">best</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="n">score</span>
+                <span class="n">back</span><span class="p">[</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">i</span><span class="p">,</span> <span class="n">UNK</span><span class="p">)</span>
+    <span class="n">tokens</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="n">position</span> <span class="o">=</span> <span class="n">n</span>
+    <span class="k">while</span> <span class="n">position</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">start</span><span class="p">,</span> <span class="n">token</span> <span class="o">=</span> <span class="n">back</span><span class="p">[</span><span class="n">position</span><span class="p">]</span>
+        <span class="n">tokens</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">token</span><span class="p">)</span>
+        <span class="n">position</span> <span class="o">=</span> <span class="n">start</span>
+    <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">best</span><span class="p">[</span><span class="n">n</span><span class="p">]),</span> <span class="n">tokens</span><span class="p">[::</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">Tokenizer</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Learn a subword vocabulary and segment text with it.</span>
+
+<span class="sd">    `fit` takes raw text. The word-level variants split on whitespace and</span>
+<span class="sd">    mark each word end with `&lt;/w&gt;`; `sentencepiece` uses `▁` for spaces;</span>
+<span class="sd">    `byte_level` works on UTF-8 bytes. `encode` returns token ids,</span>
+<span class="sd">    `decode` reconstructs text, and `tokenize` returns the pieces.</span>
+
+<span class="sd">    - `bpe`: merge the most frequent adjacent pair until `vocab_size`.</span>
+<span class="sd">    - `wordpiece`: merge the pair with the largest count divided by the</span>
+<span class="sd">      product of its symbol counts, then encode by longest match.</span>
+<span class="sd">    - `unigram`: seed every substring up to `max_piece`, prune the</span>
+<span class="sd">      vocabulary by likelihood loss, and encode with Viterbi.</span>
+<span class="sd">    - `sentencepiece`: BPE over text where spaces become `▁`.</span>
+<span class="sd">    - `byte_level`: BPE over the 256 byte values, so nothing is unknown.</span>
+<span class="sd">    - `merges`: BPE that stops when no pair repeats, exposing the merge</span>
+<span class="sd">      table rather than filling a fixed vocabulary.</span>
+
+<span class="sd">    Training is deterministic: words are sorted, ties are broken by the</span>
+<span class="sd">    lexicographically smallest pair, and no random numbers are used.</span>
+<span class="sd">    """</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">variant</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"bpe"</span><span class="p">,</span> <span class="n">vocab_size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">48</span><span class="p">,</span>
+                 <span class="n">max_piece</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">6</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">variant</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">VARIANTS</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"unknown variant </span><span class="si">{</span><span class="n">variant</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">vocab_size</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">))</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span>
+                <span class="n">vocab_size</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"vocab_size must be an integer"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">vocab_size</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"vocab_size must be at least 2"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">variant</span> <span class="o">==</span> <span class="s2">"byte_level"</span> <span class="ow">and</span> <span class="n">vocab_size</span> <span class="o">&lt;</span> <span class="mi">256</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"byte_level needs vocab_size &gt;= 256"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">max_piece</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">))</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span>
+                <span class="n">max_piece</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"max_piece must be an integer &gt;= 1"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">max_piece</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"max_piece must be an integer &gt;= 1"</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">=</span> <span class="n">variant</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">vocab_size</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">vocab_size</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">max_piece</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">max_piece</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">vocabulary_</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">token_to_id_</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">vocab_size_</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">unk_id_</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">merges_</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">log_probabilities_</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">unk_log_prob_</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="c1"># -- fitting ------------------------------------------------------------ #</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_store</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">vocab</span><span class="p">,</span> <span class="n">merges</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Install a vocabulary and merge table in a deterministic order."""</span>
+        <span class="n">special</span> <span class="o">=</span> <span class="p">[]</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"byte_level"</span> <span class="k">else</span> <span class="p">[</span><span class="n">UNK</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">merges_</span> <span class="o">=</span> <span class="n">merges</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">vocabulary_</span> <span class="o">=</span> <span class="n">special</span> <span class="o">+</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">vocab</span> <span class="o">-</span> <span class="nb">set</span><span class="p">(</span><span class="n">special</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">token_to_id_</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="n">token</span><span class="p">:</span> <span class="n">i</span> <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">token</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">vocabulary_</span><span class="p">)}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">vocab_size_</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">vocabulary_</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">unk_id_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">token_to_id_</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">UNK</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_fit_merges</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">criterion</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Shared BPE and WordPiece merge loop."""</span>
+        <span class="n">frequencies</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">for</span> <span class="n">word</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">():</span>
+            <span class="n">frequencies</span><span class="p">[</span><span class="n">word</span><span class="p">]</span> <span class="o">=</span> <span class="n">frequencies</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">word</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
+        <span class="n">sequences</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">single</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">word</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">frequencies</span><span class="p">):</span>
+            <span class="n">symbols</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">word</span><span class="p">)</span> <span class="o">+</span> <span class="p">[</span><span class="n">END</span><span class="p">]</span>
+            <span class="n">single</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">symbols</span><span class="p">)</span>
+            <span class="n">sequences</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">symbols</span><span class="p">,</span> <span class="n">frequencies</span><span class="p">[</span><span class="n">word</span><span class="p">]))</span>
+        <span class="n">vocab</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">single</span><span class="p">)</span> <span class="o">|</span> <span class="p">{</span><span class="n">UNK</span><span class="p">}</span>
+        <span class="n">merges</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">limit</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="s2">"inf"</span><span class="p">)</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"merges"</span> <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">vocab_size</span>
+        <span class="k">while</span> <span class="nb">len</span><span class="p">(</span><span class="n">vocab</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">limit</span><span class="p">:</span>
+            <span class="n">pairs</span> <span class="o">=</span> <span class="n">_pair_counts</span><span class="p">(</span><span class="n">sequences</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">pairs</span><span class="p">:</span>
+                <span class="k">break</span>
+            <span class="k">if</span> <span class="n">criterion</span> <span class="o">==</span> <span class="s2">"count"</span><span class="p">:</span>
+                <span class="n">best</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">pairs</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">pair</span><span class="p">:</span> <span class="p">(</span><span class="o">-</span><span class="n">pairs</span><span class="p">[</span><span class="n">pair</span><span class="p">],</span> <span class="n">pair</span><span class="p">))</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">symbol_counts</span> <span class="o">=</span> <span class="n">_symbol_counts</span><span class="p">(</span><span class="n">sequences</span><span class="p">)</span>
+                <span class="n">best</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span>
+                    <span class="n">pairs</span><span class="p">,</span>
+                    <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">pair</span><span class="p">:</span> <span class="p">(</span>
+                        <span class="o">-</span><span class="n">pairs</span><span class="p">[</span><span class="n">pair</span><span class="p">]</span>
+                        <span class="o">/</span> <span class="p">(</span><span class="n">symbol_counts</span><span class="p">[</span><span class="n">pair</span><span class="p">[</span><span class="mi">0</span><span class="p">]]</span> <span class="o">*</span> <span class="n">symbol_counts</span><span class="p">[</span><span class="n">pair</span><span class="p">[</span><span class="mi">1</span><span class="p">]]),</span>
+                        <span class="n">pair</span><span class="p">,</span>
+                    <span class="p">),</span>
+                <span class="p">)</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"merges"</span> <span class="ow">and</span> <span class="n">pairs</span><span class="p">[</span><span class="n">best</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
+                <span class="k">break</span>
+            <span class="n">merged</span> <span class="o">=</span> <span class="n">best</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="n">best</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+            <span class="n">sequences</span> <span class="o">=</span> <span class="p">[</span>
+                <span class="p">(</span><span class="n">_merge</span><span class="p">(</span><span class="n">symbols</span><span class="p">,</span> <span class="n">best</span><span class="p">),</span> <span class="n">frequency</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">symbols</span><span class="p">,</span> <span class="n">frequency</span> <span class="ow">in</span> <span class="n">sequences</span>
+            <span class="p">]</span>
+            <span class="n">merges</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">best</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">best</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">merged</span><span class="p">))</span>
+            <span class="n">vocab</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">merged</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_store</span><span class="p">(</span><span class="n">vocab</span><span class="p">,</span> <span class="n">merges</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_fit_unigram</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Seed substrings, prune by likelihood loss, keep single symbols."""</span>
+        <span class="n">frequencies</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">for</span> <span class="n">word</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">():</span>
+            <span class="n">frequencies</span><span class="p">[</span><span class="n">word</span><span class="p">]</span> <span class="o">=</span> <span class="n">frequencies</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">word</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
+        <span class="n">sequences</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">single</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+        <span class="n">counts</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">for</span> <span class="n">word</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">frequencies</span><span class="p">):</span>
+            <span class="n">symbols</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">word</span><span class="p">)</span> <span class="o">+</span> <span class="p">[</span><span class="n">END</span><span class="p">]</span>
+            <span class="n">single</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">symbols</span><span class="p">)</span>
+            <span class="n">sequences</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">symbols</span><span class="p">,</span> <span class="n">frequencies</span><span class="p">[</span><span class="n">word</span><span class="p">]))</span>
+            <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">symbols</span><span class="p">)):</span>
+                <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">i</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">symbols</span><span class="p">),</span> <span class="n">i</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_piece</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">):</span>
+                    <span class="n">token</span> <span class="o">=</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">symbols</span><span class="p">[</span><span class="n">i</span><span class="p">:</span><span class="n">j</span><span class="p">])</span>
+                    <span class="n">counts</span><span class="p">[</span><span class="n">token</span><span class="p">]</span> <span class="o">=</span> <span class="n">counts</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">token</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">+</span> <span class="n">frequencies</span><span class="p">[</span><span class="n">word</span><span class="p">]</span>
+        <span class="n">protected</span> <span class="o">=</span> <span class="n">single</span> <span class="o">|</span> <span class="p">{</span><span class="n">UNK</span><span class="p">}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">unk_log_prob_</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="mf">1e-9</span><span class="p">))</span>
+        <span class="k">while</span> <span class="nb">len</span><span class="p">(</span><span class="n">counts</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">vocab_size</span><span class="p">:</span>
+            <span class="n">log_probs</span> <span class="o">=</span> <span class="n">_log_probs</span><span class="p">(</span><span class="n">counts</span><span class="p">)</span>
+            <span class="n">base</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_corpus_score</span><span class="p">(</span><span class="n">sequences</span><span class="p">,</span> <span class="n">log_probs</span><span class="p">)</span>
+            <span class="n">best_token</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="n">best_loss</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">inf</span>
+            <span class="k">for</span> <span class="n">token</span> <span class="ow">in</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">counts</span><span class="p">):</span>
+                <span class="k">if</span> <span class="n">token</span> <span class="ow">in</span> <span class="n">protected</span><span class="p">:</span>
+                    <span class="k">continue</span>
+                <span class="n">trial</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">counts</span><span class="o">.</span><span class="n">items</span><span class="p">()</span> <span class="k">if</span> <span class="n">k</span> <span class="o">!=</span> <span class="n">token</span><span class="p">}</span>
+                <span class="n">score</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_corpus_score</span><span class="p">(</span><span class="n">sequences</span><span class="p">,</span> <span class="n">_log_probs</span><span class="p">(</span><span class="n">trial</span><span class="p">))</span>
+                <span class="n">loss</span> <span class="o">=</span> <span class="n">base</span> <span class="o">-</span> <span class="n">score</span>
+                <span class="k">if</span> <span class="n">loss</span> <span class="o">&lt;</span> <span class="n">best_loss</span> <span class="o">-</span> <span class="mf">1e-12</span><span class="p">:</span>
+                    <span class="n">best_loss</span> <span class="o">=</span> <span class="n">loss</span>
+                    <span class="n">best_token</span> <span class="o">=</span> <span class="n">token</span>
+            <span class="k">if</span> <span class="n">best_token</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="k">break</span>
+            <span class="k">del</span> <span class="n">counts</span><span class="p">[</span><span class="n">best_token</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">log_probabilities_</span> <span class="o">=</span> <span class="n">_log_probs</span><span class="p">(</span><span class="n">counts</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_store</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">counts</span><span class="p">)</span> <span class="o">|</span> <span class="p">{</span><span class="n">UNK</span><span class="p">},</span> <span class="p">[])</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_corpus_score</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">sequences</span><span class="p">,</span> <span class="n">log_probs</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Total unigram log likelihood and token counts of a corpus."""</span>
+        <span class="n">total</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="n">tokens</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">symbols</span><span class="p">,</span> <span class="n">frequency</span> <span class="ow">in</span> <span class="n">sequences</span><span class="p">:</span>
+            <span class="n">score</span><span class="p">,</span> <span class="n">pieces</span> <span class="o">=</span> <span class="n">_best_segmentation</span><span class="p">(</span>
+                <span class="n">symbols</span><span class="p">,</span> <span class="n">log_probs</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_piece</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">unk_log_prob_</span><span class="p">)</span>
+            <span class="n">total</span> <span class="o">+=</span> <span class="n">frequency</span> <span class="o">*</span> <span class="n">score</span>
+            <span class="n">tokens</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">pieces</span> <span class="o">*</span> <span class="n">frequency</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">total</span><span class="p">,</span> <span class="n">tokens</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_fit_sentencepiece</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""BPE over characters with spaces folded into the `▁` symbol."""</span>
+        <span class="n">symbols</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">" "</span><span class="p">,</span> <span class="n">SPACE</span><span class="p">))</span>
+        <span class="n">vocab</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">symbols</span><span class="p">)</span> <span class="o">|</span> <span class="p">{</span><span class="n">UNK</span><span class="p">}</span>
+        <span class="n">sequences</span> <span class="o">=</span> <span class="p">[(</span><span class="n">symbols</span><span class="p">,</span> <span class="mi">1</span><span class="p">)]</span>
+        <span class="n">merges</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">while</span> <span class="nb">len</span><span class="p">(</span><span class="n">vocab</span><span class="p">)</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">vocab_size</span><span class="p">:</span>
+            <span class="n">pairs</span> <span class="o">=</span> <span class="n">_pair_counts</span><span class="p">(</span><span class="n">sequences</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">pairs</span><span class="p">:</span>
+                <span class="k">break</span>
+            <span class="n">best</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">pairs</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">pair</span><span class="p">:</span> <span class="p">(</span><span class="o">-</span><span class="n">pairs</span><span class="p">[</span><span class="n">pair</span><span class="p">],</span> <span class="n">pair</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">pairs</span><span class="p">[</span><span class="n">best</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
+                <span class="k">break</span>
+            <span class="n">merged</span> <span class="o">=</span> <span class="n">best</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="n">best</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+            <span class="n">sequences</span> <span class="o">=</span> <span class="p">[(</span><span class="n">_merge</span><span class="p">(</span><span class="n">symbols</span><span class="p">,</span> <span class="n">best</span><span class="p">),</span> <span class="n">frequency</span><span class="p">)</span>
+                         <span class="k">for</span> <span class="n">symbols</span><span class="p">,</span> <span class="n">frequency</span> <span class="ow">in</span> <span class="n">sequences</span><span class="p">]</span>
+            <span class="n">merges</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">best</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">best</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">merged</span><span class="p">))</span>
+            <span class="n">vocab</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">merged</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_store</span><span class="p">(</span><span class="n">vocab</span><span class="p">,</span> <span class="n">merges</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_fit_byte_level</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""BPE over all 256 byte values; there is no unknown token."""</span>
+        <span class="n">data</span> <span class="o">=</span> <span class="n">text</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">)</span>
+        <span class="n">symbols</span> <span class="o">=</span> <span class="p">[</span><span class="nb">bytes</span><span class="p">([</span><span class="n">value</span><span class="p">])</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"latin-1"</span><span class="p">)</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">data</span><span class="p">]</span>
+        <span class="n">vocab</span> <span class="o">=</span> <span class="p">{</span><span class="nb">bytes</span><span class="p">([</span><span class="n">value</span><span class="p">])</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"latin-1"</span><span class="p">)</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">256</span><span class="p">)}</span>
+        <span class="n">sequences</span> <span class="o">=</span> <span class="p">[(</span><span class="n">symbols</span><span class="p">,</span> <span class="mi">1</span><span class="p">)]</span>
+        <span class="n">merges</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">while</span> <span class="nb">len</span><span class="p">(</span><span class="n">vocab</span><span class="p">)</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">vocab_size</span><span class="p">:</span>
+            <span class="n">pairs</span> <span class="o">=</span> <span class="n">_pair_counts</span><span class="p">(</span><span class="n">sequences</span><span class="p">)</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">pairs</span><span class="p">:</span>
+                <span class="k">break</span>
+            <span class="n">best</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">pairs</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">pair</span><span class="p">:</span> <span class="p">(</span><span class="o">-</span><span class="n">pairs</span><span class="p">[</span><span class="n">pair</span><span class="p">],</span> <span class="n">pair</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">pairs</span><span class="p">[</span><span class="n">best</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
+                <span class="k">break</span>
+            <span class="n">merged</span> <span class="o">=</span> <span class="n">best</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">+</span> <span class="n">best</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+            <span class="n">sequences</span> <span class="o">=</span> <span class="p">[(</span><span class="n">_merge</span><span class="p">(</span><span class="n">symbols</span><span class="p">,</span> <span class="n">best</span><span class="p">),</span> <span class="n">frequency</span><span class="p">)</span>
+                         <span class="k">for</span> <span class="n">symbols</span><span class="p">,</span> <span class="n">frequency</span> <span class="ow">in</span> <span class="n">sequences</span><span class="p">]</span>
+            <span class="n">merges</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">best</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">best</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">merged</span><span class="p">))</span>
+            <span class="n">vocab</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">merged</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_store</span><span class="p">(</span><span class="n">vocab</span><span class="p">,</span> <span class="n">merges</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Tokenizer</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Learn the vocabulary from raw text."""</span>
+        <span class="n">text</span> <span class="o">=</span> <span class="n">_check_text</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="n">require_word</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">merges_</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">log_probabilities_</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">unk_log_prob_</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"bpe"</span><span class="p">,</span> <span class="s2">"merges"</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_fit_merges</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="s2">"count"</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"wordpiece"</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_fit_merges</span><span class="p">(</span><span class="n">text</span><span class="p">,</span> <span class="s2">"likelihood"</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"unigram"</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_fit_unigram</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"sentencepiece"</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_fit_sentencepiece</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_fit_byte_level</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span>
+
+    <span class="c1"># -- encoding ----------------------------------------------------------- #</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_encode_word</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">word</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
+        <span class="n">symbols</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">word</span><span class="p">)</span> <span class="o">+</span> <span class="p">[</span><span class="n">END</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">left</span><span class="p">,</span> <span class="n">right</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">merges_</span><span class="p">:</span>
+            <span class="n">symbols</span> <span class="o">=</span> <span class="n">_merge</span><span class="p">(</span><span class="n">symbols</span><span class="p">,</span> <span class="p">(</span><span class="n">left</span><span class="p">,</span> <span class="n">right</span><span class="p">))</span>
+        <span class="k">return</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">token_to_id_</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">symbol</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">unk_id_</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">symbol</span> <span class="ow">in</span> <span class="n">symbols</span><span class="p">]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_encode_wordpiece</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">word</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
+        <span class="n">symbols</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">word</span><span class="p">)</span> <span class="o">+</span> <span class="p">[</span><span class="n">END</span><span class="p">]</span>
+        <span class="n">ids</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">i</span> <span class="o">=</span> <span class="mi">0</span>
+        <span class="k">while</span> <span class="n">i</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">symbols</span><span class="p">):</span>
+            <span class="n">match</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">symbols</span><span class="p">),</span> <span class="n">i</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">):</span>
+                <span class="n">token</span> <span class="o">=</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">symbols</span><span class="p">[</span><span class="n">i</span><span class="p">:</span><span class="n">j</span><span class="p">])</span>
+                <span class="k">if</span> <span class="n">token</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">token_to_id_</span><span class="p">:</span>
+                    <span class="n">match</span> <span class="o">=</span> <span class="p">(</span><span class="n">j</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">token_to_id_</span><span class="p">[</span><span class="n">token</span><span class="p">])</span>
+                    <span class="k">break</span>
+            <span class="k">if</span> <span class="n">match</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+                <span class="n">ids</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">unk_id_</span><span class="p">)</span>
+                <span class="n">i</span> <span class="o">+=</span> <span class="mi">1</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">i</span><span class="p">,</span> <span class="n">token_id</span> <span class="o">=</span> <span class="n">match</span>
+                <span class="n">ids</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">token_id</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">ids</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_encode_unigram</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">word</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
+        <span class="n">symbols</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">word</span><span class="p">)</span> <span class="o">+</span> <span class="p">[</span><span class="n">END</span><span class="p">]</span>
+        <span class="n">_</span><span class="p">,</span> <span class="n">tokens</span> <span class="o">=</span> <span class="n">_best_segmentation</span><span class="p">(</span>
+            <span class="n">symbols</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">log_probabilities_</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">max_piece</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">unk_log_prob_</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">token_to_id_</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">token</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">unk_id_</span><span class="p">)</span> <span class="k">for</span> <span class="n">token</span> <span class="ow">in</span> <span class="n">tokens</span><span class="p">]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">encode</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Token ids for `text`; unknown characters map to `&lt;unk&gt;`."""</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">vocabulary_</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"call fit before encode"</span><span class="p">)</span>
+        <span class="n">text</span> <span class="o">=</span> <span class="n">_check_text</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"byte_level"</span><span class="p">:</span>
+            <span class="n">symbols</span> <span class="o">=</span> <span class="p">[</span><span class="nb">bytes</span><span class="p">([</span><span class="n">value</span><span class="p">])</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"latin-1"</span><span class="p">)</span>
+                       <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">)]</span>
+            <span class="k">for</span> <span class="n">left</span><span class="p">,</span> <span class="n">right</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">merges_</span><span class="p">:</span>
+                <span class="n">symbols</span> <span class="o">=</span> <span class="n">_merge</span><span class="p">(</span><span class="n">symbols</span><span class="p">,</span> <span class="p">(</span><span class="n">left</span><span class="p">,</span> <span class="n">right</span><span class="p">))</span>
+            <span class="k">return</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">token_to_id_</span><span class="p">[</span><span class="n">symbol</span><span class="p">]</span> <span class="k">for</span> <span class="n">symbol</span> <span class="ow">in</span> <span class="n">symbols</span><span class="p">]</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"sentencepiece"</span><span class="p">:</span>
+            <span class="n">symbols</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">text</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="s2">" "</span><span class="p">,</span> <span class="n">SPACE</span><span class="p">))</span>
+            <span class="k">for</span> <span class="n">left</span><span class="p">,</span> <span class="n">right</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">merges_</span><span class="p">:</span>
+                <span class="n">symbols</span> <span class="o">=</span> <span class="n">_merge</span><span class="p">(</span><span class="n">symbols</span><span class="p">,</span> <span class="p">(</span><span class="n">left</span><span class="p">,</span> <span class="n">right</span><span class="p">))</span>
+            <span class="k">return</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">token_to_id_</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">symbol</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">unk_id_</span><span class="p">)</span>
+                    <span class="k">for</span> <span class="n">symbol</span> <span class="ow">in</span> <span class="n">symbols</span><span class="p">]</span>
+        <span class="n">ids</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">word</span> <span class="ow">in</span> <span class="n">text</span><span class="o">.</span><span class="n">split</span><span class="p">():</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"wordpiece"</span><span class="p">:</span>
+                <span class="n">ids</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_encode_wordpiece</span><span class="p">(</span><span class="n">word</span><span class="p">))</span>
+            <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"unigram"</span><span class="p">:</span>
+                <span class="n">ids</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_encode_unigram</span><span class="p">(</span><span class="n">word</span><span class="p">))</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">ids</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_encode_word</span><span class="p">(</span><span class="n">word</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">ids</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">decode</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">ids</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Reconstruct text from token ids."""</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">vocabulary_</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"call fit before decode"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">ids</span><span class="p">,</span> <span class="p">(</span><span class="nb">list</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">)):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"ids must be a list of integers"</span><span class="p">)</span>
+        <span class="n">tokens</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">token_id</span> <span class="ow">in</span> <span class="n">ids</span><span class="p">:</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">token_id</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">))</span> <span class="ow">or</span> <span class="nb">isinstance</span><span class="p">(</span>
+                    <span class="n">token_id</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"ids must be integers"</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">token_id</span> <span class="o">&lt;</span> <span class="mi">0</span> <span class="ow">or</span> <span class="n">token_id</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">vocab_size_</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"token id must lie in [0, </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">vocab_size_</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
+            <span class="n">tokens</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">vocabulary_</span><span class="p">[</span><span class="n">token_id</span><span class="p">])</span>
+        <span class="n">joined</span> <span class="o">=</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">tokens</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"byte_level"</span><span class="p">:</span>
+            <span class="k">try</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">joined</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"latin-1"</span><span class="p">)</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">)</span>
+            <span class="k">except</span> <span class="p">(</span><span class="ne">UnicodeEncodeError</span><span class="p">,</span> <span class="ne">UnicodeDecodeError</span><span class="p">)</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"ids do not form valid UTF-8"</span><span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"sentencepiece"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">joined</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">SPACE</span><span class="p">,</span> <span class="s2">" "</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">joined</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="n">END</span><span class="p">,</span> <span class="s2">" "</span><span class="p">)</span><span class="o">.</span><span class="n">rstrip</span><span class="p">(</span><span class="s2">" "</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">tokenize</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">text</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Token strings for `text`."""</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">vocabulary_</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"call fit before tokenize"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">vocabulary_</span><span class="p">[</span><span class="n">token_id</span><span class="p">]</span> <span class="k">for</span> <span class="n">token_id</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="n">text</span><span class="p">)]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">demo</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">corpus</span> <span class="o">=</span> <span class="s2">"low lower lowest new newer newest"</span>
+
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"== BPE merges =="</span><span class="p">)</span>
+    <span class="n">bpe</span> <span class="o">=</span> <span class="n">Tokenizer</span><span class="p">(</span><span class="n">variant</span><span class="o">=</span><span class="s2">"bpe"</span><span class="p">,</span> <span class="n">vocab_size</span><span class="o">=</span><span class="mi">20</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">corpus</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  first merge </span><span class="si">{</span><span class="n">bpe</span><span class="o">.</span><span class="n">merges_</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">+</span><span class="si">{</span><span class="n">bpe</span><span class="o">.</span><span class="n">merges_</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span>
+          <span class="sa">f</span><span class="s2">" -&gt; </span><span class="si">{</span><span class="n">bpe</span><span class="o">.</span><span class="n">merges_</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">2</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">bpe</span><span class="o">.</span><span class="n">merges_</span><span class="p">)</span><span class="si">}</span><span class="s2"> merges; vocab </span><span class="si">{</span><span class="n">bpe</span><span class="o">.</span><span class="n">vocab_size_</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">bpe</span><span class="o">.</span><span class="n">merges_</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="p">(</span><span class="s2">"w"</span><span class="p">,</span> <span class="s2">"e"</span><span class="p">,</span> <span class="s2">"we"</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">bpe</span><span class="o">.</span><span class="n">vocab_size_</span> <span class="o">==</span> <span class="mi">20</span>
+    <span class="k">assert</span> <span class="n">bpe</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">bpe</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="n">corpus</span><span class="p">))</span> <span class="o">==</span> <span class="n">corpus</span>
+
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">== WordPiece likelihood =="</span><span class="p">)</span>
+    <span class="n">wordpiece</span> <span class="o">=</span> <span class="n">Tokenizer</span><span class="p">(</span><span class="n">variant</span><span class="o">=</span><span class="s2">"wordpiece"</span><span class="p">,</span> <span class="n">vocab_size</span><span class="o">=</span><span class="mi">20</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">corpus</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  first merge </span><span class="si">{</span><span class="n">wordpiece</span><span class="o">.</span><span class="n">merges_</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">+"</span>
+          <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">wordpiece</span><span class="o">.</span><span class="n">merges_</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2"> -&gt; </span><span class="si">{</span><span class="n">wordpiece</span><span class="o">.</span><span class="n">merges_</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">2</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">wordpiece</span><span class="o">.</span><span class="n">merges_</span><span class="p">[</span><span class="mi">0</span><span class="p">][:</span><span class="mi">2</span><span class="p">]</span> <span class="o">==</span> <span class="p">(</span><span class="s2">"s"</span><span class="p">,</span> <span class="s2">"t"</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">wordpiece</span><span class="o">.</span><span class="n">vocab_size_</span> <span class="o">==</span> <span class="mi">20</span>
+    <span class="k">assert</span> <span class="n">wordpiece</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">wordpiece</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="n">corpus</span><span class="p">))</span> <span class="o">==</span> <span class="n">corpus</span>
+    <span class="n">pieces</span> <span class="o">=</span> <span class="n">wordpiece</span><span class="o">.</span><span class="n">tokenize</span><span class="p">(</span><span class="s2">"lowest"</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">pieces</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"lowest"</span> <span class="o">+</span> <span class="n">END</span>
+
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">== unigram Viterbi =="</span><span class="p">)</span>
+    <span class="n">unigram</span> <span class="o">=</span> <span class="n">Tokenizer</span><span class="p">(</span><span class="n">variant</span><span class="o">=</span><span class="s2">"unigram"</span><span class="p">,</span> <span class="n">vocab_size</span><span class="o">=</span><span class="mi">16</span><span class="p">,</span>
+                        <span class="n">max_piece</span><span class="o">=</span><span class="mi">4</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">corpus</span><span class="p">)</span>
+    <span class="n">pieces</span> <span class="o">=</span> <span class="n">unigram</span><span class="o">.</span><span class="n">tokenize</span><span class="p">(</span><span class="s2">"lowest"</span><span class="p">)</span>
+    <span class="n">score</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">unigram</span><span class="o">.</span><span class="n">log_probabilities_</span><span class="p">[</span><span class="n">piece</span><span class="p">]</span> <span class="k">for</span> <span class="n">piece</span> <span class="ow">in</span> <span class="n">pieces</span><span class="p">)</span>
+    <span class="n">chars</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="s2">"lowest"</span><span class="p">)</span> <span class="o">+</span> <span class="p">[</span><span class="n">END</span><span class="p">]</span>
+    <span class="n">char_score</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">unigram</span><span class="o">.</span><span class="n">log_probabilities_</span><span class="p">[</span><span class="n">symbol</span><span class="p">]</span> <span class="k">for</span> <span class="n">symbol</span> <span class="ow">in</span> <span class="n">chars</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  segmentation </span><span class="si">{</span><span class="s1">' '</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">pieces</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  viterbi </span><span class="si">{</span><span class="n">score</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2"> vs characters </span><span class="si">{</span><span class="n">char_score</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">score</span> <span class="o">&gt;=</span> <span class="n">char_score</span> <span class="o">-</span> <span class="mf">1e-12</span>
+    <span class="k">assert</span> <span class="n">unigram</span><span class="o">.</span><span class="n">vocab_size_</span> <span class="o">==</span> <span class="mi">16</span>
+    <span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="k">for</span> <span class="n">value</span> <span class="ow">in</span>
+                   <span class="n">unigram</span><span class="o">.</span><span class="n">log_probabilities_</span><span class="o">.</span><span class="n">values</span><span class="p">())</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-12</span>
+    <span class="k">assert</span> <span class="n">unigram</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">unigram</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="n">corpus</span><span class="p">))</span> <span class="o">==</span> <span class="n">corpus</span>
+
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">== SentencePiece spaces =="</span><span class="p">)</span>
+    <span class="n">sentencepiece</span> <span class="o">=</span> <span class="n">Tokenizer</span><span class="p">(</span><span class="n">variant</span><span class="o">=</span><span class="s2">"sentencepiece"</span><span class="p">,</span>
+                              <span class="n">vocab_size</span><span class="o">=</span><span class="mi">24</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">corpus</span><span class="p">)</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="s2">"low  lower"</span>
+    <span class="n">rebuilt</span> <span class="o">=</span> <span class="n">sentencepiece</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">sentencepiece</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="n">text</span><span class="p">))</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">sentencepiece</span><span class="o">.</span><span class="n">vocab_size_</span><span class="si">}</span><span class="s2"> tokens; double space preserved"</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">rebuilt</span> <span class="o">==</span> <span class="n">text</span>
+    <span class="k">assert</span> <span class="n">SPACE</span> <span class="ow">in</span> <span class="s2">""</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">sentencepiece</span><span class="o">.</span><span class="n">tokenize</span><span class="p">(</span><span class="n">text</span><span class="p">))</span>
+    <span class="k">assert</span> <span class="n">sentencepiece</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">sentencepiece</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="n">corpus</span><span class="p">))</span> <span class="o">==</span> <span class="n">corpus</span>
+
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">== byte-level fallback =="</span><span class="p">)</span>
+    <span class="n">byte_level</span> <span class="o">=</span> <span class="n">Tokenizer</span><span class="p">(</span><span class="n">variant</span><span class="o">=</span><span class="s2">"byte_level"</span><span class="p">,</span>
+                           <span class="n">vocab_size</span><span class="o">=</span><span class="mi">264</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="s2">"banana banana café ☕"</span><span class="p">)</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="s2">"naïve café ☕"</span>
+    <span class="n">rebuilt</span> <span class="o">=</span> <span class="n">byte_level</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">byte_level</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="n">text</span><span class="p">))</span>
+    <span class="n">ids</span> <span class="o">=</span> <span class="n">byte_level</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="n">text</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  vocab </span><span class="si">{</span><span class="n">byte_level</span><span class="o">.</span><span class="n">vocab_size_</span><span class="si">}</span><span class="s2">; </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">ids</span><span class="p">)</span><span class="si">}</span><span class="s2"> ids; no unknown"</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">rebuilt</span> <span class="o">==</span> <span class="n">text</span>
+    <span class="k">assert</span> <span class="n">byte_level</span><span class="o">.</span><span class="n">vocab_size_</span> <span class="o">&lt;=</span> <span class="mi">264</span>
+    <span class="k">assert</span> <span class="nb">all</span><span class="p">(</span><span class="n">token_id</span> <span class="o">!=</span> <span class="n">byte_level</span><span class="o">.</span><span class="n">unk_id_</span> <span class="k">for</span> <span class="n">token_id</span> <span class="ow">in</span> <span class="n">ids</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">byte_level</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">byte_level</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"café ☕"</span><span class="p">))</span> <span class="o">==</span> <span class="s2">"café ☕"</span>
+
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">== merge-until-idempotent =="</span><span class="p">)</span>
+    <span class="n">merges</span> <span class="o">=</span> <span class="n">Tokenizer</span><span class="p">(</span><span class="n">variant</span><span class="o">=</span><span class="s2">"merges"</span><span class="p">,</span> <span class="n">vocab_size</span><span class="o">=</span><span class="mi">1000</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">corpus</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">merges</span><span class="o">.</span><span class="n">merges_</span><span class="p">)</span><span class="si">}</span><span class="s2"> merges; vocab </span><span class="si">{</span><span class="n">merges</span><span class="o">.</span><span class="n">vocab_size_</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">merges</span><span class="o">.</span><span class="n">vocab_size_</span> <span class="o">&lt;</span> <span class="mi">1000</span>
+    <span class="k">assert</span> <span class="n">merges</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">merges</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="n">corpus</span><span class="p">))</span> <span class="o">==</span> <span class="n">corpus</span>
+    <span class="n">final</span> <span class="o">=</span> <span class="p">[</span><span class="n">merges</span><span class="o">.</span><span class="n">tokenize</span><span class="p">(</span><span class="n">word</span><span class="p">)</span> <span class="k">for</span> <span class="n">word</span> <span class="ow">in</span> <span class="n">corpus</span><span class="o">.</span><span class="n">split</span><span class="p">()]</span>
+    <span class="n">pairs</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">pieces</span> <span class="ow">in</span> <span class="n">final</span><span class="p">:</span>
+        <span class="n">pairs</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="nb">zip</span><span class="p">(</span><span class="n">pieces</span><span class="p">,</span> <span class="n">pieces</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span> <span class="n">strict</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
+    <span class="k">assert</span> <span class="nb">len</span><span class="p">(</span><span class="n">pairs</span><span class="p">)</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">pairs</span><span class="p">))</span>
+
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">== determinism =="</span><span class="p">)</span>
+    <span class="n">again</span> <span class="o">=</span> <span class="n">Tokenizer</span><span class="p">(</span><span class="n">variant</span><span class="o">=</span><span class="s2">"bpe"</span><span class="p">,</span> <span class="n">vocab_size</span><span class="o">=</span><span class="mi">20</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">corpus</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">again</span><span class="o">.</span><span class="n">vocabulary_</span> <span class="o">==</span> <span class="n">bpe</span><span class="o">.</span><span class="n">vocabulary_</span>
+    <span class="k">assert</span> <span class="n">again</span><span class="o">.</span><span class="n">merges_</span> <span class="o">==</span> <span class="n">bpe</span><span class="o">.</span><span class="n">merges_</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"  refit reproduces vocabulary and merge order"</span><span class="p">)</span>
+
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">== refusals =="</span><span class="p">)</span>
+    <span class="n">bad</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">Tokenizer</span><span class="p">(</span><span class="n">variant</span><span class="o">=</span><span class="s2">"nope"</span><span class="p">),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">Tokenizer</span><span class="p">(</span><span class="n">vocab_size</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">Tokenizer</span><span class="p">(</span><span class="n">vocab_size</span><span class="o">=</span><span class="mf">1.5</span><span class="p">),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">Tokenizer</span><span class="p">(</span><span class="n">vocab_size</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">Tokenizer</span><span class="p">(</span><span class="n">variant</span><span class="o">=</span><span class="s2">"byte_level"</span><span class="p">,</span> <span class="n">vocab_size</span><span class="o">=</span><span class="mi">255</span><span class="p">),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">Tokenizer</span><span class="p">(</span><span class="n">max_piece</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">Tokenizer</span><span class="p">(</span><span class="n">max_piece</span><span class="o">=</span><span class="mf">2.5</span><span class="p">),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">Tokenizer</span><span class="p">()</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="s2">"   "</span><span class="p">),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">Tokenizer</span><span class="p">()</span><span class="o">.</span><span class="n">fit</span><span class="p">([</span><span class="s2">"low"</span><span class="p">]),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">Tokenizer</span><span class="p">()</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"low"</span><span class="p">),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">Tokenizer</span><span class="p">()</span><span class="o">.</span><span class="n">decode</span><span class="p">([</span><span class="mi">0</span><span class="p">]),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">Tokenizer</span><span class="p">()</span><span class="o">.</span><span class="n">tokenize</span><span class="p">(</span><span class="s2">"low"</span><span class="p">),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">Tokenizer</span><span class="p">()</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="s2">"low"</span><span class="p">)</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="mi">7</span><span class="p">),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">Tokenizer</span><span class="p">()</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="s2">"low"</span><span class="p">)</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"low"</span><span class="p">),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">Tokenizer</span><span class="p">()</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="s2">"low"</span><span class="p">)</span><span class="o">.</span><span class="n">decode</span><span class="p">([</span><span class="mf">1.5</span><span class="p">]),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">Tokenizer</span><span class="p">()</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="s2">"low"</span><span class="p">)</span><span class="o">.</span><span class="n">decode</span><span class="p">([</span><span class="kc">True</span><span class="p">]),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">Tokenizer</span><span class="p">()</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="s2">"low"</span><span class="p">)</span><span class="o">.</span><span class="n">decode</span><span class="p">([</span><span class="mi">999</span><span class="p">]),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">Tokenizer</span><span class="p">()</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="s2">"low"</span><span class="p">)</span><span class="o">.</span><span class="n">decode</span><span class="p">([</span><span class="o">-</span><span class="mi">1</span><span class="p">]),</span>
+    <span class="p">]</span>
+    <span class="n">refused</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="k">for</span> <span class="n">call</span> <span class="ow">in</span> <span class="n">bad</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">call</span><span class="p">()</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">TypeError</span><span class="p">):</span>
+            <span class="n">refused</span> <span class="o">+=</span> <span class="mi">1</span>
+    <span class="k">assert</span> <span class="n">refused</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">bad</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">refused</span><span class="si">}</span><span class="s2"> of </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">bad</span><span class="p">)</span><span class="si">}</span><span class="s2"> malformed calls refused"</span><span class="p">)</span>
+
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"</span><span class="se">\n</span><span class="s2">bpe demo passed"</span><span class="p">)</span>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="n">demo</span><span class="p">()</span>
+</code></pre></div></div><aside class="layout__rail" aria-label="Section"><div class="rail-inner"><p class="rail-title">16 · Representation</p><ul class="rail-list"><li><a href="tfidf.html"><span class="tick">✓</span><span>TF-IDF &amp; BM25</span></a></li><li><a href="word2vec.html"><span class="tick">✓</span><span>word2vec</span></a></li><li><a href="bpe.html" aria-current="page"><span class="tick">✓</span><span>Byte-pair encoding</span></a></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Contrastive learning</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>GloVe</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>fastText</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Masked modelling</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Sentence embeddings</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>MinHash &amp; LSH</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>SimHash</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Product quantisation</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Contrastive predictive coding</span></span></li></ul><div class="rail-sub"><p class="rail-title">Chapters</p><ul class="rail-list"><li><a href="../15-graphs/index.html"><span class="jump">← 15 · Graphs</span></a></li><li><a href="../17-recommender/index.html"><span class="jump">17 · Recommenders &amp; ranking&nbsp;→</span></a></li></ul></div></div></aside></div>
+</main>
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <span>MLAtoms · MIT · built from Markdown</span>
+    <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/16-representation/bpe.py">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../index.html">Home</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js?v=c30b083d" defer></script>
+</body>
+</html>
