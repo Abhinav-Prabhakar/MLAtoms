@@ -5,11 +5,11 @@
 Before a model can learn, its input must be a vector — and how you build that vector often matters more than the model. Sparse counting, distributional embeddings, tokenizers, contrastive objectives and ANN indexes all live here.
 
 <!-- catalog:begin -->
-**12 atoms · 60 variants · 0 implemented**
+**12 atoms · 60 variants · 1 implemented**
 
 | Atom | File | Tier | Variants | What it does |
 |:--|:--|:--:|--:|:--|
-| · TF-IDF & BM25 | [`tfidf.py`](tfidf.py) | 1 | 7 | Term weighting and the ranking function that still powers search. |
+| ✓ TF-IDF & BM25 | [`tfidf.py`](tfidf.py) | 1 | 7 | Term weighting and the ranking function that still powers search. |
 | · word2vec | [`word2vec.py`](word2vec.py) | 1 | 6 | Skip-gram/CBOW with negative sampling and subsampling. |
 | · Byte-pair encoding | [`bpe.py`](bpe.py) | 1 | 6 | How text becomes tokens, from merges to unigram models. |
 | · Contrastive learning | [`contrastive.py`](contrastive.py) | 1 | 8 | InfoNCE, SimCLR, MoCo and BYOL objectives. |
