@@ -95,13 +95,13 @@ document length is the row sum:
 
 $$
 L_d = \sum_{t=1}^{V} X_{td}.
-\\qquad (1)$$
+\qquad (1)$$
 
 The document frequency counts documents, not occurrences:
 
 $$
 \mathrm{df}(t) = \left|\{d : X_{td} > 0\}\right|,
-\\qquad (2)$$
+\qquad (2)$$
 
 so a term repeated ten times in one document has \(\mathrm{df}=1\), not ten.
 That distinction is the whole point: repetition inside a document is captured
@@ -113,7 +113,7 @@ The smoothed IDF used by `tfidf` and `sublinear_tf` is
 
 $$
 \mathrm{idf}(t) = \ln\frac{1+N}{1+\mathrm{df}(t)} + 1.
-\\qquad (3)$$
+\qquad (3)$$
 
 Adding one to numerator and denominator is Laplace smoothing of the document
 frequency; the outer \(+1\) guarantees that even a term in every document has
@@ -121,7 +121,7 @@ weight one rather than zero. The classic form used by `ltc` is
 
 $$
 \mathrm{idf}_{\mathrm{ltc}}(t) = \ln\frac{N}{\mathrm{df}(t)},
-\\qquad (4)$$
+\qquad (4)$$
 
 which is zero for a term in every document and largest for a term in only
 one. The BM25 form is
@@ -129,7 +129,7 @@ one. The BM25 form is
 $$
 \mathrm{idf}_{\mathrm{BM25}}(t)
 = \ln\left(1 + \frac{N - \mathrm{df}(t) + 0.5}{\mathrm{df}(t) + 0.5}\right).
-\\qquad (5)$$
+\qquad (5)$$
 
 The \(+0.5\) terms are the Robertson–Spärck Jones correction for unobserved
 relevance; the \(+1\) inside the logarithm keeps the weight non-negative even
@@ -149,13 +149,13 @@ The TF-IDF weight multiplies the two factors:
 
 $$
 w_{td} = X_{td}\,\mathrm{idf}(t).
-\\qquad (6)$$
+\qquad (6)$$
 
 The row is then scaled to unit length:
 
 $$
 \hat{w}_{td} = \frac{w_{td}}{\sqrt{\sum_{t'=1}^{V} w_{t'd}^{2}}}.
-\\qquad (7)$$
+\qquad (7)$$
 
 A query is a short document, weighted by the same rule. Its score against a
 document is the dot product of the two unit vectors, which is their cosine:
@@ -164,7 +164,7 @@ $$
 \mathrm{score}(q,d)
 = \frac{\sum_{t} w_{tq}\,w_{td}}{\|w_q\|\,\|w_d\|}
 = \hat{w}_q \cdot \hat{w}_d.
-\\qquad (8)$$
+\qquad (8)$$
 
 Because both sides carry \(\mathrm{idf}(t)\), a matching term contributes
 \(\mathrm{idf}(t)^2\) to the numerator. That is the standard cosine TF-IDF,
@@ -183,7 +183,7 @@ The logarithm replaces \(X_{td}\) with
 $$
 \mathrm{logtf}(t,d) = 1 + \ln X_{td}
 \quad\text{for } X_{td} > 0,
-\\qquad (9)$$
+\qquad (9)$$
 
 and zero when the term is absent. The \(+1\) makes the first occurrence worth
 one; the second is worth \(1+\ln 2 = 1.693\), the tenth is worth
@@ -204,7 +204,7 @@ weight for a term, assuming no relevance judgements are available, is
 
 $$
 \Delta(t) = \ln\frac{N - \mathrm{df}(t) + 0.5}{\mathrm{df}(t) + 0.5}.
-\\qquad (10)$$
+\qquad (10)$$
 
 This is negative for \(\mathrm{df}(t) > N/2\), which is why practical systems
 use the shifted form (5). The remaining question is how to turn term frequency
@@ -219,7 +219,7 @@ $$
 s(t,d)
 = \frac{X_{td}\,(k_1+1)}
 {X_{td} + k_1\left(1-b+b\,\frac{L_d}{\bar L}\right)},
-\\qquad (11)$$
+\qquad (11)$$
 
 where \(\bar L = \frac{1}{N}\sum_d L_d\) is the mean document length. The
 score of a query is the sum over its terms:
@@ -228,7 +228,7 @@ $$
 \mathrm{score}(q,d)
 = \sum_{t\in q}
 \mathrm{idf}_{\mathrm{BM25}}(t)\, s(t,d).
-\\qquad (12)$$
+\qquad (12)$$
 
 A repeated query term multiplies its contribution, which is why the
 implementation passes raw query counts rather than a binary vector:
@@ -237,13 +237,13 @@ $$
 \mathrm{score}(q,d)
 = \sum_{t\in q}
 \mathrm{qtf}_{tq}\,\mathrm{idf}_{\mathrm{BM25}}(t)\, s(t,d).
-\\qquad (13)$$
+\qquad (13)$$
 
 Two limits explain the parameters. As \(X_{td}\to\infty\),
 
 $$
 s(t,d) \to k_1+1,
-\\qquad (14)$$
+\qquad (14)$$
 
 so no amount of repetition can push a single term past a fixed ceiling. With
 \(b=0\) the denominator loses the length term and long documents are not
@@ -257,7 +257,7 @@ and document 0, \(X_{td}=2\), \(L_d=3\), \(\bar L=8/3\), \(k_1=1.5\),
 
 $$
 2 + 1.5\left(0.25 + 0.75\cdot\frac{3}{8/3}\right) = 3.640625,
-\\qquad (15)$$
+\qquad (15)$$
 
 and the score is \(0.470004\cdot 2\cdot 2.5/3.640625 = 0.645499\). The
 implementation prints this closed form next to the computed value.
@@ -275,7 +275,7 @@ $$
 {X_{td} + k_1\left(1-b+b\,\frac{L_d}{\bar L}\right)}
 + \delta
 \right].
-\\qquad (16)$$
+\qquad (16)$$
 
 The motivation is that a long document with one occurrence of a query term can
 still receive a very small BM25 contribution, because the length denominator
@@ -292,7 +292,7 @@ normalisation. `ltc` is logarithmic TF, IDF, cosine. The weight is
 
 $$
 w_{td} = (1+\ln X_{td})\,\ln\frac{N}{\mathrm{df}(t)}
-\\qquad (17)$$
+\qquad (17)$$
 
 for a present term, followed by the same L2 normalisation as (7). The IDF is
 the classic unsmoothed one, so a term in every document has weight zero. For
@@ -308,7 +308,7 @@ produces a vector \(w_q\in R^{V}\), and the score vector is
 
 $$
 s = W w_q.
-\\qquad (18)$$
+\qquad (18)$$
 
 The top-\(k\) documents are the \(k\) largest entries of \(s\). The
 implementation uses a stable argsort of \(-s\), so ties keep corpus order;

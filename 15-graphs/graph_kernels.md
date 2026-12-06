@@ -96,14 +96,14 @@ vector \(c\in R^N\),
 
 $$
 \sum_{i=1}^{N}\sum_{j=1}^{N} c_i c_j\, k(G_i,G_j) \ge 0.
-\\qquad (1)$$
+\qquad (1)$$
 
 Equivalently, the Gram matrix \(K_{ij}=k(G_i,G_j)\) has no negative
 eigenvalues. If a feature map \(\phi\) exists with
 
 $$
 k(G,G') = \langle \phi(G), \phi(G') \rangle,
-\\qquad (2)$$
+\qquad (2)$$
 
 then (1) follows from \(\|\sum_i c_i\phi(G_i)\|^2\ge 0\). Every kernel in this
 atom either has an explicit feature map or is checked numerically in the
@@ -111,7 +111,7 @@ demo. A non-negative combination of kernels is again a kernel:
 
 $$
 k(G,G') = \sum_{m=1}^{M} w_m\, k_m(G,G'), \quad w_m \ge 0.
-\\qquad (3)$$
+\qquad (3)$$
 
 That closure property is why kernels compose: a node kernel times an edge
 kernel times a walk kernel is still a kernel, and the product of PSD matrices
@@ -127,7 +127,7 @@ $$
 c_v^{(t+1)}
 = \mathrm{HASH}\!\left(c_v^{(t)},\;
 \{c_u^{(t)} : u\in\mathcal{N}(v)\}\right).
-\\qquad (4)$$
+\qquad (4)$$
 
 The braces are a multiset: order is irrelevant, multiplicity is not. After
 each round, record the histogram of colours. The feature vector concatenates
@@ -136,14 +136,14 @@ the histograms of every round:
 $$
 \phi_{\mathrm{WL}}(G)
 = \left(\mathrm{hist}(c^{(0)}), \dots, \mathrm{hist}(c^{(h)})\right),
-\\qquad (5)$$
+\qquad (5)$$
 
 and the kernel is the dot product of two such vectors:
 
 $$
 k_{\mathrm{WL}}(G,G')
 = \sum_{t=0}^{h}\sum_{c} n_t(G,c)\, n_t(G',c),
-\\qquad (6)$$
+\qquad (6)$$
 
 where \(n_t(G,c)\) is the number of nodes of colour \(c\) at round \(t\). The
 kernel is PSD by construction because it is a linear kernel on an explicit
@@ -172,13 +172,13 @@ V_\times = V\times V', \qquad
 ((v,v'),(u,u'))\in E_\times
 \iff
 (v,u)\in E \text{ and } (v',u')\in E'.
-\\qquad (7)$$
+\qquad (7)$$
 
 Its adjacency is the Kronecker product of the two adjacency matrices:
 
 $$
 A_\times = A \otimes A'.
-\\qquad (8)$$
+\qquad (8)$$
 
 A walk of length \(k\) in the product graph is exactly a pair of walks of
 length \(k\), one in each graph, that take the same sequence of steps. The
@@ -189,14 +189,14 @@ k_{\mathrm{RW}}(G,G')
 = \sum_{k=0}^{\infty}\lambda^k\,
 \mathbf{1}^{\top} A_\times^k \mathbf{1}
 = \mathbf{1}^{\top}(I-\lambda A_\times)^{-1}\mathbf{1}.
-\\qquad (9)$$
+\qquad (9)$$
 
 The series converges when the discount is smaller than the inverse spectral
 radius of the product adjacency:
 
 $$
 \lambda\,\rho(A_\times) < 1.
-\\qquad (10)$$
+\qquad (10)$$
 
 The implementation checks (10) for every pair and raises if it fails; near
 the boundary the linear system is ill-conditioned. Node labels enter through
@@ -216,7 +216,7 @@ path:
 
 $$
 d_{ij} = \text{number of edges on a shortest path from } i \text{ to } j.
-\\qquad (11)$$
+\qquad (11)$$
 
 The shortest-path kernel compares every connected unordered pair in the first
 graph with every connected unordered pair in the second:
@@ -226,7 +226,7 @@ k_{\mathrm{SP}}(G,G')
 = \sum_{i<j}\sum_{k<l}
 e^{-\gamma(d_{ij}-d_{kl})^2}\,
 \delta\!\left(\{\ell_i,\ell_j\},\{\ell_k,\ell_l\}\right),
-\\qquad (12)$$
+\qquad (12)$$
 
 where \(\ell_i\) is the label of node \(i\) and \(\delta\) is one when the
 unordered label pairs agree. The exponential is a Gaussian kernel on the
@@ -255,14 +255,14 @@ $$
 \phi_k(G)_c
 = \frac{1}{\binom{n}{k}}
 \#\left\{S\subseteq V : |S|=k,\ \mathrm{canon}(G[S])=c\right\},
-\\qquad (13)$$
+\qquad (13)$$
 
 and the kernel is the linear kernel on those vectors:
 
 $$
 k_{\mathrm{graphlet}}(G,G')
 = \langle \phi_k(G), \phi_k(G') \rangle.
-\\qquad (14)$$
+\qquad (14)$$
 
 The normalisation makes the vector a probability distribution over graphlet
 types, so graphs of different sizes are comparable and the self-kernel is at
@@ -273,7 +273,7 @@ $$
 \mathrm{canon}(A)
 = \min_{\pi\in S_k}
 \mathrm{bits}\!\left(A_{\pi(1)\pi(2)}, \dots, A_{\pi(k-1)\pi(k)}\right).
-\\qquad (15)$$
+\qquad (15)$$
 
 For \(k=3\), the four possible bitstrings are \(000\) (empty), \(001\) (one
 edge), \(011\) (a path of length two), and \(111\) (a triangle). For \(k=4\)
@@ -292,21 +292,21 @@ The classifier is the representer theorem in its simplest form. Minimise
 $$
 \min_{f\in\mathcal{H}}
 \sum_{i=1}^{N}\|f(G_i)-y_i\|^2 + \mu\|f\|_{\mathcal{H}}^2
-\\qquad (16)$$
+\qquad (16)$$
 
 over the reproducing kernel Hilbert space of \(k\). The solution is a finite
 linear combination of kernel evaluations at the training graphs:
 
 $$
 f(G) = \sum_{i=1}^{N}\alpha_i\, k(G,G_i).
-\\qquad (17)$$
+\qquad (17)$$
 
 Substituting (17) into (16) and setting the derivative to zero gives the
 linear system
 
 $$
 \alpha = (K+\mu I)^{-1}Y,
-\\qquad (18)$$
+\qquad (18)$$
 
 where \(K\) is the training Gram matrix and \(Y\) holds the targets. The
 ridge term makes the system positive definite even when \(K\) is singular,
@@ -317,7 +317,7 @@ For multiclass classification the targets are one-hot:
 
 $$
 Y_{ic} = 1 \iff y_i = c.
-\\qquad (19)$$
+\qquad (19)$$
 
 The prediction is the class with the largest score:
 
@@ -325,7 +325,7 @@ $$
 \hat{c}(G)
 = \arg\max_{c}\;
 \sum_{i=1}^{N}\alpha_{ic}\, k(G,G_i).
-\\qquad (20)$$
+\qquad (20)$$
 
 This is kernel ridge regression, not a Gaussian process: there is no
 likelihood and no posterior over functions. The scores are not calibrated

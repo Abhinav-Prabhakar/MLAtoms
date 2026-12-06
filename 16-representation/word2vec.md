@@ -97,7 +97,7 @@ $$
 p(o\mid c)
 = \frac{\exp(u_o^\top v_c)}
 {\sum_{w=1}^{m}\exp(u_w^\top v_c)}.
-\\qquad (1)$$
+\qquad (1)$$
 
 For one observed pair the loss is \(-\log p(o\mid c)\). Writing
 \(p\in R^m\) for the softmax vector and \(e_o\) for the one-hot vector at
@@ -107,12 +107,12 @@ $$
 \frac{\partial L}{\partial v_c}
 = \sum_{w=1}^{m} p(w\mid c)\,u_w - u_o
 = U^\top(p-e_o),
-\\qquad (2)$$
+\qquad (2)$$
 
 $$
 \frac{\partial L}{\partial u_w}
 = \bigl(p(w\mid c) - \mathbf{1}[w=o]\bigr)\,v_c.
-\\qquad (3)$$
+\qquad (3)$$
 
 Equation (2) is the average output vector under the model's prediction minus
 the observed output vector. Equation (3) moves every output vector in
@@ -129,7 +129,7 @@ h = \frac{1}{|C|}\sum_{c\in C} v_c,
 \qquad
 p(o\mid C) = \frac{\exp(u_o^\top h)}
 {\sum_{w=1}^{m}\exp(u_w^\top h)}.
-\\qquad (4)$$
+\qquad (4)$$
 
 The gradient with respect to \(h\) is again \(U^\top(p-e_o)\), and because
 \(h\) is a mean, each context vector receives \(1/|C|\) of that gradient.
@@ -148,7 +148,7 @@ $$
 L
 = -\log\sigma(u_o^\top v_c)
 - \sum_{k=1}^{K}\log\sigma(-u_{n_k}^\top v_c).
-\\qquad (5)$$
+\qquad (5)$$
 
 Let \(g_o=\sigma(u_o^\top v_c)-1\) and \(g_k=\sigma(u_{n_k}^\top v_c)\). The
 gradients are
@@ -160,7 +160,7 @@ $$
 \frac{\partial L}{\partial u_o} = g_o\,v_c,
 \qquad
 \frac{\partial L}{\partial u_{n_k}} = g_k\,v_c.
-\\qquad (6)$$
+\qquad (6)$$
 
 The positive term wants \(u_o^\top v_c\) large; the negative terms want each
 \(u_{n_k}^\top v_c\) small. The logistic loss is a smooth surrogate for the
@@ -171,7 +171,7 @@ Negatives are drawn from the unigram distribution raised to the \(3/4\) power:
 $$
 P_n(w)
 = \frac{f(w)^{3/4}}{\sum_{w'=1}^{m} f(w')^{3/4}}.
-\\qquad (7)$$
+\qquad (7)$$
 
 The exponent flattens the distribution: rare words are sampled more often than
 their raw frequency would suggest, frequent words less often. The word2vec
@@ -193,7 +193,7 @@ p(o\mid c)
 = \prod_{l=1}^{L}
 \sigma(u_{n_l}^\top v_c)^{b_l}
 \bigl(1-\sigma(u_{n_l}^\top v_c)\bigr)^{1-b_l}.
-\\qquad (8)$$
+\qquad (8)$$
 
 The loss is the sum of \(L\) binary cross-entropies:
 
@@ -204,7 +204,7 @@ L
 b_l\log\sigma(z_l) + (1-b_l)\log(1-\sigma(z_l))
 \right],
 \qquad z_l = u_{n_l}^\top v_c.
-\\qquad (9)$$
+\qquad (9)$$
 
 Differentiating each term gives the same factor for every node on the path:
 
@@ -216,7 +216,7 @@ $$
 \qquad
 \frac{\partial L}{\partial u_{n_l}}
 = \bigl(\sigma(z_l)-b_l\bigr)v_c.
-\\qquad (10)$$
+\qquad (10)$$
 
 The distribution sums to one because the tree is a full binary tree and each
 internal node splits its probability mass into \(\sigma\) and \(1-\sigma\). The
@@ -237,7 +237,7 @@ token occurrence with probability \(1-P_{\text{keep}}(w)\), where
 $$
 P_{\text{keep}}(w)
 = \left(\sqrt{\frac{f(w)}{t}} + 1\right)\frac{t}{f(w)},
-\\qquad (11)$$
+\qquad (11)$$
 
 clipped at one, and \(f(w)\) is the token frequency. For a word much rarer than
 the threshold \(t\), the expression exceeds one and the word is always kept; for
@@ -253,7 +253,7 @@ pairs:
 
 $$
 \theta \leftarrow \theta - \eta\,\nabla_\theta L,
-\\qquad (12)$$
+\qquad (12)$$
 
 where \(\theta\) collects the input rows, the output rows, and (for
 hierarchical softmax) the internal-node rows. The implementation shuffles the
@@ -273,7 +273,7 @@ and on the training path. The inspection API therefore ranks by cosine:
 $$
 \cos(v_a,v_b)
 = \frac{v_a^\top v_b}{\|v_a\|\,\|v_b\|}.
-\\qquad (13)$$
+\qquad (13)$$
 
 Cosine removes the radial component and compares directions. It is the usual
 intrinsic evaluation for word embeddings, and it is also the reason
