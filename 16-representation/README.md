@@ -5,7 +5,7 @@
 Before a model can learn, its input must be a vector — and how you build that vector often matters more than the model. Sparse counting, distributional embeddings, tokenizers, contrastive objectives and ANN indexes all live here.
 
 <!-- catalog:begin -->
-**12 atoms · 60 variants · 7 implemented**
+**12 atoms · 60 variants · 8 implemented**
 
 | Atom | File | Tier | Variants | What it does |
 |:--|:--|:--:|--:|:--|
@@ -16,7 +16,7 @@ Before a model can learn, its input must be a vector — and how you build that 
 | ✓ GloVe | [`glove.py`](glove.py) | 2 | 3 | Global co-occurrence factorisation with weighted least squares. |
 | ✓ fastText | [`fasttext.py`](fasttext.py) | 2 | 3 | Subword n-grams for morphology and out-of-vocabulary words. |
 | ✓ Masked modelling | [`masked_modeling.py`](masked_modeling.py) | 2 | 5 | BERT-style MLM and MAE-style reconstruction. |
-| · Sentence embeddings | [`sentence_embeddings.py`](sentence_embeddings.py) | 2 | 6 | Pooling strategies, SBERT training and whitening. |
+| ✓ Sentence embeddings | [`sentence_embeddings.py`](sentence_embeddings.py) | 2 | 6 | Pooling strategies, SBERT training and whitening. |
 | · MinHash & LSH | [`minhash.py`](minhash.py) | 3 | 4 | Jaccard estimation and banded locality-sensitive hashing. |
 | · SimHash | [`simhash.py`](simhash.py) | 3 | 3 | Random-hyperplane hashing and Hamming retrieval. |
 | · Product quantisation | [`product_quantization.py`](product_quantization.py) | 3 | 5 | Codebooks and asymmetric distance computation for ANN search. |
