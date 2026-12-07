@@ -1,0 +1,802 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Masked modelling · MLAtoms</title>
+<meta name="description" content="BERT-style MLM and MAE-style reconstruction. Masked modelling turns an unlabelled sequence into a supervised problem by corrupting it and asking the model to…">
+<meta name="author" content="Abhinav Prabhakar">
+<meta name="generator" content="tools/site.py">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0e10" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://abhinav-prabhakar.github.io/MLAtoms/16-representation/masked_modeling.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="sitemap" href="../sitemap.xml" type="application/xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MLAtoms">
+<meta property="og:title" content="Masked modelling">
+<meta property="og:description" content="BERT-style MLM and MAE-style reconstruction. Masked modelling turns an unlabelled sequence into a supervised problem by corrupting it and asking the model to…">
+<meta property="og:url" content="https://abhinav-prabhakar.github.io/MLAtoms/16-representation/masked_modeling.html">
+<meta property="og:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MLAtoms — the periodic table of machine learning">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Masked modelling">
+<meta name="twitter:description" content="BERT-style MLM and MAE-style reconstruction. Masked modelling turns an unlabelled sequence into a supervised problem by corrupting it and asking the model to…">
+<meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta name="twitter:image:alt" content="The MLAtoms wordmark and tagline">
+<script type="application/ld+json">{"@type": "TechArticle", "headline": "Masked modelling", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/16-representation/masked_modeling.html", "description": "BERT-style MLM and MAE-style reconstruction. Masked modelling turns an unlabelled sequence into a supervised problem by corrupting it and asking the model to\u2026", "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
+<link rel="stylesheet" href="../assets/style.css?v=c30b083d">
+<script>
+  try {
+    var t = localStorage.getItem("mlatoms-theme");
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+<script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]],displayMath:[["\\[","\\]"]] ,tags:"none",processEscapes:true},options:{skipHtmlTags:["script","noscript","style","textarea","pre","code"]},svg:{fontCache:"global"}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+</head>
+<body data-root="../">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="../index.html">
+      <img src="../assets/favicon.svg" alt="" width="22" height="22">
+      <span>MLAtoms</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html#contents" aria-current="page">Chapters</a><a href="../docs/index.html">Docs</a><a href="https://github.com/Abhinav-Prabhakar/MLAtoms">GitHub</a></nav>
+    <button class="icon-btn" type="button" data-search-open aria-label="Search">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg></span>
+      <span class="icon-btn__label">Search</span>
+      <kbd class="search-key">/</kbd>
+    </button>
+    <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg></span>
+    </button>
+  </div>
+</header>
+<dialog class="search" aria-label="Search MLAtoms">
+  <form class="search__form" method="dialog" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>
+    <input type="search" name="q" placeholder="Search atoms, variants, chapters…" autocomplete="off" spellcheck="false" aria-label="Search query">
+    <kbd class="search-key">esc</kbd>
+  </form>
+  <ul class="search__results"></ul>
+  <p class="search__status search__hint">Type to search atoms, variants, chapters and docs.</p>
+</dialog>
+<main id="main" class="shell">
+<div class="layout"><div><div class="prose"><p class="page-meta"><a href="index.html">16 · Representation</a><span class="page-meta__sep">/</span><span class="pill pill--t2">tier 2</span><span class="page-meta__sep">/</span><span>5 variants</span><span class="page-meta__sep">/</span><a href="masked_modeling.py.html">source</a></p><h1>Masked modelling — hide part of the input, predict it back</h1>
+<p>Masked modelling turns an unlabelled sequence into a supervised problem by
+corrupting it and asking the model to undo the corruption. The label is the
+input, so no annotation is needed; the difficulty is choosing a corruption
+that cannot be solved by copying. BERT masks tokens and predicts them from
+both sides. RoBERTa changes the mask every epoch. ELECTRA replaces tokens with
+plausible samples and asks a discriminator to spot the replacements. MAE hides
+most of an image's patches and reconstructs them from the visible ones. A
+denoising autoencoder adds noise instead of hiding anything.</p>
+<p>This atom implements all five behind three classes. <code>MaskedLanguageModel</code>
+covers <code>bert_mlm</code> and <code>roberta</code>; <code>Electra</code> covers <code>electra</code>; <code>MaskedAutoencoder</code>
+covers <code>mae</code> and <code>denoising_ae</code>. The language models share one windowed
+bag-of-context encoder, and the autoencoders share one patch encoder. The
+encoder is deliberately not a Transformer: a full attention stack already has
+its own atom in chapter 12, and the subject here is the masking objective.</p>
+<p>The demo builds a cyclic-shift corpus and a synthetic patch dataset. On the
+corpus, static BERT masks reach 1.000 training accuracy and 0.417 on held-out
+sequences, while dynamic RoBERTa masks reach 0.953 and 0.875. The ELECTRA
+discriminator reaches 0.972 balanced accuracy with recall 1.000 and specificity
+0.944. MAE reconstructs masked patches with MSE 0.0195 against a per-position
+mean baseline of 0.9414, and the denoising autoencoder reduces a noisy input's
+MSE from 0.2484 to 0.0208. The demo also checks the 80/10/10 corruption
+fractions, a sample of analytic gradients against finite differences, determinism,
+and 39 malformed calls.</p>
+<h2 id="intuition">Intuition <a class="header-anchor" href="#intuition">#</a></h2>
+<p>A language model trained on next-token prediction only ever sees the left
+context. A masked model sees both sides at once, which is why BERT's
+representations transfer so well to tasks that need the whole sentence. The
+cost is that the mask token does not exist at fine-tuning time, so the model
+must not become dependent on it.</p>
+<p>Suppose 15% of the tokens are replaced by <code>[MASK]</code> and the model is asked to
+recover them. The task is easy to cheat: if the model only ever sees <code>[MASK]</code>
+during pretraining, it can learn a special &quot;predict the missing word&quot; mode and
+ignore the token at every other position. At fine-tuning there is no <code>[MASK]</code>,
+so that mode is useless. BERT's fix is the 80/10/10 split: 80% of the chosen
+positions become <code>[MASK]</code>, 10% become a random token, and 10% stay unchanged.
+The model cannot tell which positions are the ones being scored, so it must
+keep a good representation of every token.</p>
+<p>Static masks create a second, subtler leak. If the same positions are masked
+every epoch, a small model can memorise the answer for each fixed
+(sequence, position) pair instead of learning the rule. The gradient at a
+masked position always sees the same context, so the loss can go to zero
+without a generalising solution. RoBERTa's dynamic masking resamples the
+positions every epoch, which makes memorisation useless: the model has to
+solve a fresh subset each time. The demo makes the difference visible on a
+tiny corpus: static masks reach 1.000 on the training views and 0.417 on new
+sequences; dynamic masks reach 0.953 and 0.875. The gap is the point.</p>
+<p>ELECTRA changes the question. Instead of asking &quot;what token belongs here?&quot;, it
+asks &quot;was this token replaced?&quot; for every position. The generator is a small
+masked language model; it proposes a replacement at a sampled position, and
+the discriminator sees the resulting sequence and scores all (T) positions.
+A masked language model gets a learning signal from (k) positions per
+sequence; the discriminator gets one from all (T). That density is why
+ELECTRA can match BERT with less compute. The catch is that the generator must
+be weaker than the discriminator: if the generator is perfect, every token is
+original, every label is zero, and the discriminator has nothing to learn.</p>
+<p>MAE inverts the usual autoencoder. A standard autoencoder compresses
+everything and reconstructs everything; the bottleneck is the dimension. MAE
+removes 75% of the patches and shows only the remaining 25% to the encoder.
+The bottleneck is the missing information itself, which is much harder to
+bypass. The decoder is shallow and cheap because the hard work happens in the
+encoder: to reconstruct a masked patch, the encoder must infer the global
+structure from four visible patches. If the encoder saw the masked patches,
+even through a skip connection, the task would collapse to copying.</p>
+<p>A denoising autoencoder is the same idea with a different corruption. Every
+patch is visible, but each is corrupted by Gaussian noise; the model
+reconstructs the clean image. The bottleneck is the noise, and the model
+learns a manifold on which the clean data lies. MAE's masking is a harsher
+corruption than Gaussian noise because the missing patches carry no
+information at all, which is why MAE can use a much larger corruption rate.</p>
+<p>The encoder in this file is a windowed bag of neighbours, not self-attention.
+For position (i) it averages the embeddings of the tokens within two steps
+and adds a position embedding. That is enough to make the cyclic-shift corpus
+learnable, and it keeps the file focused on the objectives. A real system
+would swap in a Transformer; the loss, the corruption policy and the gradient
+checks would not change.</p>
+<h2 id="variants">Variants <a class="header-anchor" href="#variants">#</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">variant</th>
+<th style="text-align:left">corruption</th>
+<th style="text-align:left">scored positions</th>
+<th style="text-align:left">loss</th>
+<th style="text-align:left">encoder sees</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>bert_mlm</code></td>
+<td style="text-align:left">15% masked, 80/10/10</td>
+<td style="text-align:left">masked only</td>
+<td style="text-align:left">token CE</td>
+<td style="text-align:left">corrupted sequence</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>roberta</code></td>
+<td style="text-align:left">same, resampled each epoch</td>
+<td style="text-align:left">masked only</td>
+<td style="text-align:left">token CE</td>
+<td style="text-align:left">corrupted sequence</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>electra</code></td>
+<td style="text-align:left">generator samples</td>
+<td style="text-align:left">all positions</td>
+<td style="text-align:left">weighted BCE</td>
+<td style="text-align:left">replaced sequence</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>mae</code></td>
+<td style="text-align:left">75% of patches hidden</td>
+<td style="text-align:left">hidden patches</td>
+<td style="text-align:left">patch MSE</td>
+<td style="text-align:left">visible patches only</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>denoising_ae</code></td>
+<td style="text-align:left">Gaussian noise</td>
+<td style="text-align:left">all patches</td>
+<td style="text-align:left">patch MSE</td>
+<td style="text-align:left">noisy patches</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong><code>bert_mlm</code></strong> — the original recipe. Masks are sampled once per sequence
+and stored, so every epoch sees the same corrupted input. Pick it when the
+corpus is large enough that mask memorisation is not a concern, or when you
+want the preprocessing cost to be paid once. The demo's static model
+overfits the training views but still recovers 41.7% of tokens on unseen
+sequences, which is better than chance (6.25%) but far from the dynamic
+result.</li>
+<li><strong><code>roberta</code></strong> — the same objective with fresh masks and fresh 80/10/10 draws
+every epoch. Pick it for small corpora, long training runs, or any setting
+where the model has enough capacity to memorise. It costs one mask sample
+per sequence per epoch, which is negligible next to the forward pass. The
+demo's dynamic model reaches 0.875 on held-out sequences.</li>
+<li><strong><code>electra</code></strong> — replaced-token detection. A small generator is trained for
+<code>gen_epochs</code>, frozen, and then used to propose replacements while a wider
+discriminator learns to spot them. Pick it when compute is the constraint:
+the discriminator's loss covers every position, not just the masked ones.
+The generator should be roughly a quarter to a half of the discriminator's
+width; a generator that is too strong makes the task impossible.</li>
+<li><strong><code>mae</code></strong> — masked autoencoding. The encoder sees only the visible patches;
+the decoder reconstructs every position but the loss is applied only to the
+hidden ones. Pick it for images, audio spectrograms, point clouds, or any
+modality where a mask token would be awkward. The 75% ratio is the paper's
+default; it is high enough that interpolation from neighbours cannot solve
+the task.</li>
+<li><strong><code>denoising_ae</code></strong> — the classical denoising objective. Every patch is
+visible but noisy; the model reconstructs the clean image. Pick it when the
+corruption you expect at test time is noise rather than missing data, or as
+a baseline for MAE. It is also the easier optimisation problem: the encoder
+sees all (P) patches, so the gradient is denser.</li>
+</ul>
+<p>All five share the same pattern: corrupt, encode, predict, and apply the loss
+only where the corruption happened. They differ in what is corrupted, what the
+model is asked to output, and how the loss is weighted.</p>
+<h2 id="derivation">Derivation <a class="header-anchor" href="#derivation">#</a></h2>
+<h3 id="the-masked-language-modelling-objective">The masked language modelling objective <a class="header-anchor" href="#the-masked-language-modelling-objective">#</a></h3>
+<p>Let (x=(x_1,\dots,x_T)) be a sequence of token ids from a vocabulary of size
+(V), and let (M\subseteq{1,\dots,T}) be the set of masked positions with
+(|M|=k). The corrupted input is (\tilde{x}). The model assigns a
+probability to every vocabulary item at every masked position, and the loss is
+the mean negative log-likelihood of the true tokens:</p>
+<div class="math block">
+\[\mathcal{L}_{\mathrm{MLM}}(\theta)
+= -\frac{1}{|M|}\sum_{i\in M}
+\log p_\theta(x_i\mid\tilde{x}).
+\qquad (1)\]
+</div>
+<p>The mean, rather than the sum, keeps the gradient scale independent of the
+mask ratio. It also makes the loss comparable across sequences with different
+mask counts. In this implementation (k=\mathrm{round}(0.15,T)), with a minimum
+of one, so a 16-token sequence masks two positions.</p>
+<h3 id="the-corruption-policy">The corruption policy <a class="header-anchor" href="#the-corruption-policy">#</a></h3>
+<p>Each masked position is corrupted independently. Draw
+(u_i\sim\mathrm{Unif}(0,1)) and a random token
+(r_i\sim\mathrm{Unif}(V\setminus{x_i})), then set</p>
+<div class="math block">
+\[\tilde{x}_i=
+\begin{cases}
+m & u_i<0.8,\\
+r_i & 0.8\le u_i<0.9,\\
+x_i & u_i\ge 0.9,
+\end{cases}
+\qquad (2)\]
+</div>
+<p>where (m) is the mask id, a reserved row of the embedding table. The random
+branch samples from (V-1) tokens and skips the original, so the replacement
+is always a genuine alternative. The keep branch leaves the token untouched;
+the model still has to predict it, but it can do so by copying the input. That
+is intentional: the copy path is only 10% of the positions, and it stops the
+model from assuming that every scored position is a mask.</p>
+<p>The three branches are sampled independently per position, so a sequence can
+contain a mixture of masks, random tokens and originals. In the demo, 2,000
+draws give 0.796 mask, 0.102 random and 0.101 keep, which is within sampling
+error of the target.</p>
+<h3 id="the-encoder-and-the-softmax-head">The encoder and the softmax head <a class="header-anchor" href="#the-encoder-and-the-softmax-head">#</a></h3>
+<p>The encoder is a single-layer bag of neighbours. For position (i), let
+(N(i)={j:0&lt;|j-i|\le w}) be the indices within window (w). Then</p>
+<div class="math block">
+\[c_i = E_{x_i}
++ \frac{1}{|N(i)|}\sum_{j\in N(i)} E_{x_j}
++ P_i,
+\qquad
+h_i=\tanh(W_1 c_i+b_1),
+\qquad (3)\]
+</div>
+<p>where (E\in R^{(V+1)\times d}) is the token embedding table (the extra row
+is the mask), (P\in R^{T\times d}) is the position embedding, and
+(W_1\in R^{d\times d}). The context vector is the token itself plus the
+mean of its neighbours plus its position. At the boundaries the neighbour set
+is smaller, so the mean is taken over however many neighbours exist. The mask
+token has its own embedding row, which is how the model represents &quot;something
+was removed here&quot;.</p>
+<p>The output head is untied from the embedding table. A separate matrix
+(W\in R^{d\times V}) and bias (b\in R^{V}) produce logits, and a softmax
+turns them into probabilities:</p>
+<div class="math block">
+\[p_\theta(x_i=v\mid\tilde{x})
+=
+\frac{\exp(h_i^\top W_v+b_v)}
+{\sum_{u=1}^{V}\exp(h_i^\top W_u+b_u)}.
+\qquad (4)\]
+</div>
+<p>Tying the head to the embedding table is common in large models and saves
+(dV) parameters. This implementation leaves them untied because the demo is
+small and the extra capacity makes the optimisation easier to reason about.</p>
+<h3 id="the-gradient">The gradient <a class="header-anchor" href="#the-gradient">#</a></h3>
+<p>Let (z_i=h_i^\top W+b) be the logit vector at position (i) and
+(e_{x_i}) the one-hot vector of the true token. The cross-entropy gradient
+with respect to the logits is the predicted distribution minus the target:</p>
+<div class="math block">
+\[\frac{\partial\mathcal{L}_{\mathrm{MLM}}}{\partial z_i}
+=
+\frac{1}{|M|}
+\left(p_\theta(\cdot\mid\tilde{x})-e_{x_i}\right).
+\qquad (5)\]
+</div>
+<p>The (1/|M|) factor is the mean in equation (1). The gradient reaches the
+encoder only through the masked positions: <code>dc</code> is zero everywhere else in
+the code. That is why the visible positions cost a forward pass but no
+backward pass through the head, and it is the first place a naive
+implementation goes wrong. If you forget the division by (|M|), the
+gradient is (k) times too large and the learning rate that worked for one
+mask ratio fails for another.</p>
+<h3 id="static-versus-dynamic-masks">Static versus dynamic masks <a class="header-anchor" href="#static-versus-dynamic-masks">#</a></h3>
+<p>BERT samples the mask set once, during preprocessing, and stores the corrupted
+sequences. RoBERTa samples a new set every epoch. Formally, for sequence (s)
+and epoch (e),</p>
+<div class="math block">
+\[M_s^{(e)}=
+\begin{cases}
+M_s & \text{static (BERT)},\\
+\sim\mathrm{Unif}\{M\subseteq[T]:|M|=k\} & \text{dynamic (RoBERTa)}.
+\end{cases}
+\qquad (6)\]
+</div>
+<p>where ([T]={1,\dots,T}). With a static mask, the training objective is a
+sum of (|M|) fixed classification problems per sequence. A model with
+enough capacity can lower the loss by storing the answer for each pair
+((s,i)) rather than learning the function that maps context to token. The
+demo makes this concrete: 32 training sequences, two masked positions each,
+64 fixed answers. The static model fits all 64 (training accuracy 1.000) but
+recovers only 41.7% of the tokens when the same sequences are masked
+differently. The dynamic model sees a fresh subset every epoch, cannot
+memorise a fixed answer key, and reaches 87.5% on held-out sequences.</p>
+<p>The cost of dynamic masking is one extra mask sample per sequence per epoch.
+The benefit is that the model cannot distinguish the training distribution
+from the evaluation distribution: both are fresh draws from the same masking
+process.</p>
+<h3 id="electra-replaced-token-detection">ELECTRA: replaced-token detection <a class="header-anchor" href="#electra-replaced-token-detection">#</a></h3>
+<p>ELECTRA trains two models. A generator (G), a small masked language model,
+is trained with equation (1). At each step a set of positions is sampled, the
+generator's input is corrupted with the 80/10/10 policy, and a token
+(\hat{x}_i\sim p_G(\cdot\mid\tilde{x})) is sampled at every selected
+position. The discriminator (D) sees the sequence with those samples in
+place and predicts, for every position, whether the token is original or
+replaced.</p>
+<p>The combined objective is</p>
+<div class="math block">
+\[\min_{G}\ \mathcal{L}_{\mathrm{MLM}}(G)
+\;+\;
+\min_{D}\ \mathrm{E}_{x}\,
+\mathcal{L}_{\mathrm{RTD}}\bigl(D(G(x))\bigr),
+\qquad (7)\]
+</div>
+<p>with the discriminator's loss treated as a constant when differentiating the
+generator. In the paper both models are trained jointly; here the generator is
+trained first and then frozen. That is a deliberate simplification, and it
+also makes the asymmetry explicit: the generator is a proposal mechanism, not
+a competitor.</p>
+<p>The discriminator loss is a weighted binary cross-entropy over all (T)
+positions. Let (y_i=1[\hat{x}_i\ne x_i]) be the replacement label and
+(s_i=h_i^\top w+b) the discriminator score. Then</p>
+<div class="math block">
+\[\mathcal{L}_{\mathrm{RTD}}
+=
+-\sum_{i=1}^{T}
+\frac{w(y_i)}{\sum_{j=1}^{T}w(y_j)}
+\left[
+y_i\log\sigma(s_i)
++(1-y_i)\log(1-\sigma(s_i))
+\right],
+\qquad (8)\]
+</div>
+<p>with (w(y)=1+(\lambda-1)y) and (\lambda=5). The weight compensates for the
+low replacement rate: with two sampled positions out of 16 and a generator
+that is right most of the time, only about 9% of positions are positive. An
+unweighted loss can reach a low value by predicting &quot;original&quot; everywhere.
+The weighted loss makes a positive count five times as much as a negative, and
+the normalisation by the sum of weights keeps the gradient scale stable.</p>
+<p>The demo reports recall on replaced tokens, specificity on originals, and
+their mean. Accuracy alone is misleading here: an all-original classifier
+scores 87.5% accuracy but has zero recall and a balanced accuracy of 0.5. The
+trained discriminator reaches recall 1.000 and specificity 0.944, for a
+balanced accuracy of 0.972.</p>
+<h3 id="mae-masked-autoencoding">MAE: masked autoencoding <a class="header-anchor" href="#mae-masked-autoencoding">#</a></h3>
+<p>An image is a set of (P) patches, each a vector in (R^{d_p}). A subset
+(V\subseteq{1,\dots,P}) is visible and the rest, (M), is hidden. The
+encoder sees only the visible patches and pools them into one latent vector:</p>
+<div class="math block">
+\[z=\frac{1}{|V|}\sum_{i\in V}\tanh(W_e x_i+b_e).
+\qquad (9)\]
+</div>
+<p>The mean pool is the simplest function that is invariant to the order of the
+visible patches. It is also the first place information is lost: the encoder
+does not record which patches were visible, only their average. The decoder
+gets the latent back at every position, concatenated with a learned position
+embedding (p_i):</p>
+<div class="math block">
+\[\hat{x}_i
+=
+W_2\tanh\left(
+W_1\begin{bmatrix}z\\ p_i\end{bmatrix}+b_1
+\right)+b_2.
+\qquad (10)\]
+</div>
+<p>The position embedding tells the decoder which patch it is reconstructing, but
+not which patches the encoder saw. That asymmetry is deliberate: the latent
+must carry the global structure, and the decoder cannot recover the missing
+patches by looking at them.</p>
+<p>The loss is applied only to the hidden patches:</p>
+<div class="math block">
+\[\mathcal{L}_{\mathrm{MAE}}
+=
+\frac{1}{|M|\,d_p}
+\sum_{i\in M}\lVert\hat{x}_i-x_i\rVert_2^2.
+\qquad (11)\]
+</div>
+<p>The (1/(|M|d_p)) normalisation makes the loss the mean squared error per
+coordinate over the hidden set, independent of the mask ratio. MAE uses a 75%
+mask ratio by default: four visible patches out of sixteen. The paper's
+ablation finds that a high ratio is what forces the encoder to reason globally
+rather than interpolate from nearby patches; at a low ratio the task is close
+to copying.</p>
+<h3 id="denoising-autoencoders">Denoising autoencoders <a class="header-anchor" href="#denoising-autoencoders">#</a></h3>
+<p>A denoising autoencoder keeps every patch but corrupts each one with Gaussian
+noise. With (\epsilon_i\sim N(0,I)) and noise scale (\sigma),</p>
+<div class="math block">
+\[\mathcal{L}_{\mathrm{DAE}}
+=
+\mathrm{E}_{x}\,\mathrm{E}_{\epsilon}
+\left[
+\frac{1}{P d_p}
+\sum_{i=1}^{P}
+\lVert f(x_i+\sigma\epsilon_i)-x_i\rVert_2^2
+\right].
+\qquad (12)\]
+</div>
+<p>The model is asked to recover the clean patch from a noisy one. The noise
+forces the encoder to learn a manifold on which the clean data lies: directions
+off the manifold are the ones the noise excites, and the reconstruction
+projects them back. Unlike MAE, the encoder sees every patch, so the gradient
+is denser and the optimisation is easier. The demo uses (\sigma=0.5) at
+evaluation and (\sigma=0.4) during training, which keeps the test noise
+slightly outside the training distribution.</p>
+<h3 id="the-reconstruction-gradient">The reconstruction gradient <a class="header-anchor" href="#the-reconstruction-gradient">#</a></h3>
+<p>For the MAE loss in equation (11), the gradient with respect to a
+reconstruction is</p>
+<div class="math block">
+\[\frac{\partial\mathcal{L}_{\mathrm{MAE}}}{\partial\hat{x}_i}
+=
+\frac{2}{|M|d_p}\left(\hat{x}_i-x_i\right).
+\qquad (13)\]
+</div>
+<p>The factor two comes from differentiating the square; the denominator is the
+number of coordinates in the masked set, not the whole image. In the code this
+is the line <code>2.0 * difference / difference.size</code>, where <code>difference</code> already
+contains only the target patches. The gradient then flows through the decoder,
+through the mean pool, and into the encoder. The mean pool's derivative is a
+sum over the decoder positions followed by a division by (|V|); the code
+does the sum in <code>d_latent</code> and the division in <code>d_hidden</code>.</p>
+<h2 id="code-walkthrough">Code walkthrough <a class="header-anchor" href="#code-walkthrough">#</a></h2>
+<p>The file has three layers: the corruption helpers, the language-model
+encoders, and the patch autoencoder. Read it in that order.</p>
+<h3 id="the-corruption-policy-1">The corruption policy <a class="header-anchor" href="#the-corruption-policy-1">#</a></h3>
+<p><code>_corrupt</code> is the entry point for every language-model variant. It takes a
+sequence, the chosen positions and an RNG, and returns a corrupted copy plus
+one label per position.</p>
+<pre class="highlight"><code>    <span class="n">corrupted</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">sequence</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
+    <span class="n">kinds</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">position</span> <span class="ow">in</span> <span class="n">positions</span><span class="p">:</span>
+        <span class="n">draw</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">random</span><span class="p">()</span>
+        <span class="k">if</span> <span class="n">draw</span> <span class="o">&lt;</span> <span class="mf">0.8</span><span class="p">:</span>
+            <span class="n">corrupted</span><span class="p">[</span><span class="n">position</span><span class="p">]</span> <span class="o">=</span> <span class="n">mask_id</span>
+            <span class="n">kinds</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"mask"</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="n">draw</span> <span class="o">&lt;</span> <span class="mf">0.9</span><span class="p">:</span>
+            <span class="n">replacement</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">integers</span><span class="p">(</span><span class="n">vocab</span> <span class="o">-</span> <span class="mi">1</span><span class="p">))</span>
+            <span class="k">if</span> <span class="n">replacement</span> <span class="o">&gt;=</span> <span class="n">sequence</span><span class="p">[</span><span class="n">position</span><span class="p">]:</span>
+                <span class="n">replacement</span> <span class="o">+=</span> <span class="mi">1</span>
+            <span class="n">corrupted</span><span class="p">[</span><span class="n">position</span><span class="p">]</span> <span class="o">=</span> <span class="n">replacement</span>
+            <span class="n">kinds</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"random"</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">kinds</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="s2">"keep"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">corrupted</span><span class="p">,</span> <span class="n">kinds</span>
+</code></pre>
+<p>The non-obvious line is <code>if replacement &gt;= sequence[position]</code>. Sampling
+uniformly from (V-1) and then skipping the original is the
+standard way to draw from (V\setminus{x_i}) without a rejection loop. If
+you sample from (V) and allow the original, the random branch sometimes
+produces an unchanged token, which silently turns 10% of the random draws into
+keep draws and weakens the corruption.</p>
+<h3 id="static-and-dynamic-masks">Static and dynamic masks <a class="header-anchor" href="#static-and-dynamic-masks">#</a></h3>
+<p><code>MaskedLanguageModel.fit</code> is the only place where the two variants diverge.
+The static branch builds every view once, stores it in <code>self.static_view</code>, and
+reuses it for all epochs.</p>
+<pre class="highlight"><code>        <span class="k">else</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">static_view</span> <span class="o">=</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">make_view</span><span class="p">(</span><span class="n">sequence</span><span class="p">)</span>
+                                <span class="k">for</span> <span class="n">sequence</span> <span class="ow">in</span> <span class="n">sequences</span><span class="p">]</span>
+            <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">epochs</span><span class="p">):</span>
+                <span class="n">total</span> <span class="o">=</span> <span class="mf">0.0</span>
+                <span class="k">for</span> <span class="n">sequence</span><span class="p">,</span> <span class="n">view</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">sequences</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">static_view</span><span class="p">,</span>
+                                          <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+                    <span class="n">positions</span><span class="p">,</span> <span class="n">corrupted</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">view</span>
+                    <span class="n">total</span> <span class="o">+=</span> <span class="bp">self</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="n">sequence</span><span class="p">,</span> <span class="n">positions</span><span class="p">,</span> <span class="n">corrupted</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">loss_</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">total</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">sequences</span><span class="p">))</span>
+</code></pre>
+<p>The dynamic branch, immediately above it in the file, calls <code>make_view</code> inside
+the epoch loop instead. That is the whole difference between BERT and RoBERTa
+masking: one call site moved by three lines. The <code>strict=True</code> on <code>zip</code> is not
+decoration; it turns a length mismatch into an exception instead of silently
+dropping the tail of the corpus.</p>
+<h3 id="the-masked-cross-entropy-gradient">The masked cross-entropy gradient <a class="header-anchor" href="#the-masked-cross-entropy-gradient">#</a></h3>
+<p><code>_masked_grads</code> is shared by the masked language model and the ELECTRA
+generator. The generator is simply a narrower model trained for fewer epochs.</p>
+<pre class="highlight"><code>    <span class="n">dlogits</span> <span class="o">=</span> <span class="n">probabilities</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+    <span class="n">dlogits</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">positions</span><span class="p">)),</span> <span class="n">target</span><span class="p">]</span> <span class="o">-=</span> <span class="mf">1.0</span>
+    <span class="n">dlogits</span> <span class="o">/=</span> <span class="nb">len</span><span class="p">(</span><span class="n">positions</span><span class="p">)</span>
+    <span class="n">dc</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">c</span><span class="p">)</span>
+    <span class="n">dc</span><span class="p">[</span><span class="n">positions</span><span class="p">]</span> <span class="o">=</span> <span class="n">dlogits</span> <span class="o">@</span> <span class="n">W2</span><span class="o">.</span><span class="n">T</span>
+    <span class="n">grads</span> <span class="o">=</span> <span class="n">encoder</span><span class="o">.</span><span class="n">backward</span><span class="p">(</span><span class="n">dc</span><span class="p">,</span> <span class="n">corrupted</span><span class="p">,</span> <span class="n">c</span><span class="p">,</span> <span class="n">hidden</span><span class="p">)</span>
+    <span class="n">grads</span><span class="p">[</span><span class="s2">"W2"</span><span class="p">]</span> <span class="o">=</span> <span class="n">hidden</span><span class="p">[</span><span class="n">positions</span><span class="p">]</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">dlogits</span>
+    <span class="n">grads</span><span class="p">[</span><span class="s2">"b2"</span><span class="p">]</span> <span class="o">=</span> <span class="n">dlogits</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">loss</span><span class="p">,</span> <span class="n">grads</span>
+</code></pre>
+<p><code>dlogits</code> starts as the predicted distribution, subtracts one from the true
+class, and divides by the number of masked positions. The scatter into <code>dc</code> is
+sparse: only the masked rows receive a gradient. This is the code form of
+equation (5), and the division is the code form of the mean in equation (1).</p>
+<h3 id="the-discriminator">The discriminator <a class="header-anchor" href="#the-discriminator">#</a></h3>
+<p>The discriminator's loss is the weighted BCE of equation (8). The weight and
+the normalisation are the two lines that matter.</p>
+<pre class="highlight"><code>        <span class="n">weights</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">+</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">pos_weight</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">)</span> <span class="o">*</span> <span class="n">labels</span>
+        <span class="n">bce</span> <span class="o">=</span> <span class="o">-</span><span class="p">(</span><span class="n">labels</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">probabilities</span> <span class="o">+</span> <span class="mf">1e-12</span><span class="p">)</span>
+                <span class="o">+</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">labels</span><span class="p">)</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">probabilities</span> <span class="o">+</span> <span class="mf">1e-12</span><span class="p">))</span>
+        <span class="n">loss</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">weights</span> <span class="o">*</span> <span class="n">bce</span><span class="p">)</span> <span class="o">/</span> <span class="n">weights</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span>
+
+        <span class="n">dlogits</span> <span class="o">=</span> <span class="p">(</span><span class="n">probabilities</span> <span class="o">-</span> <span class="n">labels</span><span class="p">)</span> <span class="o">*</span> <span class="n">weights</span> <span class="o">/</span> <span class="n">weights</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+</code></pre>
+<p>The denominator is <code>weights.sum()</code>, not <code>len(labels)</code>. That makes the loss a
+weighted mean, and it makes the gradient scale independent of how many
+positions happen to be positive in a batch. If you divide by the number of
+positions instead, a batch with many replacements produces a much larger
+gradient than a batch with few, and the learning rate becomes a function of
+the generator's accuracy.</p>
+<h3 id="freezing-the-generator">Freezing the generator <a class="header-anchor" href="#freezing-the-generator">#</a></h3>
+<p><code>Electra.fit</code> is two loops with no shared state except the RNG. The first loop
+trains the generator; the second trains the discriminator and never touches
+the generator's parameters.</p>
+<pre class="highlight"><code>        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">gen_epochs</span><span class="p">):</span>
+            <span class="n">total</span> <span class="o">=</span> <span class="mf">0.0</span>
+            <span class="k">for</span> <span class="n">sequence</span> <span class="ow">in</span> <span class="n">sequences</span><span class="p">:</span>
+                <span class="n">total</span> <span class="o">+=</span> <span class="bp">self</span><span class="o">.</span><span class="n">generator</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="n">sequence</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_positions</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">rng</span><span class="p">),</span>
+                                             <span class="bp">self</span><span class="o">.</span><span class="n">rng</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">gen_loss_</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">total</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">sequences</span><span class="p">))</span>
+
+        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">disc_epochs</span><span class="p">):</span>
+            <span class="n">total</span> <span class="o">=</span> <span class="mf">0.0</span>
+            <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">rng</span><span class="o">.</span><span class="n">permutation</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">sequences</span><span class="p">)):</span>
+                <span class="n">replaced</span><span class="p">,</span> <span class="n">labels</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_detect_view</span><span class="p">(</span><span class="n">sequences</span><span class="p">[</span><span class="n">index</span><span class="p">],</span>
+                                                     <span class="bp">self</span><span class="o">.</span><span class="n">rng</span><span class="p">)</span>
+                <span class="n">total</span> <span class="o">+=</span> <span class="bp">self</span><span class="o">.</span><span class="n">discriminator</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="n">replaced</span><span class="p">,</span> <span class="n">labels</span><span class="p">)</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">positions_</span> <span class="o">+=</span> <span class="bp">self</span><span class="o">.</span><span class="n">length</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">replaced_</span> <span class="o">+=</span> <span class="nb">int</span><span class="p">(</span><span class="n">labels</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">disc_loss_</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">total</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">sequences</span><span class="p">))</span>
+</code></pre>
+<p>The freeze is the absence of a call: after the first loop ends, nothing calls
+<code>self.generator.step</code> again. The 20 generator epochs are deliberately short.
+A generator trained to convergence would sample the original token almost
+every time, the positive rate would collapse, and the discriminator would have
+almost no positives to learn from.</p>
+<h3 id="building-a-detection-view">Building a detection view <a class="header-anchor" href="#building-a-detection-view">#</a></h3>
+<p><code>_detect_view</code> turns a clean sequence into a discriminator input and a label
+vector. The label is a comparison, not the generator's internal 80/10/10
+choice.</p>
+<pre class="highlight"><code>        <span class="n">replaced</span> <span class="o">=</span> <span class="n">corrupted</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="n">labels</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">length</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">row</span><span class="p">,</span> <span class="n">position</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">positions</span><span class="p">):</span>
+            <span class="n">token</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">vocab</span><span class="p">,</span> <span class="n">p</span><span class="o">=</span><span class="n">distributions</span><span class="p">[</span><span class="n">row</span><span class="p">]))</span>
+            <span class="n">replaced</span><span class="p">[</span><span class="n">position</span><span class="p">]</span> <span class="o">=</span> <span class="n">token</span>
+            <span class="n">labels</span><span class="p">[</span><span class="n">position</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">token</span> <span class="o">!=</span> <span class="n">sequence</span><span class="p">[</span><span class="n">position</span><span class="p">])</span>
+        <span class="k">return</span> <span class="n">replaced</span><span class="p">,</span> <span class="n">labels</span>
+</code></pre>
+<p>If the generator samples the original token, the label is zero and the token
+stays in place. That is correct: the discriminator should see original tokens
+as negatives even when they were selected for replacement. The 80/10/10
+corruption is only used to build the generator's input; the discriminator
+always sees sampled vocabulary items, never the mask token.</p>
+<h3 id="the-mae-encoder-and-decoder">The MAE encoder and decoder <a class="header-anchor" href="#the-mae-encoder-and-decoder">#</a></h3>
+<p><code>MaskedAutoencoder.encode</code> is the whole architecture in five lines. The
+encoder projects the visible patches and averages them; the decoder broadcasts
+the latent to every position and concatenates the position embeddings.</p>
+<pre class="highlight"><code>        <span class="n">hidden</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">tanh</span><span class="p">(</span><span class="n">image</span><span class="p">[</span><span class="n">visible</span><span class="p">]</span> <span class="o">@</span> <span class="bp">self</span><span class="o">.</span><span class="n">We</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">be</span><span class="p">)</span>
+        <span class="n">latent</span> <span class="o">=</span> <span class="n">hidden</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+        <span class="n">decoder_in</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span>
+            <span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">tile</span><span class="p">(</span><span class="n">latent</span><span class="p">,</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">patches</span><span class="p">,</span> <span class="mi">1</span><span class="p">)),</span> <span class="bp">self</span><span class="o">.</span><span class="n">P</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">decoder_hidden</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">tanh</span><span class="p">(</span><span class="n">decoder_in</span> <span class="o">@</span> <span class="bp">self</span><span class="o">.</span><span class="n">W1</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">b1</span><span class="p">)</span>
+        <span class="n">reconstruction</span> <span class="o">=</span> <span class="n">decoder_hidden</span> <span class="o">@</span> <span class="bp">self</span><span class="o">.</span><span class="n">W2</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">b2</span>
+</code></pre>
+<p><code>image[visible]</code> is the line that makes the task hard. The encoder never sees
+the masked patches, so it cannot copy them; the only route to the loss is
+through the global structure that the visible patches reveal. <code>np.tile</code>
+repeats the same latent for all (P) decoder positions; the position
+embedding is what lets one shared decoder produce different outputs at
+different positions.</p>
+<h3 id="the-mean-pool-gradient">The mean-pool gradient <a class="header-anchor" href="#the-mean-pool-gradient">#</a></h3>
+<p>The decoder produces a reconstruction at every position, but only the target
+positions contribute to the loss. The gradient through the mean pool is the
+sum over decoder positions followed by the division by the number of visible
+patches.</p>
+<pre class="highlight"><code>        <span class="n">d_decoder_in</span> <span class="o">=</span> <span class="n">d_decoder</span> <span class="o">@</span> <span class="bp">self</span><span class="o">.</span><span class="n">W1</span><span class="o">.</span><span class="n">T</span>
+        <span class="n">d_latent</span> <span class="o">=</span> <span class="n">d_decoder_in</span><span class="p">[:,</span> <span class="p">:</span><span class="bp">self</span><span class="o">.</span><span class="n">dim</span><span class="p">]</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+        <span class="n">dP</span> <span class="o">=</span> <span class="n">d_decoder_in</span><span class="p">[:,</span> <span class="bp">self</span><span class="o">.</span><span class="n">dim</span><span class="p">:]</span>
+
+        <span class="n">d_hidden</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">tile</span><span class="p">(</span><span class="n">d_latent</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">visible</span><span class="p">),</span> <span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">visible</span><span class="p">),</span> <span class="mi">1</span><span class="p">))</span>
+</code></pre>
+<p>The sum in <code>d_latent</code> collects the gradient from all (P) decoder positions,
+including the ones that were not in the loss; those rows of <code>d_decoder</code> are
+zero, so they contribute nothing. The division by <code>len(visible)</code> is the
+derivative of the mean. If you forget it, the encoder receives (|V|) times
+too much gradient and the encoder and decoder learn at different rates.</p>
+<h3 id="the-synthetic-patches">The synthetic patches <a class="header-anchor" href="#the-synthetic-patches">#</a></h3>
+<p><code>_patch_images</code> builds data with a known low-dimensional structure. Every
+patch is a per-position base plus a shared linear mixing of a two-dimensional
+latent.</p>
+<pre class="highlight"><code>    <span class="n">latent</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="n">count</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
+    <span class="n">mixing</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">scale</span><span class="o">=</span><span class="mf">1.0</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mf">2.0</span><span class="p">),</span> <span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="n">patch_dim</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
+    <span class="n">base</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">scale</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="n">patches</span><span class="p">,</span> <span class="n">patch_dim</span><span class="p">))</span>
+    <span class="n">images</span> <span class="o">=</span> <span class="n">base</span><span class="p">[</span><span class="kc">None</span><span class="p">]</span> <span class="o">+</span> <span class="p">(</span><span class="n">latent</span> <span class="o">@</span> <span class="n">mixing</span><span class="o">.</span><span class="n">T</span><span class="p">)[:,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">:]</span>
+    <span class="n">images</span> <span class="o">+=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">scale</span><span class="o">=</span><span class="mf">0.02</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">images</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">images</span>
+</code></pre>
+<p>The same <code>mixing</code> is used at every position, which is what makes the masked
+patches predictable from any four visible ones: four patches give sixteen
+equations for two unknowns. If each position had its own mixing matrix, the
+linear decoder would need position-dependent weights and the task would be
+much harder. The per-position <code>base</code> is what makes the mean baseline strong;
+without it, a model could beat the baseline by predicting zero.</p>
+<h3 id="the-claim-in-one-place">The claim in one place <a class="header-anchor" href="#the-claim-in-one-place">#</a></h3>
+<p>The demo's central comparison is three assertions. The static model fits its
+stored views exactly and fails on fresh ones; the dynamic model does not.</p>
+<pre class="highlight"><code>    <span class="k">assert</span> <span class="n">static_train</span> <span class="o">==</span> <span class="mf">1.0</span>
+    <span class="k">assert</span> <span class="n">static_test</span> <span class="o">&lt;</span> <span class="mf">0.7</span>
+    <span class="k">assert</span> <span class="n">dynamic_train</span> <span class="o">&gt;</span> <span class="mf">0.85</span> <span class="ow">and</span> <span class="n">dynamic_test</span> <span class="o">&gt;</span> <span class="mf">0.85</span>
+</code></pre>
+<p><code>static_train</code> is measured on <code>static.static_view</code>, the exact corrupted inputs
+used during training, which is why it can reach 1.0. <code>static_test</code> uses fresh
+views of the same sequences, which is the fair test of the rule. The dynamic
+model is evaluated on fresh views for both train and test, because it never
+saw a fixed view in the first place.</p>
+<h2 id="complexity">Complexity <a class="header-anchor" href="#complexity">#</a></h2>
+<p>Let (T) be the sequence length, (V) the vocabulary size, (d) the model
+width, (w) the window radius, (k) the number of masked positions per
+sequence, (n) the number of sequences and (E) the number of epochs.</p>
+<p>For the masked language model, the parameters are the token table
+((V+1)d), the position table (Td), the encoder (d^2+d), and the head
+(dV+V). The total is (O(d(V+T+d))). A forward pass costs
+(O(Twd+Td^2+kdV)): the neighbour mean is (O(Twd)), the encoder matrix is
+(O(Td^2)), and the head is evaluated only at the (k) masked positions.
+The backward pass is the same order. Training is
+(O(En(Twd+Td^2+kdV))), and memory is (O(Td+d^2+dV)) per sequence.</p>
+<p>ELECTRA pays for two encoders. With generator width (d_g) and discriminator
+width (d_d), the parameters are
+(O(d_g(V+T+d_g)+d_d(V+T+d_d))), and the discriminator's head is evaluated at
+all (T) positions, not just (k). That is the trade: the discriminator
+scores every position while the MLM scores only the masked ones, so it
+produces about (T/k) times as many labels per sequence. With (V=d) the
+two heads cost roughly the same, but the discriminator's labels are noisier
+because they depend on the generator. The demo therefore trains the
+discriminator for 400 epochs and the generator for 20.</p>
+<p>For the autoencoders, let (P) be the number of patches, (d_p) the patch
+dimension, (d) the latent width, (e) the decoder width and (q) the
+position-embedding dimension. The parameters are
+(O(d_p d+Pq+e(d+q+d_p))). The MAE forward pass is
+(O(|V|d_p d+Pe(d+q+d_p))): the encoder touches only the visible patches, while
+the decoder touches all (P). The DAE forward pass replaces (|V|) with
+(P), so it is more expensive per image but gets a gradient from every patch.
+Each autoencoder run has 1,140 parameters and 7,680 updates; each MLM run has
+1,072 parameters and 9,600 updates (the demo runs two); ELECTRA has 1,297
+parameters and 13,440 updates.</p>
+<p>For the language models the encoder matrix multiply dominates, not the
+embedding lookup. The windowed neighbour mean is linear in (w), which is why
+a larger window is cheap here but quadratic in a full attention layer. For the
+autoencoders the decoder is the larger term: it touches all (P) positions
+while the encoder touches only the visible ones. The head is the term that
+grows with the vocabulary: (kdV) for the MLM, (Td_d) for the
+discriminator, and no vocabulary at all for the autoencoders.</p>
+<h2 id="failure-modes">Failure modes <a class="header-anchor" href="#failure-modes">#</a></h2>
+<ol>
+<li>
+<p><strong>Mask leakage.</strong> If the encoder can see the token it is asked to predict,
+the loss collapses and the representation is useless. The common version is
+a skip connection from the input to the decoder, or a &quot;denoising&quot;
+autoencoder that receives the clean image as a second input. The diagnostic
+is suspiciously fast convergence to near-zero loss. In this file the
+guarantee is structural: <code>image[visible]</code> never touches the hidden patches,
+and the MLM receives the mask id, not the original id.</p>
+</li>
+<li>
+<p><strong>Static masks on a small corpus.</strong> The model memorises the answer key and
+the training loss goes to zero while held-out accuracy stays low. The demo
+shows the extreme case: 1.000 training accuracy, 0.417 on fresh masks. The
+diagnostic is the gap between accuracy on the stored views and accuracy on
+fresh views; if it is large, switch to <code>roberta</code> or add data. A static mask
+is not wrong in itself, but it needs a corpus large enough that the model
+cannot store the answers.</p>
+</li>
+<li>
+<p><strong>A generator that is too good.</strong> In ELECTRA, a generator trained to
+convergence produces the original token almost every time. The positive
+rate falls, the discriminator sees mostly negatives, and recall collapses
+even though accuracy looks high. The diagnostic is to report recall and
+specificity separately, not just accuracy. The demo freezes the generator
+after 20 epochs and reports a 0.089 replacement rate; a generator trained
+for 40 epochs in the same setup produced a lower rate and weaker recall.</p>
+</li>
+<li>
+<p><strong>Reconstruction without a bottleneck.</strong> If the decoder can see the masked
+patches, or if the latent is as wide as the input, the autoencoder learns
+the identity and the loss says nothing about the representation. The
+diagnostic is to probe the latent: train a linear classifier on frozen
+features and compare with a random encoder. Reconstruction loss alone is
+not evidence of a useful representation.</p>
+</li>
+<li>
+<p><strong>A strong mean baseline.</strong> When the data has a large per-position mean,
+predicting the mean gets a respectable loss without learning anything about
+the latent. The demo's baseline is 0.9414, and a model that only learns the
+mean would look like it is working. The diagnostic is the ratio to the
+baseline, not the raw loss; the demo requires a tenfold improvement.</p>
+</li>
+<li>
+<p><strong>Class imbalance in replaced-token detection.</strong> With two sampled positions
+out of sixteen and a competent generator, positives are rare. An
+all-original classifier reaches 87.5% accuracy with zero recall. Accuracy
+is the wrong metric; balanced accuracy, or recall at a fixed specificity,
+is the right one.</p>
+</li>
+</ol>
+<h2 id="applications">Applications <a class="header-anchor" href="#applications">#</a></h2>
+<ul>
+<li><strong>BERT and RoBERTa pretraining.</strong> The standard recipe for transfer learning
+on text: pretrain with a masked objective, then fine-tune on the downstream
+task without the mask token. RoBERTa's dynamic masking is the better default
+for small corpora and long training runs. The encoder in this file is a
+stand-in; production systems use a Transformer with self-attention.</li>
+<li><strong>ELECTRA for compute-limited pretraining.</strong> The discriminator's dense
+signal makes it a strong choice when you can afford a smaller model but not
+a long training run. The generator/discriminator asymmetry is the knob:
+shrink the generator until the replacement rate is in the range where the
+discriminator can learn.</li>
+<li><strong>MAE for vision and other patch modalities.</strong> ViT pretraining, audio
+spectrograms, point clouds, and any setting where a mask token would be
+awkward. The 75% ratio and the asymmetric encoder/decoder are the parts to
+keep; the patch size and decoder depth are the parts to tune.</li>
+<li><strong>Denoising autoencoders for signal recovery.</strong> When the corruption is noise
+rather than missing data, a DAE is the natural objective. It is also a
+useful baseline for MAE: if a DAE with the same capacity matches MAE on the
+downstream probe, the masking is not buying anything.</li>
+<li><strong>Where it is a trap.</strong> Small corpora with static masks, decoders that can
+see the answer, and tasks where the corruption destroys the signal you need
+(for example, masking the one token that determines the label). Masked
+modelling is a pretraining objective, not a substitute for labels when the
+labels are cheap.</li>
+</ul>
+<h2 id="references">References <a class="header-anchor" href="#references">#</a></h2>
+<ul>
+<li>Devlin, Chang, Lee and Toutanova (2019), <em>BERT: Pre-training of Deep
+Bidirectional Transformers for Language Understanding</em>. The source of the
+80/10/10 policy and the masked language modelling objective.</li>
+<li>Liu et al. (2019), <em>RoBERTa: A Robustly Optimized BERT Pretraining
+Approach</em>. Dynamic masking, longer training, and the argument against
+next-sentence prediction.</li>
+<li>Clark, Luong, Le and Manning (2020), <em>ELECTRA: Pre-training Text Encoders as
+Discriminators Rather Than Generators</em>. Replaced-token detection and the
+generator/discriminator asymmetry.</li>
+<li>He et al. (2022), <em>Masked Autoencoders Are Scalable Vision Learners</em>. The
+75% mask ratio and the asymmetric encoder/decoder.</li>
+<li>Vincent, Larochelle, Bengio and Manzagol (2008), <em>Extracting and Composing
+Robust Features with Denoising Autoencoders</em>. The denoising objective and
+the manifold argument.</li>
+<li>Rogers, Kovaleva and Rumshisky (2020), <em>A Primer in BERTology: What We Know
+About How BERT Works</em>. The survey to read after the five papers above.</li>
+</ul>
+</div><nav class="pager" aria-label="Pagination"><a class="prev" href="fasttext.html"><small>Previous</small><span>fastText</span></a><a class="next" href="../17-recommender/index.html"><small>Next</small><span>17 · Recommenders &amp; ranking</span></a></nav></div><aside class="layout__rail" aria-label="Section"><div class="rail-inner"><p class="rail-title">16 · Representation</p><ul class="rail-list"><li><a href="tfidf.html"><span class="tick">✓</span><span>TF-IDF &amp; BM25</span></a></li><li><a href="word2vec.html"><span class="tick">✓</span><span>word2vec</span></a></li><li><a href="bpe.html"><span class="tick">✓</span><span>Byte-pair encoding</span></a></li><li><a href="contrastive.html"><span class="tick">✓</span><span>Contrastive learning</span></a></li><li><a href="glove.html"><span class="tick">✓</span><span>GloVe</span></a></li><li><a href="fasttext.html"><span class="tick">✓</span><span>fastText</span></a></li><li><a href="masked_modeling.html" aria-current="page"><span class="tick">✓</span><span>Masked modelling</span></a></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Sentence embeddings</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>MinHash &amp; LSH</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>SimHash</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Product quantisation</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Contrastive predictive coding</span></span></li></ul><div class="rail-sub"><p class="rail-title">Chapters</p><ul class="rail-list"><li><a href="../15-graphs/index.html"><span class="jump">← 15 · Graphs</span></a></li><li><a href="../17-recommender/index.html"><span class="jump">17 · Recommenders &amp; ranking&nbsp;→</span></a></li></ul></div><div class="rail-sub rail-toc"><p class="rail-title">On this page</p><ul class="rail-list"><li class="lvl2"><a href="#intuition">Intuition</a></li><li class="lvl2"><a href="#variants">Variants</a></li><li class="lvl2"><a href="#derivation">Derivation</a></li><li class="lvl3"><a href="#the-masked-language-modelling-objective">The masked language modelling objective</a></li><li class="lvl3"><a href="#the-corruption-policy">The corruption policy</a></li><li class="lvl3"><a href="#the-encoder-and-the-softmax-head">The encoder and the softmax head</a></li><li class="lvl3"><a href="#the-gradient">The gradient</a></li><li class="lvl3"><a href="#static-versus-dynamic-masks">Static versus dynamic masks</a></li><li class="lvl3"><a href="#electra-replaced-token-detection">ELECTRA: replaced-token detection</a></li><li class="lvl3"><a href="#mae-masked-autoencoding">MAE: masked autoencoding</a></li><li class="lvl3"><a href="#denoising-autoencoders">Denoising autoencoders</a></li><li class="lvl3"><a href="#the-reconstruction-gradient">The reconstruction gradient</a></li><li class="lvl2"><a href="#code-walkthrough">Code walkthrough</a></li><li class="lvl3"><a href="#the-corruption-policy-1">The corruption policy</a></li><li class="lvl3"><a href="#static-and-dynamic-masks">Static and dynamic masks</a></li><li class="lvl3"><a href="#the-masked-cross-entropy-gradient">The masked cross-entropy gradient</a></li><li class="lvl3"><a href="#the-discriminator">The discriminator</a></li><li class="lvl3"><a href="#freezing-the-generator">Freezing the generator</a></li><li class="lvl3"><a href="#building-a-detection-view">Building a detection view</a></li><li class="lvl3"><a href="#the-mae-encoder-and-decoder">The MAE encoder and decoder</a></li><li class="lvl3"><a href="#the-mean-pool-gradient">The mean-pool gradient</a></li><li class="lvl3"><a href="#the-synthetic-patches">The synthetic patches</a></li><li class="lvl3"><a href="#the-claim-in-one-place">The claim in one place</a></li><li class="lvl2"><a href="#complexity">Complexity</a></li></ul></div></div></aside></div>
+</main>
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <span>MLAtoms · MIT · built from Markdown</span>
+    <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/16-representation/masked_modeling.md">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../index.html">Home</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js?v=c30b083d" defer></script>
+</body>
+</html>
