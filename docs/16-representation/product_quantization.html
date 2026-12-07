@@ -1,0 +1,706 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Product quantisation · MLAtoms</title>
+<meta name="description" content="Codebooks and asymmetric distance computation for ANN search. Product quantisation turns a vector into a short sequence of integers. The vector is split into…">
+<meta name="author" content="Abhinav Prabhakar">
+<meta name="generator" content="tools/site.py">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0e10" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://abhinav-prabhakar.github.io/MLAtoms/16-representation/product_quantization.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="sitemap" href="../sitemap.xml" type="application/xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MLAtoms">
+<meta property="og:title" content="Product quantisation">
+<meta property="og:description" content="Codebooks and asymmetric distance computation for ANN search. Product quantisation turns a vector into a short sequence of integers. The vector is split into…">
+<meta property="og:url" content="https://abhinav-prabhakar.github.io/MLAtoms/16-representation/product_quantization.html">
+<meta property="og:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MLAtoms — the periodic table of machine learning">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Product quantisation">
+<meta name="twitter:description" content="Codebooks and asymmetric distance computation for ANN search. Product quantisation turns a vector into a short sequence of integers. The vector is split into…">
+<meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta name="twitter:image:alt" content="The MLAtoms wordmark and tagline">
+<script type="application/ld+json">{"@type": "TechArticle", "headline": "Product quantisation", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/16-representation/product_quantization.html", "description": "Codebooks and asymmetric distance computation for ANN search. Product quantisation turns a vector into a short sequence of integers. The vector is split into\u2026", "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
+<link rel="stylesheet" href="../assets/style.css?v=c30b083d">
+<script>
+  try {
+    var t = localStorage.getItem("mlatoms-theme");
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+<script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]],displayMath:[["\\[","\\]"]] ,tags:"none",processEscapes:true},options:{skipHtmlTags:["script","noscript","style","textarea","pre","code"]},svg:{fontCache:"global"}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+</head>
+<body data-root="../">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="../index.html">
+      <img src="../assets/favicon.svg" alt="" width="22" height="22">
+      <span>MLAtoms</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html#contents" aria-current="page">Chapters</a><a href="../docs/index.html">Docs</a><a href="https://github.com/Abhinav-Prabhakar/MLAtoms">GitHub</a></nav>
+    <button class="icon-btn" type="button" data-search-open aria-label="Search">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg></span>
+      <span class="icon-btn__label">Search</span>
+      <kbd class="search-key">/</kbd>
+    </button>
+    <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg></span>
+    </button>
+  </div>
+</header>
+<dialog class="search" aria-label="Search MLAtoms">
+  <form class="search__form" method="dialog" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>
+    <input type="search" name="q" placeholder="Search atoms, variants, chapters…" autocomplete="off" spellcheck="false" aria-label="Search query">
+    <kbd class="search-key">esc</kbd>
+  </form>
+  <ul class="search__results"></ul>
+  <p class="search__status search__hint">Type to search atoms, variants, chapters and docs.</p>
+</dialog>
+<main id="main" class="shell">
+<div class="layout"><div><div class="prose"><p class="page-meta"><a href="index.html">16 · Representation</a><span class="page-meta__sep">/</span><span class="pill pill--t3">tier 3</span><span class="page-meta__sep">/</span><span>5 variants</span><span class="page-meta__sep">/</span><a href="product_quantization.py.html">source</a></p><h1>Product quantisation — codebooks, ADC and inverted files</h1>
+<p>Product quantisation turns a vector into a short sequence of integers. The
+vector is split into subspaces, each subspace gets a small codebook trained by
+k-means, and every vector is stored as the index of its nearest centroid in
+each codebook. A 16-dimensional float32 vector is 512 bits; four subspaces
+with 32 centroids each give 20 bits, a 25.6:1 reduction. The reconstruction
+error is a knob that trades memory for recall.</p>
+<p>This atom implements five variants. <code>pq</code> is the explicit
+reconstruct-and-compare baseline. <code>adc</code> computes the same distances through
+lookup tables, one table per subspace. <code>symmetric</code> also encodes the query and
+uses a table of centroid-to-centroid distances. <code>opq</code> learns an orthogonal
+rotation before splitting so that the subspaces carry more balanced variance.
+<code>ivf_pq</code> adds a coarse quantiser and stores PQ codes for residuals inside
+inverted lists.</p>
+<p>The demo uses 240 synthetic vectors in 16 dimensions, built from four latent
+factors with decaying scale, and 60 held-out queries. Four subspaces of four
+dimensions with 32 centroids per subspace give 20-bit codes. Reconstruction
+RMSE is 3.63 against a root-mean-square vector norm of 11.96, and recall@10 is
+0.748. ADC reproduces the reconstructed distances with mean absolute gap
+2.1e-14 and returns exactly the same neighbours. Encoding the query as well
+shifts squared distances by 46.0 on average and drops recall to 0.625. OPQ
+lowers RMSE to 2.54 and raises recall to 0.810. IVF-PQ with eight coarse lists
+probes 14.6% of the database at one list and reaches recall 0.628; probing all
+eight lists reaches 0.847. All 28 malformed calls are refused.</p>
+<h2 id="intuition">Intuition <a class="header-anchor" href="#intuition">#</a></h2>
+<p>A codebook is a shared vocabulary of typical blocks. If a vector has 16
+coordinates, split it into four blocks of four. For each block, learn 32
+prototypes from the training set. To encode a new vector, replace each block
+by the index of its nearest prototype. The vector becomes four integers, each
+in the range 0 to 31, and the decoder concatenates the chosen prototypes. This
+is vector quantisation applied independently to pieces of the vector, hence
+product quantisation: the product of the four codebooks is a codebook of
+(32^4=1{,}048{,}576) centroids, but it is never enumerated.</p>
+<p>The reason to split is cost. A single codebook with 32 centroids in 16
+dimensions would be very coarse: 32 prototypes cannot cover 16 dimensions
+well. A codebook with a million centroids would fit better but cost a million
+distance computations per vector. Four codebooks of 32 give a million
+effective centroids from 128 stored centroids and four codes per vector. The
+catch is the independence assumption: each block is encoded without seeing the
+others, so the effective codebook is a product set, not an arbitrary one.
+Correlated blocks waste code capacity. OPQ addresses that by rotating the
+vector first.</p>
+<p>Distances have two flavours. In asymmetric distance computation the query
+stays exact and only the database vectors are encoded. For each subspace,
+compute the distance from the query block to all 32 centroids once, then sum
+four table entries per database code. In symmetric distance computation the
+query is encoded too, so both sides are centroids and a precomputed
+centroid-to-centroid table is enough. Symmetric is cheaper per comparison and
+slightly less accurate, because the query has already lost information before
+the comparison starts.</p>
+<p>The inverted file adds a second level. A coarse quantiser with a few hundred
+centroids partitions the database; each vector is assigned to one list, and
+PQ encodes the residual from the coarse centroid. A query visits only the
+<code>nprobe</code> nearest lists. The coarse centroid removes the global part of the
+vector, so the residual is easier to quantise, and the list structure turns a
+full scan into a scan of a fraction of the data. Recall depends on both the PQ
+code and the number of lists probed; those are separate budgets.</p>
+<p>Reconstruction error and retrieval recall are not the same thing. A codebook
+that minimises squared reconstruction error may still reorder near neighbours,
+especially when the data is anisotropic. The demo reports both because a low
+RMSE helps but is not sufficient. It also reports the fraction of the
+database actually scanned, because that is the cost that IVF is buying.</p>
+<h2 id="variants">Variants <a class="header-anchor" href="#variants">#</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">variant</th>
+<th style="text-align:left">query</th>
+<th style="text-align:left">score</th>
+<th style="text-align:left">strength</th>
+<th style="text-align:left">weakness</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>pq</code></td>
+<td style="text-align:left">raw</td>
+<td style="text-align:left">squared L2 reconstruction</td>
+<td style="text-align:left">simple, exact baseline</td>
+<td style="text-align:left">decodes every code</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>adc</code></td>
+<td style="text-align:left">raw</td>
+<td style="text-align:left">squared table L2</td>
+<td style="text-align:left">fast per comparison</td>
+<td style="text-align:left">one table per query</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>symmetric</code></td>
+<td style="text-align:left">encoded</td>
+<td style="text-align:left">squared L2</td>
+<td style="text-align:left">cheapest per comparison</td>
+<td style="text-align:left">extra query error</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>opq</code></td>
+<td style="text-align:left">raw</td>
+<td style="text-align:left">squared table L2 after rotation</td>
+<td style="text-align:left">better subspaces</td>
+<td style="text-align:left">rotation training</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>ivf_pq</code></td>
+<td style="text-align:left">raw</td>
+<td style="text-align:left">squared residual table L2</td>
+<td style="text-align:left">scans a fraction</td>
+<td style="text-align:left">list imbalance</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>
+<p><strong><code>pq</code></strong> — train one codebook per subspace, encode, and reconstruct each
+database vector before computing squared Euclidean distance to the raw
+query. This is the most literal form of the method and the reference that
+the ADC path must reproduce. It costs a full decode and a dense distance
+for every comparison, so it is a teaching baseline rather than a production
+search path.</p>
+</li>
+<li>
+<p><strong><code>adc</code></strong> — keep the raw query, precompute (M) tables of (K) squared
+distances each, and sum one entry per subspace for every database code. The
+distances are identical to <code>pq</code> up to floating-point rounding, as the demo
+checks, but the query work is (M K d) instead of a decode of every
+database vector. This is the default way to score PQ codes.</p>
+</li>
+<li>
+<p><strong><code>symmetric</code></strong> — encode the query with the same codebooks and compare
+codeword to codeword. The centroid-to-centroid tables are built once at fit
+time, so each comparison is (M) lookups and no query-to-centroid work.
+The price is query quantisation error: two different queries that fall into
+the same cell become indistinguishable.</p>
+</li>
+<li>
+<p><strong><code>opq</code></strong> — learn an orthogonal rotation (R), then run ordinary PQ on
+(xR). The rotation is trained by alternating between fitting the PQ
+codebooks on the rotated data and solving a Procrustes problem for the
+rotation that best matches the reconstruction. Distances are unchanged by
+an orthogonal transform, so search stays in the rotated space and decoding
+applies (R^\top).</p>
+</li>
+<li>
+<p><strong><code>ivf_pq</code></strong> — train a coarse k-means quantiser, assign every vector to its
+nearest coarse centroid, and fit PQ on the residuals. The stored code
+carries the list id and the residual code. A query ranks the coarse
+centroids, probes <code>nprobe</code> lists, and runs ADC on the query residual
+(q-g_\ell) for each probed list.</p>
+</li>
+</ul>
+<p>All variants share <code>fit</code>, <code>encode</code>, <code>decode</code>, <code>reconstruct</code>, <code>distance</code> and
+<code>search</code>. The codes are integers; <code>encode</code> returns an <code>(n, M)</code> matrix, or an
+<code>(n, M+1)</code> matrix for <code>ivf_pq</code> with the coarse list in column zero.</p>
+<h2 id="derivation">Derivation <a class="header-anchor" href="#derivation">#</a></h2>
+<h3 id="the-quantisation-objective">The quantisation objective <a class="header-anchor" href="#the-quantisation-objective">#</a></h3>
+<p>Write (x\in R^D), split it into (M) contiguous blocks
+(x_1,\dots,x_M) of dimension (d=D/M), and let codebook (m) contain
+centroids (c_{m,1},\dots,c_{m,K}\in R^d). The encoder chooses</p>
+<div class="math block">
+\[c_m(x)=\mathrm{arg\,min}_{j}\lVert x_m-c_{m,j}\rVert^2,
+\qquad (1)\]
+</div>
+<p>and the reconstruction is (\hat x=(c_1(x),\dots,c_M(x))). The training
+objective is mean squared reconstruction error:</p>
+<div class="math block">
+\[L(C)=\frac{1}{n}\sum_{i=1}^{n}\lVert x_i-\hat x_i\rVert^2
+=\frac{1}{n}\sum_{i=1}^{n}\sum_{m=1}^{M}
+\min_{j}\lVert x_{i,m}-c_{m,j}\rVert^2.
+\qquad (2)\]
+</div>
+<p>The inner minimum over (j) is independent in each block, and the sum over
+blocks separates. Therefore the problem is exactly (M) independent k-means
+problems:</p>
+<div class="math block">
+\[\min_{C_1,\dots,C_M}L(C)
+=\sum_{m=1}^{M}\min_{C_m}\frac{1}{n}\sum_{i=1}^{n}
+\min_{j}\lVert x_{i,m}-c_{m,j}\rVert^2.
+\qquad (3)\]
+</div>
+<p>Each k-means problem is solved by Lloyd's algorithm. Assign every training
+block to its nearest centroid, then move each centroid to the mean of its
+members:</p>
+<div class="math block">
+\[c_{m,j}=\frac{1}{\lvert S_{m,j}\rvert}\sum_{i\in S_{m,j}}x_{i,m}.
+\qquad (4)\]
+</div>
+<p>The two steps never increase the objective, and the algorithm stops at a local
+optimum. The implementation uses k-means++ seeding: the first centroid is a
+random row, and each subsequent centroid is sampled with probability
+proportional to its squared distance from the nearest chosen centroid. That
+spreads the initial centres and makes the result less dependent on a single
+random row. Empty clusters keep their previous centroid rather than moving to
+an arbitrary point.</p>
+<h3 id="code-rate-and-compression">Code rate and compression <a class="header-anchor" href="#code-rate-and-compression">#</a></h3>
+<p>With (K) a power of two, one code needs (\log_2 K) bits and a vector needs
+(M\log_2 K) bits. Against single-precision storage,</p>
+<div class="math block">
+\[\text{bits}=M\log_2 K,
+\qquad
+\text{ratio}=\frac{32D}{M\log_2 K}.
+\qquad (5)\]
+</div>
+<p>The demo has (D=16), (M=4), (K=32), so a code is 20 bits and the ratio
+is 25.6. The effective codebook has (K^M=32^4=1{,}048{,}576) entries, but
+only (M K=128) centroids are stored. This exponential product is the reason
+PQ is useful: the code length grows linearly in (M), while the effective
+number of cells grows exponentially.</p>
+<h3 id="asymmetric-distance-computation">Asymmetric distance computation <a class="header-anchor" href="#asymmetric-distance-computation">#</a></h3>
+<p>Let (q) be a raw query and let (z=(z_1,\dots,z_M)) be the code of a
+database vector (\hat x). Squared Euclidean distance decomposes by block:</p>
+<div class="math block">
+\[\lVert q-\hat x\rVert^2
+=\sum_{m=1}^{M}\lVert q_m-c_{m,z_m}\rVert^2.
+\qquad (6)\]
+</div>
+<p>For each subspace, precompute</p>
+<div class="math block">
+\[T_m[j]=\lVert q_m-c_{m,j}\rVert^2,
+\qquad
+\text{cost}=O(MKd+nM),
+\qquad (7)\]
+</div>
+<p>where the first term builds the (M) tables and the second sums (M)
+entries for each of (n) codes. The table does not depend on the database, so
+one query pays it once. This is ADC: the query is asymmetric in the sense
+that it is not quantised, while the database side is.</p>
+<h3 id="symmetric-distance-computation">Symmetric distance computation <a class="header-anchor" href="#symmetric-distance-computation">#</a></h3>
+<p>If the query is encoded to (\bar z=(\bar z_1,\dots,\bar z_M)), the score
+becomes</p>
+<div class="math block">
+\[\lVert\hat q-\hat x\rVert^2
+=\sum_{m=1}^{M}\lVert c_{m,\bar z_m}-c_{m,z_m}\rVert^2.
+\qquad (8)\]
+</div>
+<p>The centroid-to-centroid table (S_m[j,l]=\lVert c_{m,j}-c_{m,l}\rVert^2)
+is built once from the codebooks, at cost (O(MK^2d)). A query then costs
+(O(M)) lookups. The error relative to ADC is controlled by the query
+quantisation error. The reverse triangle inequality gives</p>
+<div class="math block">
+\[\left\lvert\lVert q-\hat x\rVert-\lVert\hat q-\hat x\rVert\right\rvert
+\le\lVert q-\hat q\rVert,
+\qquad (9)\]
+</div>
+<p>so a query far from its codeword can change the ranking. The demo's mean
+absolute shift of 46.0 is in squared distance, where the typical squared norm
+is around 143; the shift is large enough to cost about twelve points of
+recall@10.</p>
+<h3 id="optimised-product-quantisation">Optimised product quantisation <a class="header-anchor" href="#optimised-product-quantisation">#</a></h3>
+<p>OPQ looks for an orthogonal (R) that makes the product codebooks fit
+better:</p>
+<div class="math block">
+\[\min_{R\in O(D)}\sum_{i=1}^{n}
+\lVert x_iR-\hat y_i(R)\rVert^2,
+\qquad y_i=x_iR,
+\qquad (10)\]
+</div>
+<p>where (\hat y_i(R)) is the PQ reconstruction of the rotated vector. The
+problem is solved by alternating two steps. With (R) fixed, train ordinary
+PQ on the rotated data and encode it. With the codes fixed, let (\hat Y) be
+the matrix of reconstructions and solve</p>
+<div class="math block">
+\[\min_{R^\top R=I}\lVert XR-\hat Y\rVert_F^2.
+\qquad (11)\]
+</div>
+<p>Write the cross-covariance as (A=X^\top\hat Y=U\Sigma V^\top). The
+objective is (\lVert X\rVert_F^2+\lVert\hat Y\rVert_F^2-2,\mathrm{tr}(R^\top A)),
+and the trace is maximised by (R=UV^\top). That is the orthogonal Procrustes
+solution. The implementation starts from a random orthogonal matrix and runs
+three such alternations, then refits the codebooks on the final rotation.</p>
+<p>Because (R) is orthogonal, (\lVert xR-yR\rVert=\lVert x-y\rVert). Search
+can therefore stay in the rotated space; only <code>decode</code> has to multiply by
+(R^\top) to return to the original coordinates. The demo checks both the
+orthogonality of (R) and the invariance of pairwise distances.</p>
+<h3 id="inverted-files-and-residuals">Inverted files and residuals <a class="header-anchor" href="#inverted-files-and-residuals">#</a></h3>
+<p>IVF-PQ adds a coarse quantiser with (L) centroids (g_1,\dots,g_L). Each
+database vector is assigned to (a(x)=\mathrm{arg,min}<em>\ell\lVert x-g</em>\ell\rVert^2)
+and stored as the residual (r(x)=x-g_{a(x)}). PQ now encodes residuals, so
+the reconstruction is (g_{a(x)}+\hat r(x)). For a query (q) and a probed
+list (\ell),</p>
+<div class="math block">
+\[\lVert q-(g_\ell+\hat r)\rVert^2
+=\lVert(q-g_\ell)-\hat r\rVert^2.
+\qquad (12)\]
+</div>
+<p>The right-hand side is exactly ADC applied to the residual query
+(q-g_\ell), with the same codebooks. The list id is part of the stored code,
+which is why <code>encode</code> returns (M+1) integers for this variant.</p>
+<p>If the coarse lists are balanced and a query probes (p) of (L) lists, the
+fraction of the database scanned is approximately</p>
+<div class="math block">
+\[\frac{1}{n}\sum_{\ell\in P(q)}\lvert S_\ell\rvert\approx\frac{p}{L},
+\qquad (13)\]
+</div>
+<p>where (S_\ell) is the set of codes in list (\ell) and (P(q)) is the set
+of probed lists. The demo's eight lists and one probe scan 14.6% on average, a
+little above (1/8=12.5%) because the lists are not perfectly balanced.
+Probing all eight lists scans everything and reproduces the dense IVF ranking
+exactly.</p>
+<h3 id="measuring-retrieval">Measuring retrieval <a class="header-anchor" href="#measuring-retrieval">#</a></h3>
+<p>For a query (q) with exact top-(k) set (T_k(q)), the recall of a
+returned set (S_k(q)) is</p>
+<div class="math block">
+\[\mathrm{recall}_k(q)=\frac{1}{k}\sum_{i=1}^{k}
+\mathbf{1}[y_i\in S_k(q)],
+\qquad y_i\in T_k(q).
+\qquad (14)\]
+</div>
+<p>The demo averages this over 60 queries. A recall of 0.748 means that, on
+average, 7.48 of the ten true neighbours are found. Recall is not the same as
+reconstruction error: an encoding can have low RMSE and still swap the order
+of close neighbours, and a higher-rate code can have worse recall on a
+particular query distribution. Both numbers belong in a report.</p>
+<h2 id="code-walkthrough">Code walkthrough <a class="header-anchor" href="#code-walkthrough">#</a></h2>
+<p>The file contains a k-means helper and one class with five branches. All
+variants share the codebook layout <code>(M, K, d)</code>, the integer code interface and
+the <code>distance</code>/<code>search</code> pair. The branch is selected once in <code>__init__</code> and
+then only changes how training, query preparation and scoring work.</p>
+<h3 id="k-means-seeding">k-means seeding <a class="header-anchor" href="#k-means-seeding">#</a></h3>
+<p><code>_kmeans</code> starts with k-means++ rather than uniform random rows.</p>
+<pre class="highlight"><code>    <span class="n">centers</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">integers</span><span class="p">(</span><span class="n">n</span><span class="p">))]</span>
+    <span class="n">closest</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">((</span><span class="n">data</span> <span class="o">-</span> <span class="n">centers</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">**</span> <span class="mi">2</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">k</span><span class="p">):</span>
+        <span class="n">total</span> <span class="o">=</span> <span class="n">closest</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+        <span class="n">weights</span> <span class="o">=</span> <span class="n">closest</span> <span class="o">/</span> <span class="n">total</span> <span class="k">if</span> <span class="n">total</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="n">n</span><span class="p">)</span>
+        <span class="n">centers</span><span class="p">[</span><span class="n">index</span><span class="p">]</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">p</span><span class="o">=</span><span class="n">weights</span><span class="p">))]</span>
+        <span class="n">distance</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">((</span><span class="n">data</span> <span class="o">-</span> <span class="n">centers</span><span class="p">[</span><span class="n">index</span><span class="p">])</span> <span class="o">**</span> <span class="mi">2</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="n">closest</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">minimum</span><span class="p">(</span><span class="n">closest</span><span class="p">,</span> <span class="n">distance</span><span class="p">)</span>
+</code></pre>
+<p><code>closest</code> is the squared distance from each row to the nearest centre chosen
+so far. Sampling proportionally to it favours rows that are far from the
+current centres, which spreads the initial codebook over the data. The
+fallback to a uniform distribution handles duplicate rows, where every
+remaining distance can be zero. The generator is seeded from
+<code>[self.seed, stage, sub]</code>, so each subspace and each OPQ iteration gets an
+independent but reproducible stream.</p>
+<h3 id="lloyd-updates">Lloyd updates <a class="header-anchor" href="#lloyd-updates">#</a></h3>
+<p>The assignment and update loop is deliberately small.</p>
+<pre class="highlight"><code>    <span class="n">labels</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int64</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">iterations</span><span class="p">):</span>
+        <span class="n">assignment</span> <span class="o">=</span> <span class="n">_sqdist</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">centers</span><span class="p">)</span><span class="o">.</span><span class="n">argmin</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">array_equal</span><span class="p">(</span><span class="n">assignment</span><span class="p">,</span> <span class="n">labels</span><span class="p">):</span>
+            <span class="k">break</span>
+        <span class="n">labels</span> <span class="o">=</span> <span class="n">assignment</span>
+        <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">k</span><span class="p">):</span>
+            <span class="n">members</span> <span class="o">=</span> <span class="n">data</span><span class="p">[</span><span class="n">labels</span> <span class="o">==</span> <span class="n">index</span><span class="p">]</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">members</span><span class="p">):</span>
+                <span class="n">centers</span><span class="p">[</span><span class="n">index</span><span class="p">]</span> <span class="o">=</span> <span class="n">members</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+</code></pre>
+<p>The loop stops when the assignment stops changing. That is stronger than a
+threshold on the objective and avoids a tolerance to tune. Empty clusters keep
+their old centre. That is deterministic, but it can leave a wasted centroid; a
+production implementation usually reseeds an empty cluster at the farthest
+point instead.</p>
+<h3 id="one-codebook-per-subspace">One codebook per subspace <a class="header-anchor" href="#one-codebook-per-subspace">#</a></h3>
+<p><code>_fit_codebooks</code> is the bridge between the vector layout and k-means.</p>
+<pre class="highlight"><code>        <span class="n">codebooks</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="n">m</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">codebook_size</span><span class="p">,</span> <span class="n">d</span><span class="p">))</span>
+        <span class="k">for</span> <span class="n">sub</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">m</span><span class="p">):</span>
+            <span class="n">part</span> <span class="o">=</span> <span class="n">vectors</span><span class="p">[:,</span> <span class="n">sub</span> <span class="o">*</span> <span class="n">d</span><span class="p">:(</span><span class="n">sub</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="n">d</span><span class="p">]</span>
+            <span class="n">codebooks</span><span class="p">[</span><span class="n">sub</span><span class="p">]</span> <span class="o">=</span> <span class="n">_kmeans</span><span class="p">(</span>
+                <span class="n">part</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">codebook_size</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">iterations</span><span class="p">,</span>
+                <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">seed</span><span class="p">,</span> <span class="n">stage</span><span class="p">,</span> <span class="n">sub</span><span class="p">])</span>
+        <span class="k">return</span> <span class="n">codebooks</span>
+</code></pre>
+<p>The slice is contiguous, which matches the derivation and makes the code easy
+to inspect. A different split, such as interleaved coordinates, would be a
+different quantiser; the class deliberately fixes the simple one. <code>stage</code>
+separates the seeds used during OPQ alternations from the final fit, so each
+iteration and the final fit get independent codebook streams.</p>
+<h3 id="encoding-and-the-ivf-split">Encoding and the IVF split <a class="header-anchor" href="#encoding-and-the-ivf-split">#</a></h3>
+<p><code>encode</code> has one branch for the residual variant.</p>
+<pre class="highlight"><code>        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"ivf_pq"</span><span class="p">:</span>
+            <span class="n">assignment</span> <span class="o">=</span> <span class="n">_sqdist</span><span class="p">(</span><span class="n">array</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">coarse_</span><span class="p">)</span><span class="o">.</span><span class="n">argmin</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+            <span class="n">residuals</span> <span class="o">=</span> <span class="n">array</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">coarse_</span><span class="p">[</span><span class="n">assignment</span><span class="p">]</span>
+            <span class="n">codes</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_encode_with</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">codebooks_</span><span class="p">,</span> <span class="n">residuals</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">column_stack</span><span class="p">([</span><span class="n">assignment</span><span class="p">,</span> <span class="n">codes</span><span class="p">])</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_encode_with</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">codebooks_</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rotated</span><span class="p">(</span><span class="n">array</span><span class="p">))</span>
+</code></pre>
+<p>For IVF, the coarse assignment is computed first, the residual is encoded,
+and the two are stacked into one integer row. For OPQ, <code>_rotated</code> applies the
+learned rotation before the ordinary subspace encoding. The other variants
+pass the vector through unchanged. The code width is therefore <code>M</code> everywhere
+except <code>ivf_pq</code>, where it is <code>M+1</code>; <code>_check_codes</code> enforces that difference.</p>
+<h3 id="adc-tables">ADC tables <a class="header-anchor" href="#adc-tables">#</a></h3>
+<p><code>_adc_tables</code> is the hot loop of asymmetric search.</p>
+<pre class="highlight"><code>        <span class="n">tables</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">queries</span><span class="p">),</span> <span class="n">m</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">codebook_size</span><span class="p">))</span>
+        <span class="k">for</span> <span class="n">sub</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">m</span><span class="p">):</span>
+            <span class="n">part</span> <span class="o">=</span> <span class="n">queries</span><span class="p">[:,</span> <span class="n">sub</span> <span class="o">*</span> <span class="n">d</span><span class="p">:(</span><span class="n">sub</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="n">d</span><span class="p">]</span>
+            <span class="n">tables</span><span class="p">[:,</span> <span class="n">sub</span><span class="p">]</span> <span class="o">=</span> <span class="n">_sqdist</span><span class="p">(</span><span class="n">part</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">codebooks_</span><span class="p">[</span><span class="n">sub</span><span class="p">])</span>
+        <span class="k">return</span> <span class="n">tables</span>
+</code></pre>
+<p>The result has one row per query, one plane per subspace and one column per
+centroid. A distance is then a sum of (M) indexed entries. The function does
+not allocate a database-sized matrix itself; the current <code>search</code> still calls
+<code>distance</code>, so it does allocate one. A production path can avoid that matrix
+by keeping a running top-(k) while it streams the lookups.</p>
+<h3 id="four-scoring-paths">Four scoring paths <a class="header-anchor" href="#four-scoring-paths">#</a></h3>
+<p><code>distance</code> is where the variants diverge.</p>
+<pre class="highlight"><code>        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"pq"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">_sqdist</span><span class="p">(</span><span class="n">queries</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">codes</span><span class="p">))</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"ivf_pq"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ivf_distances</span><span class="p">(</span><span class="n">queries</span><span class="p">,</span> <span class="n">codes</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"symmetric"</span><span class="p">:</span>
+            <span class="n">query_codes</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="n">queries</span><span class="p">)</span>
+            <span class="n">distances</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">queries</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">codes</span><span class="p">)))</span>
+            <span class="k">for</span> <span class="n">sub</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">subspaces</span><span class="p">):</span>
+                <span class="n">table</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">centroid_distances_</span><span class="p">[</span><span class="n">sub</span><span class="p">][</span><span class="n">query_codes</span><span class="p">[:,</span> <span class="n">sub</span><span class="p">]]</span>
+                <span class="n">distances</span> <span class="o">+=</span> <span class="n">table</span><span class="p">[:,</span> <span class="n">codes</span><span class="p">[:,</span> <span class="n">sub</span><span class="p">]]</span>
+            <span class="k">return</span> <span class="n">distances</span>
+</code></pre>
+<p>The <code>pq</code> branch is intentionally literal: decode the codes, then compute
+squared distances to the raw queries. The <code>ivf_pq</code> branch uses the residual
+table described in equation (12). The <code>symmetric</code> branch encodes the query and
+indexes a precomputed centroid-to-centroid table. The remaining <code>adc</code> and
+<code>opq</code> paths fall through to the asymmetric table code, with <code>opq</code> rotating the
+queries first. Keeping <code>pq</code> separate is what makes the equivalence assertion
+meaningful: the table path is checked against an independent reconstruction.</p>
+<h3 id="learning-the-rotation">Learning the rotation <a class="header-anchor" href="#learning-the-rotation">#</a></h3>
+<p>OPQ is a small alternating loop around the codebook fitter.</p>
+<pre class="highlight"><code>        <span class="n">rotation</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">qr</span><span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">standard_normal</span><span class="p">(</span>
+            <span class="p">(</span><span class="n">dimensions</span><span class="p">,</span> <span class="n">dimensions</span><span class="p">)))[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">iteration</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">opq_iterations</span><span class="p">):</span>
+            <span class="n">rotated</span> <span class="o">=</span> <span class="n">vectors</span> <span class="o">@</span> <span class="n">rotation</span>
+            <span class="n">codebooks</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fit_codebooks</span><span class="p">(</span><span class="n">rotated</span><span class="p">,</span> <span class="n">iteration</span><span class="p">)</span>
+            <span class="n">codes</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_encode_with</span><span class="p">(</span><span class="n">codebooks</span><span class="p">,</span> <span class="n">rotated</span><span class="p">)</span>
+            <span class="n">approximation</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_decode_with</span><span class="p">(</span><span class="n">codebooks</span><span class="p">,</span> <span class="n">codes</span><span class="p">)</span>
+            <span class="n">left</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">right</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">svd</span><span class="p">(</span><span class="n">vectors</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">approximation</span><span class="p">,</span>
+                                           <span class="n">full_matrices</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+            <span class="n">rotation</span> <span class="o">=</span> <span class="n">left</span> <span class="o">@</span> <span class="n">right</span>
+        <span class="k">return</span> <span class="n">rotation</span>
+</code></pre>
+<p>The initial rotation is a QR factorisation of a Gaussian matrix, which gives a
+uniformly random orthogonal matrix. Each iteration fits PQ, reconstructs the
+rotated data, and replaces the rotation with the Procrustes solution. The
+final codebooks are refitted after the loop, because the last rotation has
+changed the space.</p>
+<h3 id="probing-the-inverted-file">Probing the inverted file <a class="header-anchor" href="#probing-the-inverted-file">#</a></h3>
+<p><code>_ivf_search</code> ranks the coarse lists and accumulates candidates until it has
+enough.</p>
+<pre class="highlight"><code>                <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">members</span><span class="p">):</span>
+                    <span class="n">residual</span> <span class="o">=</span> <span class="n">queries</span><span class="p">[</span><span class="n">row</span><span class="p">]</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">coarse_</span><span class="p">[</span><span class="n">list_id</span><span class="p">]</span>
+                    <span class="n">table</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_adc_tables</span><span class="p">(</span><span class="n">residual</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:])[</span><span class="mi">0</span><span class="p">]</span>
+                    <span class="n">estimate</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">members</span><span class="p">))</span>
+                    <span class="k">for</span> <span class="n">sub</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">subspaces</span><span class="p">):</span>
+                        <span class="n">estimate</span> <span class="o">+=</span> <span class="n">table</span><span class="p">[</span><span class="n">sub</span><span class="p">][</span><span class="n">codes</span><span class="p">[</span><span class="n">members</span><span class="p">,</span> <span class="mi">1</span> <span class="o">+</span> <span class="n">sub</span><span class="p">]]</span>
+                    <span class="n">parts_distance</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">estimate</span><span class="p">)</span>
+                    <span class="n">parts_index</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">members</span><span class="p">)</span>
+                    <span class="n">found</span> <span class="o">+=</span> <span class="nb">len</span><span class="p">(</span><span class="n">members</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">position</span> <span class="o">+</span> <span class="mi">1</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">nprobe</span> <span class="ow">and</span> <span class="n">found</span> <span class="o">&gt;=</span> <span class="n">k</span><span class="p">:</span>
+                    <span class="k">break</span>
+</code></pre>
+<p>The loop always probes at least <code>nprobe</code> lists, then continues until it has at
+least <code>k</code> candidates. This avoids returning fewer than <code>k</code> neighbours when the
+first list is small. Every candidate is scored with the residual query for its
+own list, so the table depends on the list, not just on the query. The sort is
+stable, which makes ties reproducible.</p>
+<h3 id="the-claims-in-one-place">The claims in one place <a class="header-anchor" href="#the-claims-in-one-place">#</a></h3>
+<p>The ADC claim is an exact equivalence.</p>
+<pre class="highlight"><code>    <span class="k">assert</span> <span class="n">same_codes</span> <span class="ow">and</span> <span class="n">same_books</span> <span class="ow">and</span> <span class="n">same_index</span>
+    <span class="k">assert</span> <span class="n">gap</span> <span class="o">&lt;</span> <span class="mf">1e-8</span>
+    <span class="k">assert</span> <span class="n">adc_recall</span> <span class="o">==</span> <span class="n">pq_recall</span>
+</code></pre>
+<p><code>same_codes</code> checks that the two fits produce identical codes, <code>same_books</code>
+checks the codebooks, and <code>same_index</code> checks the neighbours. <code>gap</code> compares
+the table distance with the distance to the decoded vectors; the observed value
+is 2.1e-14. Identical indices then follow, but the explicit comparison catches
+a branch that computes the right numbers in a different order.</p>
+<p>The OPQ claim is a reconstruction and rotation check.</p>
+<pre class="highlight"><code>    <span class="k">assert</span> <span class="n">opq_rmse</span> <span class="o">&lt;</span> <span class="n">pq_rmse</span>
+    <span class="k">assert</span> <span class="n">rotation_error</span> <span class="o">&lt;</span> <span class="mf">1e-10</span>
+    <span class="k">assert</span> <span class="n">np</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">before</span><span class="p">,</span> <span class="n">rotated</span><span class="p">,</span> <span class="n">atol</span><span class="o">=</span><span class="mf">1e-8</span><span class="p">)</span>
+</code></pre>
+<p>RMSE falls from 3.63 to 2.54 on this corpus. The orthogonality error is 8.9e-16
+and the pairwise distance gap after rotation is 5.7e-13. The exact values are
+not the point; the assertions say that the learned matrix is orthogonal and
+that it does not change the geometry.</p>
+<p>The IVF claim separates pruning from approximation.</p>
+<pre class="highlight"><code>    <span class="k">assert</span> <span class="n">scanned</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span> <span class="o">&lt;</span> <span class="mf">0.35</span>
+    <span class="k">assert</span> <span class="n">ivf_recall</span> <span class="o">&lt;</span> <span class="n">full_recall</span>
+    <span class="k">assert</span> <span class="n">np</span><span class="o">.</span><span class="n">array_equal</span><span class="p">(</span><span class="n">full_index</span><span class="p">,</span> <span class="n">dense_order</span><span class="p">)</span>
+</code></pre>
+<p>At one probe the scan fraction is 0.146 and recall is 0.628; at eight probes
+the scan fraction is 1.0 and recall is 0.847. The last assertion checks that
+probing everything reproduces the dense IVF ordering, so the loss at one probe
+comes from the lists that were skipped, not from a bug in the residual
+scoring.</p>
+<h2 id="complexity">Complexity <a class="header-anchor" href="#complexity">#</a></h2>
+<p>Let (n) be the number of database vectors, (n_q) the number of queries,
+(D) the dimension, (M) the number of subspaces, (d=D/M), (K) the
+codebook size, and (T) the number of Lloyd iterations. Fitting costs
+(O(M n K d T)=O(n K D T)) time and (O(MKd)=O(KD)) memory for the
+codebooks. Encoding a database costs (O(nKD)) time: each subspace tests
+(n) blocks against (K) centroids of dimension (d).</p>
+<p>An ADC query builds tables in (O(KD)) time and then scores (n) codes in
+(O(nM)) time. The full distance matrix is (O(n_q n)) memory, and the
+current <code>search</code> builds it; a production path can keep only a running
+top-(k). Symmetric search builds its centroid table once at
+(O(MK^2d)=O(K^2D)) and scores a query in (O(M)) after encoding it. The
+encoding of the query costs (O(KD)), so the total is still linear in the
+codebook size.</p>
+<p>OPQ multiplies the fitting cost by the number of alternations and adds an SVD
+of a (D\times D) matrix per iteration, (O(D^3)). The demo uses three
+alternations; the codebook fit dominates for small (D), while the SVD can
+dominate for large (D). IVF adds a coarse k-means fit of (O(nLD T)) and a
+per-query coarse ranking of (O(LD)). A search that probes (p) lists and
+collects (n_p) candidates costs (O(LD+pKD+n_pM)), against (O(KD+nM)) for
+a full ADC scan. The saving is the factor (n_p/n).</p>
+<p>The demo's operation counts are: 240 database vectors, 60 queries, 16
+dimensions, four subspaces of four, 32 centroids, eight coarse lists, one and
+eight probes, 28 malformed calls. Those are the numbers to reproduce;
+wall-clock time is machine-dependent.</p>
+<h2 id="failure-modes">Failure modes <a class="header-anchor" href="#failure-modes">#</a></h2>
+<ol>
+<li>
+<p><strong>Correlated subspaces.</strong> PQ encodes each block independently. If two
+blocks carry the same latent factor, the product codebook cannot exploit
+the redundancy, and code capacity is wasted. OPQ rotates the space to
+balance variance, but it is not a substitute for a codebook large enough
+for the intrinsic dimension.</p>
+</li>
+<li>
+<p><strong>Too few bits.</strong> Twenty bits for a 16-dimensional vector is aggressive.
+Recall@10 is 0.748 before any pruning, and the misses are not random: they
+concentrate among near-ties and codebook boundaries. Increase (K),
+increase (M), or rerank a shortlist with exact vectors when precision
+matters.</p>
+</li>
+<li>
+<p><strong>Symmetric scoring without checking the query error.</strong> Encoding the query
+adds a second layer of quantisation. The demo's squared-distance shift is
+46.0 on a typical scale of 143, and recall drops from 0.748 to 0.625. Use
+ADC unless the query-side saving is worth that loss.</p>
+</li>
+<li>
+<p><strong>Training and serving distributions differ.</strong> Codebooks are fitted on the
+training sample. A new domain, a new embedding model, or a drifted query
+distribution can put most vectors near a few centroids and leave most of
+the codebook unused. Monitor code histograms and refit on a representative
+sample.</p>
+</li>
+<li>
+<p><strong>IVF list imbalance.</strong> A coarse quantiser trained on skewed data produces
+lists of very different sizes. Probing one list can then scan much more or
+much less than (1/L) of the database, and recall depends on which list the
+query falls into. Report the scanned fraction, not just <code>nprobe</code>.</p>
+</li>
+<li>
+<p><strong><code>nprobe</code> too small.</strong> The pruning and quantisation errors multiply. A
+query whose true neighbour sits in list eleven is unreachable when only one
+list is probed, no matter how good the PQ code is. Tune <code>nprobe</code> against a
+recall target on held-out queries.</p>
+</li>
+<li>
+<p><strong>Non-Euclidean objectives.</strong> PQ minimises squared Euclidean reconstruction
+error. Cosine similarity and inner product need normalisation or a
+different quantiser; applying PQ to unnormalised vectors silently changes
+the ranking objective. For maximum inner product, a transform or a
+dedicated quantiser is usually better.</p>
+</li>
+<li>
+<p><strong>Reconstruction error used as the only metric.</strong> A codebook can lower RMSE
+while hurting recall, especially when the data is anisotropic and the
+ranking cares about small angular differences. Evaluate the retrieval
+metric you actually serve.</p>
+</li>
+<li>
+<p><strong>Codebook size larger than the sample.</strong> (K) cannot exceed the number of
+training rows in a subspace, and a codebook fitted on too few rows
+memorises them. The class rejects (K&gt;n); a production system should also
+check that each subspace has enough effective samples.</p>
+</li>
+<li>
+<p><strong>Integer width in a production format.</strong> The implementation uses
+<code>int64</code> codes, which is convenient but larger than necessary. A real index
+packs (\log_2 K) bits per code; with (K\le256) one byte per subspace is
+enough, and with (K=32) five bits are enough. Packing changes the memory
+bound but not the algorithm.</p>
+</li>
+</ol>
+<h2 id="applications">Applications <a class="header-anchor" href="#applications">#</a></h2>
+<ul>
+<li><strong>Billion-scale image search.</strong> PQ and IVF-PQ are the standard memory-saving
+layers in Faiss-style indexes; SIFT and deep descriptors are compressed to
+tens of bytes and reranked with a shortlist.</li>
+<li><strong>Embedding retrieval.</strong> Vector databases use PQ or its variants to keep
+indexes in RAM while scanning billions of embeddings, then rerank the
+candidates with full-precision vectors.</li>
+<li><strong>Recommender candidate generation.</strong> User and item embeddings can be
+quantised, and IVF lists provide a cheap shortlist before a heavier ranker.</li>
+<li><strong>On-device search.</strong> A phone or browser can hold a quantised index that
+would not fit as float32, at the cost of an approximate top-(k).</li>
+<li><strong>Deduplication and clustering.</strong> PQ codes give a compact representation
+for blocking or sharding before an exact pairwise check.</li>
+<li><strong>Hybrid retrieval.</strong> Combine a coarse quantiser, PQ codes and a reranker:
+the first two control memory and latency, the last restores precision.</li>
+<li><strong>Where it is a trap.</strong> Small corpora, high-precision ranking, strongly
+correlated subspaces and non-Euclidean metrics. Also remember that IVF
+recall depends on both list recall and code recall; improving one does not
+fix the other.</li>
+</ul>
+<h2 id="references">References <a class="header-anchor" href="#references">#</a></h2>
+<ul>
+<li>Jégou, Douze and Schmid (2011), <em>Product Quantization for Nearest Neighbor
+Search</em>. The original PQ formulation and the ADC/SDC distinction.</li>
+<li>Ge, He, Sun, Zhang and He (2013), <em>Optimized Product Quantization</em>. The
+rotation learning and Procrustes alternation used by <code>opq</code>.</li>
+<li>Babenko and Lempitsky (2014), <em>Additive Quantization for Extreme Vector
+Compression</em>. A related family that relaxes the subspace independence
+assumption.</li>
+<li>Sivic and Zisserman (2003), <em>Video Google: A Text Retrieval Approach to
+Object Matching in Videos</em>. The inverted-file idea that IVF-PQ builds on.</li>
+<li>Jégou, Tavenard, Douze and Amsaleg (2011), <em>Searching in One Billion
+Vectors: Re-rank with Source Coding</em>. Early large-scale PQ retrieval.</li>
+<li>Johnson, Douze and Jégou (2019), <em>Billion-scale Similarity Search with
+GPUs</em>. The Faiss implementation and its IVF-PQ engineering.</li>
+<li>Guo, Sun, Lindgren, Geng, Simcha, Chern and Kumar (2020), <em>Accelerating
+Large-Scale Inference with Anisotropic Vector Quantization</em>. The ScaNN
+view of quantization error and inner-product retrieval.</li>
+<li>Leskovec, Rajaraman and Ullman (2014), <em>Mining of Massive Datasets</em>,
+chapter 3. The locality-sensitive hashing background that IVF indexes
+complement.</li>
+</ul>
+</div><nav class="pager" aria-label="Pagination"><a class="prev" href="simhash.html"><small>Previous</small><span>SimHash</span></a><a class="next" href="../17-recommender/index.html"><small>Next</small><span>17 · Recommenders &amp; ranking</span></a></nav></div><aside class="layout__rail" aria-label="Section"><div class="rail-inner"><p class="rail-title">16 · Representation</p><ul class="rail-list"><li><a href="tfidf.html"><span class="tick">✓</span><span>TF-IDF &amp; BM25</span></a></li><li><a href="word2vec.html"><span class="tick">✓</span><span>word2vec</span></a></li><li><a href="bpe.html"><span class="tick">✓</span><span>Byte-pair encoding</span></a></li><li><a href="contrastive.html"><span class="tick">✓</span><span>Contrastive learning</span></a></li><li><a href="glove.html"><span class="tick">✓</span><span>GloVe</span></a></li><li><a href="fasttext.html"><span class="tick">✓</span><span>fastText</span></a></li><li><a href="masked_modeling.html"><span class="tick">✓</span><span>Masked modelling</span></a></li><li><a href="sentence_embeddings.html"><span class="tick">✓</span><span>Sentence embeddings</span></a></li><li><a href="minhash.html"><span class="tick">✓</span><span>MinHash &amp; LSH</span></a></li><li><a href="simhash.html"><span class="tick">✓</span><span>SimHash</span></a></li><li><a href="product_quantization.html" aria-current="page"><span class="tick">✓</span><span>Product quantisation</span></a></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Contrastive predictive coding</span></span></li></ul><div class="rail-sub"><p class="rail-title">Chapters</p><ul class="rail-list"><li><a href="../15-graphs/index.html"><span class="jump">← 15 · Graphs</span></a></li><li><a href="../17-recommender/index.html"><span class="jump">17 · Recommenders &amp; ranking&nbsp;→</span></a></li></ul></div><div class="rail-sub rail-toc"><p class="rail-title">On this page</p><ul class="rail-list"><li class="lvl2"><a href="#intuition">Intuition</a></li><li class="lvl2"><a href="#variants">Variants</a></li><li class="lvl2"><a href="#derivation">Derivation</a></li><li class="lvl3"><a href="#the-quantisation-objective">The quantisation objective</a></li><li class="lvl3"><a href="#code-rate-and-compression">Code rate and compression</a></li><li class="lvl3"><a href="#asymmetric-distance-computation">Asymmetric distance computation</a></li><li class="lvl3"><a href="#symmetric-distance-computation">Symmetric distance computation</a></li><li class="lvl3"><a href="#optimised-product-quantisation">Optimised product quantisation</a></li><li class="lvl3"><a href="#inverted-files-and-residuals">Inverted files and residuals</a></li><li class="lvl3"><a href="#measuring-retrieval">Measuring retrieval</a></li><li class="lvl2"><a href="#code-walkthrough">Code walkthrough</a></li><li class="lvl3"><a href="#k-means-seeding">k-means seeding</a></li><li class="lvl3"><a href="#lloyd-updates">Lloyd updates</a></li><li class="lvl3"><a href="#one-codebook-per-subspace">One codebook per subspace</a></li><li class="lvl3"><a href="#encoding-and-the-ivf-split">Encoding and the IVF split</a></li><li class="lvl3"><a href="#adc-tables">ADC tables</a></li><li class="lvl3"><a href="#four-scoring-paths">Four scoring paths</a></li><li class="lvl3"><a href="#learning-the-rotation">Learning the rotation</a></li><li class="lvl3"><a href="#probing-the-inverted-file">Probing the inverted file</a></li><li class="lvl3"><a href="#the-claims-in-one-place">The claims in one place</a></li><li class="lvl2"><a href="#complexity">Complexity</a></li><li class="lvl2"><a href="#failure-modes">Failure modes</a></li><li class="lvl2"><a href="#applications">Applications</a></li><li class="lvl2"><a href="#references">References</a></li></ul></div></div></aside></div>
+</main>
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <span>MLAtoms · MIT · built from Markdown</span>
+    <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/16-representation/product_quantization.md">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../index.html">Home</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js?v=c30b083d" defer></script>
+</body>
+</html>
