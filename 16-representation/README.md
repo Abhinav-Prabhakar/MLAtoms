@@ -5,7 +5,7 @@
 Before a model can learn, its input must be a vector — and how you build that vector often matters more than the model. Sparse counting, distributional embeddings, tokenizers, contrastive objectives and ANN indexes all live here.
 
 <!-- catalog:begin -->
-**12 atoms · 60 variants · 10 implemented**
+**12 atoms · 60 variants · 11 implemented**
 
 | Atom | File | Tier | Variants | What it does |
 |:--|:--|:--:|--:|:--|
@@ -19,7 +19,7 @@ Before a model can learn, its input must be a vector — and how you build that 
 | ✓ Sentence embeddings | [`sentence_embeddings.py`](sentence_embeddings.py) | 2 | 6 | Pooling strategies, SBERT training and whitening. |
 | ✓ MinHash & LSH | [`minhash.py`](minhash.py) | 3 | 4 | Jaccard estimation and banded locality-sensitive hashing. |
 | ✓ SimHash | [`simhash.py`](simhash.py) | 3 | 3 | Random-hyperplane hashing and Hamming retrieval. |
-| · Product quantisation | [`product_quantization.py`](product_quantization.py) | 3 | 5 | Codebooks and asymmetric distance computation for ANN search. |
+| ✓ Product quantisation | [`product_quantization.py`](product_quantization.py) | 3 | 5 | Codebooks and asymmetric distance computation for ANN search. |
 | · Contrastive predictive coding | [`cpc.py`](cpc.py) | 3 | 4 | Predict future latents; maximise a mutual-information bound. |
 
 **Variant map** — every variant below is implemented in its atom's file and derived in its companion `.md`.
