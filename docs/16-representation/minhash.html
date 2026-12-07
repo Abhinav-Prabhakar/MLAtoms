@@ -1,0 +1,737 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MinHash &amp; LSH · MLAtoms</title>
+<meta name="description" content="Jaccard estimation and banded locality-sensitive hashing. MinHash answers a narrow question very well: how similar are two sets? It replaces each set with a…">
+<meta name="author" content="Abhinav Prabhakar">
+<meta name="generator" content="tools/site.py">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0e10" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://abhinav-prabhakar.github.io/MLAtoms/16-representation/minhash.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="sitemap" href="../sitemap.xml" type="application/xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MLAtoms">
+<meta property="og:title" content="MinHash &amp; LSH">
+<meta property="og:description" content="Jaccard estimation and banded locality-sensitive hashing. MinHash answers a narrow question very well: how similar are two sets? It replaces each set with a…">
+<meta property="og:url" content="https://abhinav-prabhakar.github.io/MLAtoms/16-representation/minhash.html">
+<meta property="og:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MLAtoms — the periodic table of machine learning">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="MinHash &amp; LSH">
+<meta name="twitter:description" content="Jaccard estimation and banded locality-sensitive hashing. MinHash answers a narrow question very well: how similar are two sets? It replaces each set with a…">
+<meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta name="twitter:image:alt" content="The MLAtoms wordmark and tagline">
+<script type="application/ld+json">{"@type": "TechArticle", "headline": "MinHash & LSH", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/16-representation/minhash.html", "description": "Jaccard estimation and banded locality-sensitive hashing. MinHash answers a narrow question very well: how similar are two sets? It replaces each set with a\u2026", "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
+<link rel="stylesheet" href="../assets/style.css?v=c30b083d">
+<script>
+  try {
+    var t = localStorage.getItem("mlatoms-theme");
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+<script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]],displayMath:[["\\[","\\]"]] ,tags:"none",processEscapes:true},options:{skipHtmlTags:["script","noscript","style","textarea","pre","code"]},svg:{fontCache:"global"}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+</head>
+<body data-root="../">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="../index.html">
+      <img src="../assets/favicon.svg" alt="" width="22" height="22">
+      <span>MLAtoms</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html#contents" aria-current="page">Chapters</a><a href="../docs/index.html">Docs</a><a href="https://github.com/Abhinav-Prabhakar/MLAtoms">GitHub</a></nav>
+    <button class="icon-btn" type="button" data-search-open aria-label="Search">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg></span>
+      <span class="icon-btn__label">Search</span>
+      <kbd class="search-key">/</kbd>
+    </button>
+    <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg></span>
+    </button>
+  </div>
+</header>
+<dialog class="search" aria-label="Search MLAtoms">
+  <form class="search__form" method="dialog" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>
+    <input type="search" name="q" placeholder="Search atoms, variants, chapters…" autocomplete="off" spellcheck="false" aria-label="Search query">
+    <kbd class="search-key">esc</kbd>
+  </form>
+  <ul class="search__results"></ul>
+  <p class="search__status search__hint">Type to search atoms, variants, chapters and docs.</p>
+</dialog>
+<main id="main" class="shell">
+<div class="layout"><div><div class="prose"><p class="page-meta"><a href="index.html">16 · Representation</a><span class="page-meta__sep">/</span><span class="pill pill--t3">tier 3</span><span class="page-meta__sep">/</span><span>4 variants</span><span class="page-meta__sep">/</span><a href="minhash.py.html">source</a></p><h1>MinHash — Jaccard similarity from a handful of minima</h1>
+<p>MinHash answers a narrow question very well: how similar are two sets? It
+replaces each set with a short signature such that the fraction of matching
+coordinates is an unbiased estimate of the Jaccard similarity. The signature
+is small, mergeable, and computable in one pass. That combination is why
+MinHash still sits inside deduplication pipelines, search indexes and genome
+sketchers.</p>
+<p>This atom implements four variants. <code>minhash</code> is the classic sketch with
+independent hash functions. <code>lsh_banding</code> keeps that sketch and adds banded
+locality-sensitive hashing, which turns signature equality into candidate
+pairs. <code>one_permutation</code> replaces the independent hashes with bins of a single
+hash. <code>b_bit</code> stores only the low bits of each minimum and corrects the
+resulting collision bias.</p>
+<p>The demo builds 80 documents from eight topics, 32 shared words per topic and
+eight random extra words per document. A 64-hash sketch estimates all 3,160
+pairwise Jaccards with mean absolute error 0.023. Twelve bands of five rows
+retrieve 87.5% of the 360 pairs above Jaccard 0.5 while proposing only 315
+candidate pairs out of 3,160. A densified one-permutation sketch matches that
+accuracy, while leaving empty bins as a shared sentinel inflates the mean
+estimate by 0.268. Four-bit sketches overestimate similarity by 0.052 on
+average; the chance correction reduces that bias to 0.0004.</p>
+<h2 id="intuition">Intuition <a class="header-anchor" href="#intuition">#</a></h2>
+<p>A document is a set of shingles or tokens. Exact Jaccard similarity is one
+intersection and one union: cheap for a pair, expensive for all pairs, and it
+requires both documents to be present. A search index with a million documents
+has half a trillion pairs. Even at a microsecond per pair, that is days of
+work, and the documents have to be stored somewhere.</p>
+<p>MinHash compresses each document before the comparison. Pick a random order of
+the whole vocabulary. The first word of the document in that order is a random
+element of the document. If two documents share most of their words, the first
+word of their union is likely to be a shared word, in which case both
+documents report the same first word. If the documents are disjoint, their
+first words are different. The probability that the two first words agree is
+exactly the Jaccard similarity.</p>
+<p>One random order gives one bit of information: agree or disagree. Repeat with
+k independent orders and count agreements. The count divided by k is a
+binomial estimate of the similarity. With 64 orders the standard error is at
+most 0.0625, and it is smaller when the true similarity is near zero or one.
+The signature is the vector of first words, one per order. Two documents are
+compared by counting equal coordinates, which costs k integer comparisons and
+never touches the original text.</p>
+<p>The sketch also makes storage cheap. A signature is k integers, and the
+integers can be truncated. Four bits per coordinate still carry useful signal
+once the collision rate is corrected. A million 64-coordinate sketches at four
+bits each occupy 32 megabytes, small enough to keep in memory.</p>
+<p>Banded LSH uses the sketch as a set of short fingerprints. Split the k
+coordinates into b bands of r coordinates. If two documents agree on all r
+coordinates of any band, they become a candidate pair. A pair with similarity
+s agrees on one band with probability s^r, so it is missed only if every band
+disagrees, which happens with probability (1-s^r)^b. Choosing b and r moves
+the threshold. The candidate set is a high-recall filter: it contains most
+true near-duplicates and a controllable number of false candidates, and only
+the candidates need exact or sketch-based scoring.</p>
+<p>One-permutation hashing attacks the cost of k independent permutations. Apply
+one permutation, split its range into k bins, and record the minimum in each
+bin. Each non-empty bin is a MinHash sample. The catch is that most bins are
+empty when documents are short: with 40 tokens and 64 bins, about 34 bins are
+empty. Leaving them as a sentinel makes every pair of empty bins look like a
+match, which destroys the estimate. Densification fills each empty bin with a
+minimum from a second hash. The result is close to the independent sketch at
+roughly half the hashing work.</p>
+<p>The b-bit variant is the same idea applied to the output. Keep the low b bits
+of every minimum. Equal minima still match, but unequal minima now collide
+with probability 2^-b. The raw match rate is therefore J + (1-J)2^-b rather
+than J. Subtracting the chance rate and rescaling recovers an estimate of J.
+The correction costs nothing and turns a biased four-bit sketch into a usable
+one.</p>
+<h2 id="variants">Variants <a class="header-anchor" href="#variants">#</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">variant</th>
+<th style="text-align:left">sketch</th>
+<th style="text-align:left">cost</th>
+<th style="text-align:left">strength</th>
+<th style="text-align:left">weakness</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>minhash</code></td>
+<td style="text-align:left">k minima</td>
+<td style="text-align:left">k hashes/token</td>
+<td style="text-align:left">unbiased</td>
+<td style="text-align:left">k passes</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>lsh_banding</code></td>
+<td style="text-align:left">banded minima</td>
+<td style="text-align:left">bucket table</td>
+<td style="text-align:left">avoids pairs</td>
+<td style="text-align:left">tuning</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>one_permutation</code></td>
+<td style="text-align:left">binned minima</td>
+<td style="text-align:left">densify bins</td>
+<td style="text-align:left">fewer hashes</td>
+<td style="text-align:left">empty bins</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>b_bit</code></td>
+<td style="text-align:left">low b bits</td>
+<td style="text-align:left">correction</td>
+<td style="text-align:left">tiny</td>
+<td style="text-align:left">more variance</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>
+<p><strong><code>minhash</code></strong> — the reference implementation. Each token is hashed with k
+independent linear functions, and the minimum per function is kept. The
+estimator is unbiased and its error is governed by k. Use it when documents
+are large enough that k is much smaller than the token count, or when you
+need a sketch that can be merged: the coordinatewise minimum of two
+signatures is the signature of the union.</p>
+</li>
+<li>
+<p><strong><code>lsh_banding</code></strong> — the same signature, read in bands. A band is a bucket
+key; documents that share a key become candidates. This is the variant that
+makes MinHash useful at corpus scale, because it avoids the quadratic pair
+enumeration. The price is two parameters and a threshold that must be
+chosen for the similarity range you care about.</p>
+</li>
+<li>
+<p><strong><code>one_permutation</code></strong> — one hash, k bins, one minimum per bin. It removes
+a large part of the k-fold hashing cost. Empty bins have to be handled
+explicitly: the demo shows that a shared sentinel inflates the mean estimate
+from 0.120 to 0.388, while densification brings the error back to 0.019. Use
+it when hashing is the bottleneck and documents are not much longer than k.</p>
+</li>
+<li>
+<p><strong><code>b_bit</code></strong> — truncate each minimum to b bits and correct the match rate.
+Four bits give a 16-fold reduction in signature size and, after correction,
+a mean absolute error of 0.033 on this corpus, against 0.023 for the full
+sketch. The variance grows as b shrinks, and the correction clips at zero
+for pairs with very low similarity. Use it when memory, not accuracy, is the
+binding constraint.</p>
+</li>
+</ul>
+<p>All four variants estimate the same quantity and can be compared by the same
+match-counting interface. The differences are how the minima are produced and
+how the matches are turned back into a similarity.</p>
+<h2 id="derivation">Derivation <a class="header-anchor" href="#derivation">#</a></h2>
+<h3 id="jaccard-similarity-and-the-minimum">Jaccard similarity and the minimum <a class="header-anchor" href="#jaccard-similarity-and-the-minimum">#</a></h3>
+<p>Let \(A\) and \(B\) be non-empty subsets of a finite universe \(U\). The
+Jaccard similarity is</p>
+<div class="math block">
+\[J(A,B)=\frac{\lvert A\cap B\rvert}{\lvert A\cup B\rvert}.
+\qquad (1)\]
+</div>
+<p>It is the probability that a uniformly random element of \(A\cup B\) also
+belongs to \(A\cap B\). That reading is the whole of MinHash.</p>
+<p>Let \(h\) be a uniformly random permutation of \(U\), represented as a
+hash function with no collisions. Write \(\min h(A)\) for the element of
+\(A\) with the smallest hash. The key identity is</p>
+<div class="math block">
+\[\mathrm{P}\left[\min h(A)=\min h(B)\right]=J(A,B).
+\qquad (2)\]
+</div>
+<p>To see it, let \(z\) be the element of \(A\cup B\) with the smallest hash.
+Because \(h\) is uniform, \(z\) is uniform over \(A\cup B\). If
+\(z\in A\cap B\), then both minima are \(z\). If \(z\in A\setminus B\),
+then \(\min h(A)=z\) but \(\min h(B)&gt;z\), so the minima differ; the case
+\(z\in B\setminus A\) is symmetric. The probability of agreement is
+therefore the probability that \(z\) is shared, which is equation (1).</p>
+<h3 id="the-sketch-estimator">The sketch estimator <a class="header-anchor" href="#the-sketch-estimator">#</a></h3>
+<p>Draw \(k\) independent permutations \(h_1,\dots,h_k\) and define the
+signature of \(A\) as \(m(A)=(m_1(A),\dots,m_k(A))\), where
+\(m_i(A)=\min h_i(A)\). The estimator is the fraction of matching
+coordinates:</p>
+<div class="math block">
+\[\hat{J}=\frac{1}{k}\sum_{i=1}^{k}\mathbf{1}[m_i(A)=m_i(B)],
+\qquad
+\mathrm{Var}(\hat{J})=\frac{J(1-J)}{k}.
+\qquad (3)\]
+</div>
+<p>Each indicator is Bernoulli(\(J\)) by equation (2), and the permutations are
+independent. The variance is largest at \(J=1/2\), where the standard error
+is \(1/(2\sqrt{k})\): 0.0625 for \(k=64\) and 0.031 for \(k=256\). A
+sketch of 64 coordinates is enough to separate near-duplicates from unrelated
+documents, but not enough to rank documents whose similarities differ by a few
+hundredths.</p>
+<p>The estimator is also mergeable. If \(m(A)\) and \(m(B)\) are sketches of
+two sets, the coordinatewise minimum is a sketch of \(A\cup B\). That makes
+MinHash a streaming summary: a shard can sketch its documents, and the reducer
+can combine sketches without seeing the originals.</p>
+<h3 id="a-hash-family">A hash family <a class="header-anchor" href="#a-hash-family">#</a></h3>
+<p>A random permutation of a large universe is expensive to represent. The code
+uses the standard modular linear family. Map each token to an integer \(x\)
+with a stable byte hash, then draw</p>
+<div class="math block">
+\[h_{a,b}(x)=(ax+b)\bmod p,
+\qquad a\in\{1,\dots,p-1\},\quad b\in\{0,\dots,p-1\},
+\qquad (4)\]
+</div>
+<p>where \(p=2^{32}-5\) is prime. For fixed \(a\neq0\), the map is a
+permutation of \({0,\dots,p-1}). A random \(a,b\) therefore gives a
+random-looking order, and the identity of the minimum is close to uniform over
+the set. The family is not exactly min-wise independent, but the approximation
+is more than good enough for similarity estimation, and it is what most
+implementations use.</p>
+<p>The token hash must be stable across processes and machines. Python's built-in
+<code>hash</code> is salted per process, so it is unusable for a persisted sketch. The
+code uses FNV-1a over the UTF-8 bytes and then reduces modulo \(p\). The
+reduction is not free of collisions, but a collision changes a minimum only
+when it involves the smallest element, and the probability is negligible for
+real vocabularies.</p>
+<h3 id="one-permutation-and-densification">One permutation and densification <a class="header-anchor" href="#one-permutation-and-densification">#</a></h3>
+<p>One permutation hashing applies a single hash \(h_1\), assigns each token to
+bin \(h_1(x)\bmod k\), and keeps the smallest within-bin rank:</p>
+<div class="math block">
+\[m_j(A)=\min_{x\in A:\ h_1(x)\bmod k=j}\lfloor h_1(x)/k\rfloor.
+\qquad (5)\]
+</div>
+<p>For a bin that contains elements of both sets, the minimum is the first
+element of \(A\cup B\) in that bin, so it agrees with probability equal to
+the share of shared elements in the bin. Averaged over the random assignment,
+each bin that is non-empty in both sets is an unbiased Bernoulli(\(J\))
+sample. A bin that is empty in one or both sets carries no such sample.</p>
+<p>The naive fix is to leave empty bins at a sentinel value, say \(p\). Then
+every pair of empty bins matches, whatever the documents contain. With 40
+tokens and 64 bins, more than half the bins are empty, so the sentinel
+dominates the estimate. The demo measures the effect: the mean estimate rises
+from the true 0.120 to 0.388. Densification replaces the sentinel with a
+minimum from a second hash:</p>
+<div class="math block">
+\[m_j(A)=
+\begin{cases}
+\text{as in (5)}, & A_j\neq\emptyset,\\
+\min_{x\in A}h^{(j)}_2(x), & A_j=\emptyset.
+\end{cases}
+\qquad (6)\]
+</div>
+<p>Empty-empty bins now compare two independent samples of the two sets and
+match with probability near \(J\). Bins that are empty for one set and
+non-empty for the other compare a second-hash minimum with a first-hash rank,
+which almost never matches; that is the residual bias of the scheme. On this
+corpus the densified estimate has mean bias \(-0.003\) and mean absolute
+error 0.019, slightly better than the independent sketch at the same
+\(k\).</p>
+<p>The number of empty bins is predictable. If the \(T\) tokens of a document
+land independently in \(k\) bins, the expected count is</p>
+<div class="math block">
+\[\mathrm{E}[N_{\mathrm{empty}}]=k\left(1-\frac{1}{k}\right)^{T}
+\approx k e^{-T/k}.
+\qquad (7)\]
+</div>
+<p>For \(T=40\) and \(k=64\) this is about 34 empty bins, which is why the
+sentinel is so damaging and why densification has real work to do. If \(T\)
+is much larger than \(k\), few bins are empty and the saving from one
+permutation is small; one-permutation hashing is most attractive for short
+sets or large \(k\).</p>
+<h3 id="banded-locality-sensitive-hashing">Banded locality-sensitive hashing <a class="header-anchor" href="#banded-locality-sensitive-hashing">#</a></h3>
+<p>Split the \(k\) coordinates into \(b\) bands of \(r\) coordinates, so
+\(k=br\). A band is a bucket key. Two documents collide in one band if all
+\(r\) coordinates agree, which happens with probability \(s^r\) for a pair
+with similarity \(s\). They become candidates if at least one of the \(b\)
+bands collides, so</p>
+<div class="math block">
+\[\mathrm{P}[\text{candidate}\mid J=s]=1-(1-s^r)^b.
+\qquad (8)\]
+</div>
+<p>The bands are disjoint slices of the same signature and therefore not fully
+independent, but the formula is accurate enough to choose parameters. The
+curve is an S-shape: near zero for small \(s\), near one for large \(s\),
+with a transition around the threshold where the probability is one half.
+Solving \(1-(1-s^r)^b=1/2\) gives</p>
+<div class="math block">
+\[s^*=\left(1-\left(\frac{1}{2}\right)^{1/b}\right)^{1/r}.
+\qquad (9)\]
+</div>
+<p>The demo uses \(b=12\) and \(r=5\), so \(s^*=0.562\). A pair at the mean
+positive similarity of 0.667 collides with probability 0.867, close to the
+observed recall of 0.875. The candidate fraction among all pairs averages the
+same curve over the corpus similarity distribution:</p>
+<div class="math block">
+\[\frac{C}{n(n-1)/2}\approx
+\mathrm{E}\left[1-(1-J^r)^b\right].
+\qquad (10)\]
+</div>
+<p>Here 315 of 3,160 pairs become candidates, so 90% of the exact comparisons are
+avoided. The price is that the filter is not a classifier: a candidate is not
+a near-duplicate, only a pair worth scoring.</p>
+<h3 id="b-bit-sketches">b-bit sketches <a class="header-anchor" href="#b-bit-sketches">#</a></h3>
+<p>Store only the low \(b\) bits of each minimum. Equal minima still match, and
+unequal minima collide with probability \(2^{-b}\) if their low bits are
+uniform and independent. The probability that a coordinate matches is
+therefore</p>
+<div class="math block">
+\[\mathrm{P}[m_i(A)=m_i(B)]=J+(1-J)2^{-b}.
+\qquad (11)\]
+</div>
+<p>Let \(\hat{p}\) be the observed match rate. Inverting equation (11) gives the
+b-bit estimator</p>
+<div class="math block">
+\[\hat{J}_b=\frac{\hat{p}-2^{-b}}{1-2^{-b}}.
+\qquad (12)\]
+</div>
+<p>The correction is exact in expectation and clips to \([0,1]\) in code
+because sampling noise can push \(\hat{p}\) below the chance rate. In
+practice it does not recover the precision lost by truncation: four bits are
+noisier than sixteen. The demo's four-bit sketch has raw bias \(+0.052\) and
+corrected bias \(+0.0004\), with mean absolute error rising from 0.023 to
+0.033. Eight bits are nearly indistinguishable from the full sketch on this
+corpus.</p>
+<h3 id="choosing-k">Choosing k <a class="header-anchor" href="#choosing-k">#</a></h3>
+<p>The binomial model gives a practical sample-size rule. Hoeffding's inequality
+for a sum of independent bounded indicators says</p>
+<div class="math block">
+\[\mathrm{P}\left(\lvert\hat{J}-J\rvert\ge\epsilon\right)
+\le 2\exp(-2k\epsilon^2).
+\qquad (13)\]
+</div>
+<p>For a 95% guarantee of an error below 0.05, \(k\) around 740 is enough;
+for an error below 0.1, \(k\) around 185. The constants are pessimistic, and
+most retrieval systems use 64 to 256 hashes because they care about ranking
+near-duplicates, not about absolute error on every pair.</p>
+<p>Storage is the other half of the choice. A full sketch uses 64 bits per
+coordinate, so \(64k\) bits in total, or \(bk\) bits after truncation,
+against roughly \(T\log_2 V\) bits for a sparse document of \(T\) tokens
+over a vocabulary of size \(V\):</p>
+<div class="math block">
+\[\text{sketch bits}=kb,
+\qquad
+\text{token-id bits}\approx T\log_2 V.
+\qquad (14)\]
+</div>
+<p>For the demo's 40-token documents, a 64-coordinate 64-bit sketch is 512
+bytes, larger than the 160 bytes of 32-bit token ids. The four-bit sketch is
+32 bytes and is genuinely smaller. MinHash is not automatically a compression
+scheme; it is a comparison scheme that becomes a compression scheme when the
+documents are long or the coordinates are truncated.</p>
+<h2 id="code-walkthrough">Code walkthrough <a class="header-anchor" href="#code-walkthrough">#</a></h2>
+<p>The file has one class and a small demo harness. The class separates signature
+construction from similarity estimation, which is what lets the same
+<code>similarity</code> method serve four different signature formats.</p>
+<h3 id="stable-token-hashing">Stable token hashing <a class="header-anchor" href="#stable-token-hashing">#</a></h3>
+<p>Every sketch depends on a hash that does not change between runs.</p>
+<pre class="highlight"><code><span class="k">def</span><span class="w"> </span><span class="nf">_stable_hash</span><span class="p">(</span><span class="n">token</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""FNV-1a over the UTF-8 bytes; independent of Python's salted `hash`."""</span>
+    <span class="n">value</span> <span class="o">=</span> <span class="mi">14_695_981_039_346_656_037</span>
+    <span class="k">for</span> <span class="n">byte</span> <span class="ow">in</span> <span class="n">token</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">):</span>
+        <span class="n">value</span> <span class="o">^=</span> <span class="n">byte</span>
+        <span class="n">value</span> <span class="o">=</span> <span class="p">(</span><span class="n">value</span> <span class="o">*</span> <span class="mi">1_099_511_628_211</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">MASK64</span>
+    <span class="k">return</span> <span class="n">value</span> <span class="o">%</span> <span class="n">PRIME</span>
+</code></pre>
+<p>The offset basis and multiplier are the 64-bit FNV-1a constants. The mask
+keeps the running value at 64 bits, and the final reduction maps into the field
+used by the linear hash family. Python's <code>hash</code> would be shorter, but it is
+salted per process, so a sketch written to disk today would not match a sketch
+computed tomorrow.</p>
+<h3 id="independent-minima">Independent minima <a class="header-anchor" href="#independent-minima">#</a></h3>
+<p><code>_minhash</code> is the vectorised core of the classic variant.</p>
+<pre class="highlight"><code>    <span class="k">def</span><span class="w"> </span><span class="nf">_minhash</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">hashes</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_a</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="n">hashes</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:]</span>
+                  <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">_b</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">])</span> <span class="o">%</span> <span class="n">np</span><span class="o">.</span><span class="n">uint64</span><span class="p">(</span><span class="n">PRIME</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">values</span><span class="o">.</span><span class="n">min</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+</code></pre>
+<p><code>hashes</code> has one entry per token, <code>self._a</code> and <code>self._b</code> have one entry per
+hash function, and the broadcast produces a \(k\times T\) matrix. The
+minimum over axis 1 is the signature. Every operand is below
+\(p&lt;2^{32}\), so the product and the addition together stay below
+\(2^{64}\) and the <code>uint64</code> arithmetic does not wrap; one modulo is enough.</p>
+<p><code>signature</code> dispatches between this path and the one-permutation path, then
+applies the b-bit mask at the end.</p>
+<pre class="highlight"><code>        <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">document</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">rows</span><span class="p">):</span>
+            <span class="n">hashes</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_hashes</span><span class="p">(</span><span class="n">document</span><span class="p">)</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"one_permutation"</span><span class="p">:</span>
+                <span class="n">signatures</span><span class="p">[</span><span class="n">index</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_one_permutation</span><span class="p">(</span><span class="n">hashes</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">signatures</span><span class="p">[</span><span class="n">index</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_minhash</span><span class="p">(</span><span class="n">hashes</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"b_bit"</span><span class="p">:</span>
+            <span class="n">signatures</span> <span class="o">&amp;=</span> <span class="n">np</span><span class="o">.</span><span class="n">uint64</span><span class="p">((</span><span class="mi">1</span> <span class="o">&lt;&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">bits</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+</code></pre>
+<p>The mask is applied after the minima, not before. Truncating first would
+change which token is the minimum in each coordinate, which is a different
+(and worse) estimator. The b-bit theory assumes the full minima are computed
+and only the stored representation is truncated.</p>
+<h3 id="one-permutation-and-densification-1">One permutation and densification <a class="header-anchor" href="#one-permutation-and-densification-1">#</a></h3>
+<p>The one-permutation path uses one hash for binning and rank, then a second
+family only for the bins that came out empty.</p>
+<pre class="highlight"><code>    <span class="k">def</span><span class="w"> </span><span class="nf">_one_permutation</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">hashes</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+        <span class="n">first</span> <span class="o">=</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">uint64</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_a1</span><span class="p">)</span> <span class="o">*</span> <span class="n">hashes</span>
+                 <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">uint64</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_b1</span><span class="p">))</span> <span class="o">%</span> <span class="n">np</span><span class="o">.</span><span class="n">uint64</span><span class="p">(</span><span class="n">PRIME</span><span class="p">)</span>
+        <span class="n">bins</span> <span class="o">=</span> <span class="p">(</span><span class="n">first</span> <span class="o">%</span> <span class="n">np</span><span class="o">.</span><span class="n">uint64</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">num_hashes</span><span class="p">))</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">intp</span><span class="p">)</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">first</span> <span class="o">//</span> <span class="n">np</span><span class="o">.</span><span class="n">uint64</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">num_hashes</span><span class="p">)</span>
+        <span class="n">signature</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">num_hashes</span><span class="p">,</span> <span class="n">PRIME</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">uint64</span><span class="p">)</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">minimum</span><span class="o">.</span><span class="n">at</span><span class="p">(</span><span class="n">signature</span><span class="p">,</span> <span class="n">bins</span><span class="p">,</span> <span class="n">values</span><span class="p">)</span>
+        <span class="n">empty</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">signature</span> <span class="o">==</span> <span class="n">PRIME</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">densify</span> <span class="ow">and</span> <span class="nb">len</span><span class="p">(</span><span class="n">empty</span><span class="p">):</span>
+            <span class="n">second</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_a2</span><span class="p">[</span><span class="n">empty</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="n">hashes</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:]</span>
+                      <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">_b2</span><span class="p">[</span><span class="n">empty</span><span class="p">,</span> <span class="kc">None</span><span class="p">])</span> <span class="o">%</span> <span class="n">np</span><span class="o">.</span><span class="n">uint64</span><span class="p">(</span><span class="n">PRIME</span><span class="p">)</span>
+            <span class="n">signature</span><span class="p">[</span><span class="n">empty</span><span class="p">]</span> <span class="o">=</span> <span class="n">second</span><span class="o">.</span><span class="n">min</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">signature</span>
+</code></pre>
+<p><code>bins</code> selects the bin and <code>values</code> is the within-bin rank; taking the
+minimum of the ranks is equivalent to taking the minimum of the original hash
+within each bin. <code>np.minimum.at</code> is an unbuffered scatter-min, which is the
+right primitive because several tokens can land in the same bin. The sentinel
+<code>PRIME</code> is a value no real hash can take, so the empty mask is exact.</p>
+<p>Densification is deliberately conditional. Filling every bin would waste work,
+and filling only the empty ones keeps the cost proportional to the number of
+collisions in the bin assignment. The second hash is indexed by the empty bin,
+so each empty bin gets its own random order; a single shared second hash would
+make empty bins correlate with each other.</p>
+<h3 id="correcting-b-bit-estimates">Correcting b-bit estimates <a class="header-anchor" href="#correcting-b-bit-estimates">#</a></h3>
+<p>The correction is one line of algebra wrapped in validation.</p>
+<pre class="highlight"><code>        <span class="n">matches</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">left</span> <span class="o">==</span> <span class="n">right</span><span class="p">))</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"b_bit"</span><span class="p">:</span>
+            <span class="n">chance</span> <span class="o">=</span> <span class="mf">2.0</span> <span class="o">**</span> <span class="p">(</span><span class="o">-</span><span class="bp">self</span><span class="o">.</span><span class="n">bits</span><span class="p">)</span>
+            <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">((</span><span class="n">matches</span> <span class="o">-</span> <span class="n">chance</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">chance</span><span class="p">),</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">))</span>
+        <span class="k">return</span> <span class="n">matches</span>
+</code></pre>
+<p><code>matches</code> is \(\hat{p}\) in equation (11). Subtracting <code>chance</code> removes the
+collisions between unequal minima, and dividing by <code>1 - chance</code> rescales the
+remaining mass back to the unit interval. The clip is not cosmetic: with four
+bits and a true similarity near zero, a finite sample can produce
+\(\hat{p}&lt;2^{-b}\), and an unclipped estimate would be negative.</p>
+<h3 id="banded-candidate-generation">Banded candidate generation <a class="header-anchor" href="#banded-candidate-generation">#</a></h3>
+<p><code>candidates</code> is a separate method because LSH changes the cost model, not the
+sketch.</p>
+<pre class="highlight"><code>        <span class="n">signatures</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">signature</span><span class="p">(</span><span class="n">documents</span><span class="p">)</span>
+        <span class="n">pairs</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">band</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">bands</span><span class="p">):</span>
+            <span class="n">start</span> <span class="o">=</span> <span class="n">band</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">rows</span>
+            <span class="n">block</span> <span class="o">=</span> <span class="n">signatures</span><span class="p">[:,</span> <span class="n">start</span><span class="p">:</span><span class="n">start</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">rows</span><span class="p">]</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
+            <span class="n">buckets</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">tuple</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+            <span class="k">for</span> <span class="n">index</span><span class="p">,</span> <span class="n">key</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="nb">tuple</span><span class="p">,</span> <span class="n">block</span><span class="p">)):</span>
+                <span class="n">bucket</span> <span class="o">=</span> <span class="n">buckets</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="p">[])</span>
+                <span class="k">for</span> <span class="n">other</span> <span class="ow">in</span> <span class="n">bucket</span><span class="p">:</span>
+                    <span class="n">pairs</span><span class="o">.</span><span class="n">add</span><span class="p">((</span><span class="n">other</span><span class="p">,</span> <span class="n">index</span><span class="p">))</span>
+                <span class="n">bucket</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">index</span><span class="p">)</span>
+        <span class="k">return</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">pairs</span><span class="p">)</span>
+</code></pre>
+<p>Each band gets a fresh bucket table. The inner loop adds a pair the first time
+the current document meets an earlier document in a bucket; <code>set</code> removes
+duplicates from pairs that collide in several bands. Converting the NumPy rows
+to Python tuples is necessary because arrays are not hashable. The output is
+sorted so the demo and any caller see a deterministic order.</p>
+<h3 id="the-corpus-and-the-claims">The corpus and the claims <a class="header-anchor" href="#the-corpus-and-the-claims">#</a></h3>
+<p>The demo's corpus makes the similarity structure explicit: each document is a
+topic base plus noise.</p>
+<pre class="highlight"><code>    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+    <span class="n">words</span> <span class="o">=</span> <span class="p">[</span><span class="sa">f</span><span class="s2">"w</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">"</span> <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">vocabulary</span><span class="p">)]</span>
+    <span class="n">bases</span> <span class="o">=</span> <span class="p">[</span><span class="nb">set</span><span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="n">words</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">base</span><span class="p">,</span> <span class="n">replace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span>
+             <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">clusters</span><span class="p">)]</span>
+    <span class="n">documents</span><span class="p">,</span> <span class="n">labels</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">count</span><span class="p">):</span>
+        <span class="n">label</span> <span class="o">=</span> <span class="n">index</span> <span class="o">%</span> <span class="n">clusters</span>
+        <span class="n">extra</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="n">words</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">noise</span><span class="p">,</span> <span class="n">replace</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span>
+        <span class="n">documents</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">bases</span><span class="p">[</span><span class="n">label</span><span class="p">]</span> <span class="o">|</span> <span class="n">extra</span><span class="p">)</span>
+        <span class="n">labels</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">label</span><span class="p">)</span>
+</code></pre>
+<p>Two documents from the same topic share the 32-word base and usually differ
+in their eight noise words; two documents from different topics share only
+accidental noise. That produces a bimodal similarity distribution: within
+topic around 0.67, across topics around 0.03. It is a clean test bed for a
+sketch whose job is to preserve the order of similarities, not to model text.</p>
+<p>The first claim is that the classic sketch is accurate at a modest size.</p>
+<pre class="highlight"><code>    <span class="k">assert</span> <span class="n">error</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span> <span class="o">&lt;</span> <span class="mf">0.04</span>
+    <span class="k">assert</span> <span class="n">error</span><span class="o">.</span><span class="n">max</span><span class="p">()</span> <span class="o">&lt;</span> <span class="mf">0.20</span>
+    <span class="k">assert</span> <span class="n">self_similarity</span> <span class="o">==</span> <span class="mf">1.0</span>
+</code></pre>
+<p>The mean error is 0.023 and the worst pair is off by 0.164. A worst case of
+that size is expected: with 3,160 pairs and a per-pair standard error of up to
+0.0625, a handful of errors above 0.15 are ordinary. The self-similarity check
+catches an off-by-one in the minimum or a signature that depends on token
+order.</p>
+<p>The known-pair check pins the estimator to an exact value rather than a
+corpus average.</p>
+<pre class="highlight"><code>    <span class="n">known_left</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"a"</span><span class="p">,</span> <span class="s2">"b"</span><span class="p">,</span> <span class="s2">"c"</span><span class="p">,</span> <span class="s2">"d"</span><span class="p">}</span>
+    <span class="n">known_right</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"a"</span><span class="p">,</span> <span class="s2">"b"</span><span class="p">,</span> <span class="s2">"e"</span><span class="p">,</span> <span class="s2">"f"</span><span class="p">}</span>
+    <span class="n">known</span> <span class="o">=</span> <span class="n">MinHash</span><span class="p">(</span><span class="s2">"minhash"</span><span class="p">,</span> <span class="n">num_hashes</span><span class="o">=</span><span class="mi">512</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">3</span><span class="p">)</span>
+    <span class="n">known_signature</span> <span class="o">=</span> <span class="n">known</span><span class="o">.</span><span class="n">signature</span><span class="p">([</span><span class="n">known_left</span><span class="p">,</span> <span class="n">known_right</span><span class="p">])</span>
+    <span class="n">known_estimate</span> <span class="o">=</span> <span class="n">known</span><span class="o">.</span><span class="n">similarity</span><span class="p">(</span><span class="n">known_signature</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">known_signature</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+</code></pre>
+<p>The exact Jaccard is \(2/6=1/3\). With 512 hashes the estimate is 0.371,
+within the four-standard-error band used by the assertion. This is the
+smallest test that would fail if the hash family, the minimum, or the match
+count were wrong.</p>
+<p>The LSH claim is about recall and selectivity together.</p>
+<pre class="highlight"><code>    <span class="k">assert</span> <span class="n">recall</span> <span class="o">&gt;</span> <span class="mf">0.75</span>
+    <span class="k">assert</span> <span class="n">false_positives</span> <span class="o">&lt;</span> <span class="mf">0.01</span>
+    <span class="k">assert</span> <span class="mf">0.55</span> <span class="o">&lt;</span> <span class="n">threshold</span> <span class="o">&lt;</span> <span class="mf">0.57</span>
+</code></pre>
+<p>Recall alone is trivial to maximise by returning every pair; the
+false-positive rate alone is trivial to minimise by returning nothing. The
+demo fixes the ground-truth threshold at 0.5, chooses bands for a theoretical
+threshold of 0.562, and checks that the observed candidate set is both
+selective and complete enough. The small gap between 0.867 predicted and 0.875
+observed is sampling noise in the band collisions.</p>
+<p>The one-permutation claim is a contrast between two ways of handling empty
+bins.</p>
+<pre class="highlight"><code>    <span class="k">assert</span> <span class="n">one_error</span> <span class="o">&lt;</span> <span class="mf">0.05</span>
+    <span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">one_bias</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">0.02</span>
+    <span class="k">assert</span> <span class="n">raw_bias</span> <span class="o">&gt;</span> <span class="mf">0.20</span>
+    <span class="k">assert</span> <span class="n">one_error</span> <span class="o">&lt;</span> <span class="nb">abs</span><span class="p">(</span><span class="n">raw_bias</span><span class="p">)</span>
+</code></pre>
+<p>The densified sketch is accurate; the sentinel sketch is not. The comparison
+is the point. If you implement one-permutation hashing and forget the empty
+bins, the sketch looks fine on identical documents and wildly overestimates
+similarity on everything else.</p>
+<p>The b-bit claim is that the correction removes the first-order bias.</p>
+<pre class="highlight"><code>        <span class="k">assert</span> <span class="n">corrected_error</span> <span class="o">&lt;=</span> <span class="n">raw_error</span> <span class="o">+</span> <span class="mf">0.002</span>
+        <span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">corrected_bias</span><span class="p">)</span> <span class="o">&lt;</span> <span class="nb">abs</span><span class="p">(</span><span class="n">raw_bias</span><span class="p">)</span> <span class="o">+</span> <span class="mf">0.005</span>
+</code></pre>
+<p>The tolerance on the error is there because a correction can add variance even
+when it removes bias; on this corpus it also lowers the error at four and
+eight bits. The bias assertion is the important one: raw four-bit matches are
+biased upward by 0.052, and the corrected estimate is off by 0.0004.</p>
+<h2 id="complexity">Complexity <a class="header-anchor" href="#complexity">#</a></h2>
+<p>Let \(n\) be the number of documents, \(T\) the average number of tokens,
+\(k\) the signature length, \(b\) the number of bands and \(r\) the rows
+per band. Building a classic signature costs \(O(nkT)\) time: for each
+document, each of the \(k\) hashes touches every token. Memory is \(O(nk)\)
+for the signatures, or \(O(nkb)\) bits when each coordinate is truncated to
+\(b\) bits.</p>
+<p>One-permutation hashing costs \(O(n(T+ET))\) where \(E\) is the number of
+empty bins, because the first hash touches every token once and densification
+touches every token once per empty bin. From equation (7), the expected count
+is about \(ke^{-T/k}\), so the cost is between \(O(nT)\) for long documents
+and \(O(nkT)\) for very short ones. It is never asymptotically worse than the
+classic sketch and is usually a constant-factor improvement.</p>
+<p>Comparing two signatures costs \(O(k)\) and all pairs cost \(O(n^2k)\).
+Exact Jaccard on all pairs costs \(O(n^2T)\), so the sketch is a win only
+when \(k&lt;T\). On the demo's 40-token documents with \(k=64\), the sketch is
+actually larger than the token set; the win comes from LSH, which evaluates
+only \(C\) candidate pairs instead of all \(n(n-1)/2\). Candidate generation
+costs \(O(nb)\) bucket insertions plus \(O(C)\) pair insertions, and scoring
+the candidates costs \(O(Ck)\). With \(C=315\) and 3,160 pairs, the LSH path
+does roughly a tenth of the comparisons.</p>
+<p>The demo's operation counts are: 80 documents, 3,160 pairs, 64 hashes for the
+main sketch, 512 hashes for the known-pair check, 60 hashes in 12 bands for
+LSH, 64 bins for one-permutation, and 16 malformed calls. Those are the
+numbers to reproduce; wall-clock time depends on the machine and on how NumPy
+is linked.</p>
+<h2 id="failure-modes">Failure modes <a class="header-anchor" href="#failure-modes">#</a></h2>
+<ol>
+<li>
+<p><strong>Empty documents.</strong> Jaccard is undefined for an empty set, and MinHash has
+no minimum to take. The code rejects empty documents rather than returning
+a sentinel similarity. If your pipeline can produce empty documents,
+filter them or define an explicit policy before sketching.</p>
+</li>
+<li>
+<p><strong>Sentinel empty bins in one-permutation hashing.</strong> Leaving empty bins at a
+shared value makes every pair of empty bins match. The demo's mean estimate
+rises from 0.120 to 0.388, an error larger than most similarities being
+measured. The diagnostic is to inspect the fraction of empty bins; if it is
+non-trivial, densify or skip one-sided bins.</p>
+</li>
+<li>
+<p><strong>A sketch larger than the document.</strong> With 64 coordinates of 64 bits each,
+the sketch is 512 bytes. A short document of 40 token ids is 160 bytes.
+MinHash is then a comparison accelerator, not a compression scheme. Use
+b-bit sketches, reduce \(k\), or store the original ids for short
+documents.</p>
+</li>
+<li>
+<p><strong>Too few hashes.</strong> The standard error at \(J=0.5\) is
+\(1/(2\sqrt{k})\). At \(k=16\) that is 0.125, which cannot separate a
+0.60 pair from a 0.85 pair reliably. Choose \(k\) from the similarity gap
+you need to resolve, not from a default.</p>
+</li>
+<li>
+<p><strong>A mismatched LSH threshold.</strong> The band parameters set the similarity at
+which a pair is likely to become a candidate, not the similarity you
+eventually report. A threshold above the near-duplicate range loses recall;
+below it, the candidate set approaches all pairs. Plot equation (8) for
+the candidate parameters before deploying them.</p>
+</li>
+<li>
+<p><strong>Bucket skew.</strong> A very common band key, such as a band of all zeros from a
+low-entropy token set, puts many documents in one bucket and produces a
+quadratic candidate set. The usual remedies are to remove stopwords, weight
+tokens by inverse document frequency, or use a band keyed by a stronger
+hash. A candidate explosion is a data problem, not a bug in the sketch.</p>
+</li>
+<li>
+<p><strong>Too few bits.</strong> The chance correction removes the first-order bias, but
+low-bit collisions add noise, and the correction divides by \(1-2^{-b}\),
+which amplifies it. At four bits the estimate is usable on this corpus; at
+two bits the chance rate is a quarter and the correction is dominated by
+sampling noise. Compare the b-bit sketch with a full sketch on held-out
+pairs before reducing \(b\).</p>
+</li>
+<li>
+<p><strong>Unstable or adversarial hashing.</strong> A per-process hash breaks persistence.
+A hash with known collisions lets an adversary force minima to agree.
+Use a stable hash and, in adversarial settings, a keyed hash whose seed is
+not public.</p>
+</li>
+<li>
+<p><strong>Jaccard is not always the right similarity.</strong> It ignores term frequency,
+token order and weights. Two documents that repeat a word ten times have
+the same set similarity as documents that mention it once. For weighted
+sets use weighted MinHash or a cosine-style sketch; for ordered sequences
+use shingles that encode order.</p>
+</li>
+</ol>
+<h2 id="applications">Applications <a class="header-anchor" href="#applications">#</a></h2>
+<ul>
+<li><strong>Near-duplicate detection.</strong> Shingle documents, sketch them, and cluster
+or deduplicate by estimated Jaccard. This is the original Broder use case
+and still the standard first pass on web crawls, news wires and log corpora.</li>
+<li><strong>Plagiarism and copy detection.</strong> A sentence or paragraph is a set of
+word n-grams; a shared sketch is evidence of shared text. LSH makes the
+search sublinear in the corpus size.</li>
+<li><strong>Search and candidate generation.</strong> MinHash-LSH is a cheap recall layer
+before a cross-encoder or an exact scorer. Spark's <code>MinHashLSH</code> and
+<code>datasketch</code> expose exactly this pattern.</li>
+<li><strong>Genome sketching.</strong> MinHash of k-mer sets estimates Jaccard between
+genomes without alignment; Mash and similar tools use this to cluster
+sequencing reads and detect species.</li>
+<li><strong>Recommendation and set overlap.</strong> Users as sets of items, queries as sets
+of clicked documents, and tags as sets of words all admit the same sketch.
+The mergeability of MinHash is useful when user histories arrive in shards.</li>
+<li><strong>Streaming deduplication.</strong> A sketch can be updated with new tokens by
+taking coordinatewise minima, so a stream processor can maintain one
+signature per document without buffering the document.</li>
+<li><strong>Where it is a trap.</strong> Sets of a few dozen tokens are cheaper to compare
+exactly than to sketch at 64 hashes. Weighted, ordered or numeric vectors
+need a different similarity. And a MinHash estimate is not a distance
+metric: it is a noisy similarity with a known variance, so downstream
+thresholds need slack.</li>
+</ul>
+<h2 id="references">References <a class="header-anchor" href="#references">#</a></h2>
+<ul>
+<li>Broder (1997), <em>On the Resemblance and Containment of Documents</em>. The
+original MinHash sketch and the shingling pipeline for near-duplicate
+detection.</li>
+<li>Broder, Charikar, Frieze and Mitzenmacher (2000), <em>Min-Wise Independent
+Permutations</em>. The probabilistic foundation and the hash-family
+approximation.</li>
+<li>Indyk and Motwani (1998), <em>Approximate Nearest Neighbors: Towards Removing
+the Curse of Dimensionality</em>. Locality-sensitive hashing as a general
+framework.</li>
+<li>Li, Owen and Zhang (2012), <em>One Permutation Hashing</em>. Binning one
+permutation and the empty-bin problem.</li>
+<li>Shrivastava and Li (2014), <em>Densifying One Permutation Hashing via Rotation
+for Fast Near Neighbor Search</em>. The densification trick and its analysis.</li>
+<li>Li and König (2010), <em>b-Bit Minwise Hashing</em>. Truncated signatures and the
+chance-correction estimator.</li>
+<li>Leskovec, Rajaraman and Ullman (2014), <em>Mining of Massive Datasets</em>,
+chapter 3. The standard textbook treatment of shingling, MinHash and
+banded LSH.</li>
+<li>Ondov, Treangen, Melsted, Mallonee, Bergman, Koren and Phillippy (2016),
+<em>Mash: Fast Genome and Metagenome Distance Estimation Using MinHash</em>.
+MinHash at genome scale.</li>
+</ul>
+</div><nav class="pager" aria-label="Pagination"><a class="prev" href="sentence_embeddings.html"><small>Previous</small><span>Sentence embeddings</span></a><a class="next" href="../17-recommender/index.html"><small>Next</small><span>17 · Recommenders &amp; ranking</span></a></nav></div><aside class="layout__rail" aria-label="Section"><div class="rail-inner"><p class="rail-title">16 · Representation</p><ul class="rail-list"><li><a href="tfidf.html"><span class="tick">✓</span><span>TF-IDF &amp; BM25</span></a></li><li><a href="word2vec.html"><span class="tick">✓</span><span>word2vec</span></a></li><li><a href="bpe.html"><span class="tick">✓</span><span>Byte-pair encoding</span></a></li><li><a href="contrastive.html"><span class="tick">✓</span><span>Contrastive learning</span></a></li><li><a href="glove.html"><span class="tick">✓</span><span>GloVe</span></a></li><li><a href="fasttext.html"><span class="tick">✓</span><span>fastText</span></a></li><li><a href="masked_modeling.html"><span class="tick">✓</span><span>Masked modelling</span></a></li><li><a href="sentence_embeddings.html"><span class="tick">✓</span><span>Sentence embeddings</span></a></li><li><a href="minhash.html" aria-current="page"><span class="tick">✓</span><span>MinHash &amp; LSH</span></a></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>SimHash</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Product quantisation</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Contrastive predictive coding</span></span></li></ul><div class="rail-sub"><p class="rail-title">Chapters</p><ul class="rail-list"><li><a href="../15-graphs/index.html"><span class="jump">← 15 · Graphs</span></a></li><li><a href="../17-recommender/index.html"><span class="jump">17 · Recommenders &amp; ranking&nbsp;→</span></a></li></ul></div><div class="rail-sub rail-toc"><p class="rail-title">On this page</p><ul class="rail-list"><li class="lvl2"><a href="#intuition">Intuition</a></li><li class="lvl2"><a href="#variants">Variants</a></li><li class="lvl2"><a href="#derivation">Derivation</a></li><li class="lvl3"><a href="#jaccard-similarity-and-the-minimum">Jaccard similarity and the minimum</a></li><li class="lvl3"><a href="#the-sketch-estimator">The sketch estimator</a></li><li class="lvl3"><a href="#a-hash-family">A hash family</a></li><li class="lvl3"><a href="#one-permutation-and-densification">One permutation and densification</a></li><li class="lvl3"><a href="#banded-locality-sensitive-hashing">Banded locality-sensitive hashing</a></li><li class="lvl3"><a href="#b-bit-sketches">b-bit sketches</a></li><li class="lvl3"><a href="#choosing-k">Choosing k</a></li><li class="lvl2"><a href="#code-walkthrough">Code walkthrough</a></li><li class="lvl3"><a href="#stable-token-hashing">Stable token hashing</a></li><li class="lvl3"><a href="#independent-minima">Independent minima</a></li><li class="lvl3"><a href="#one-permutation-and-densification-1">One permutation and densification</a></li><li class="lvl3"><a href="#correcting-b-bit-estimates">Correcting b-bit estimates</a></li><li class="lvl3"><a href="#banded-candidate-generation">Banded candidate generation</a></li><li class="lvl3"><a href="#the-corpus-and-the-claims">The corpus and the claims</a></li><li class="lvl2"><a href="#complexity">Complexity</a></li><li class="lvl2"><a href="#failure-modes">Failure modes</a></li><li class="lvl2"><a href="#applications">Applications</a></li><li class="lvl2"><a href="#references">References</a></li></ul></div></div></aside></div>
+</main>
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <span>MLAtoms · MIT · built from Markdown</span>
+    <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/16-representation/minhash.md">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../index.html">Home</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js?v=c30b083d" defer></script>
+</body>
+</html>
