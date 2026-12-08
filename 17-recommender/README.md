@@ -5,7 +5,7 @@
 Recommendation is retrieval plus ranking, and both halves have their own algorithms. This folder goes from item co-occurrence to factorisation machines to sequential transformers, plus the learning-to-rank losses that score the final list.
 
 <!-- catalog:begin -->
-**14 atoms · 53 variants · 5 implemented**
+**14 atoms · 53 variants · 6 implemented**
 
 | Atom | File | Tier | Variants | What it does |
 |:--|:--|:--:|--:|:--|
@@ -14,7 +14,7 @@ Recommendation is retrieval plus ranking, and both halves have their own algorit
 | ✓ Matrix factorisation | [`matrix_factorization.py`](matrix_factorization.py) | 1 | 5 | Biased MF trained by SGD or ALS. |
 | ✓ Implicit ALS | [`als.py`](als.py) | 2 | 3 | Confidence-weighted factorisation for implicit feedback. |
 | ✓ BPR | [`bpr.py`](bpr.py) | 2 | 3 | Bayesian personalised ranking from pairwise preferences. |
-| · Factorization machines | [`fm.py`](fm.py) | 2 | 4 | Second-order interactions over sparse features. |
+| ✓ Factorization machines | [`fm.py`](fm.py) | 2 | 4 | Second-order interactions over sparse features. |
 | · Two-tower retrieval | [`two_tower.py`](two_tower.py) | 2 | 4 | Dual encoders, in-batch negatives and ANN serving. |
 | · Sequential recommenders | [`sequential.py`](sequential.py) | 2 | 4 | SASRec and GRU4Rec for session-based prediction. |
 | · Learning to rank | [`ranking_losses.py`](ranking_losses.py) | 2 | 6 | RankNet, LambdaRank, ListNet and LambdaMART. |
