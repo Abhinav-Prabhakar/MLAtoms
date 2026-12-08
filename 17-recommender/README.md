@@ -5,11 +5,11 @@
 Recommendation is retrieval plus ranking, and both halves have their own algorithms. This folder goes from item co-occurrence to factorisation machines to sequential transformers, plus the learning-to-rank losses that score the final list.
 
 <!-- catalog:begin -->
-**14 atoms · 53 variants · 0 implemented**
+**14 atoms · 53 variants · 1 implemented**
 
 | Atom | File | Tier | Variants | What it does |
 |:--|:--|:--:|--:|:--|
-| · Popularity baseline | [`popularity.py`](popularity.py) | 1 | 4 | Non-personalised baselines with temporal decay. |
+| ✓ Popularity baseline | [`popularity.py`](popularity.py) | 1 | 4 | Non-personalised baselines with temporal decay. |
 | · Item-item CF | [`item_cf.py`](item_cf.py) | 1 | 5 | Co-occurrence similarity, normalisation and shrinkage. |
 | · Matrix factorisation | [`matrix_factorization.py`](matrix_factorization.py) | 1 | 5 | Biased MF trained by SGD or ALS. |
 | · Implicit ALS | [`als.py`](als.py) | 2 | 3 | Confidence-weighted factorisation for implicit feedback. |
