@@ -1,0 +1,714 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Learning to rank · MLAtoms</title>
+<meta name="description" content="RankNet, LambdaRank, ListNet and LambdaMART. A recommender or a search engine does not need a score for each item in isolation; it needs an order. A…">
+<meta name="author" content="Abhinav Prabhakar">
+<meta name="generator" content="tools/site.py">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0e10" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://abhinav-prabhakar.github.io/MLAtoms/17-recommender/ranking_losses.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="sitemap" href="../sitemap.xml" type="application/xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MLAtoms">
+<meta property="og:title" content="Learning to rank">
+<meta property="og:description" content="RankNet, LambdaRank, ListNet and LambdaMART. A recommender or a search engine does not need a score for each item in isolation; it needs an order. A…">
+<meta property="og:url" content="https://abhinav-prabhakar.github.io/MLAtoms/17-recommender/ranking_losses.html">
+<meta property="og:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MLAtoms — the periodic table of machine learning">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Learning to rank">
+<meta name="twitter:description" content="RankNet, LambdaRank, ListNet and LambdaMART. A recommender or a search engine does not need a score for each item in isolation; it needs an order. A…">
+<meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta name="twitter:image:alt" content="The MLAtoms wordmark and tagline">
+<script type="application/ld+json">{"@type": "TechArticle", "headline": "Learning to rank", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/17-recommender/ranking_losses.html", "description": "RankNet, LambdaRank, ListNet and LambdaMART. A recommender or a search engine does not need a score for each item in isolation; it needs an order. A\u2026", "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
+<link rel="stylesheet" href="../assets/style.css?v=c30b083d">
+<script>
+  try {
+    var t = localStorage.getItem("mlatoms-theme");
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+<script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]],displayMath:[["\\[","\\]"]] ,tags:"none",processEscapes:true},options:{skipHtmlTags:["script","noscript","style","textarea","pre","code"]},svg:{fontCache:"global"}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+</head>
+<body data-root="../">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="../index.html">
+      <img src="../assets/favicon.svg" alt="" width="22" height="22">
+      <span>MLAtoms</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html#contents" aria-current="page">Chapters</a><a href="../docs/index.html">Docs</a><a href="https://github.com/Abhinav-Prabhakar/MLAtoms">GitHub</a></nav>
+    <button class="icon-btn" type="button" data-search-open aria-label="Search">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg></span>
+      <span class="icon-btn__label">Search</span>
+      <kbd class="search-key">/</kbd>
+    </button>
+    <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg></span>
+    </button>
+  </div>
+</header>
+<dialog class="search" aria-label="Search MLAtoms">
+  <form class="search__form" method="dialog" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>
+    <input type="search" name="q" placeholder="Search atoms, variants, chapters…" autocomplete="off" spellcheck="false" aria-label="Search query">
+    <kbd class="search-key">esc</kbd>
+  </form>
+  <ul class="search__results"></ul>
+  <p class="search__status search__hint">Type to search atoms, variants, chapters and docs.</p>
+</dialog>
+<main id="main" class="shell">
+<div class="layout"><div><div class="prose"><p class="page-meta"><a href="index.html">17 · Recommenders &amp; ranking</a><span class="page-meta__sep">/</span><span class="pill pill--t2">tier 2</span><span class="page-meta__sep">/</span><span>6 variants</span><span class="page-meta__sep">/</span><a href="ranking_losses.py.html">source</a></p><h1>Learning to rank — losses that optimise order</h1>
+<p>A recommender or a search engine does not need a score for each item in
+isolation; it needs an order. A pointwise regressor can predict relevance well
+and still put the wrong item first, because the metric depends on the whole
+list. Learning to rank changes the training signal: compare items inside the
+same query, weight the comparison by how much the metric would move, and let
+the scorer see the list it is producing.</p>
+<p>This atom implements six losses over one interface. <code>ranknet</code>, <code>lambdarank</code>,
+<code>listnet</code>, <code>listmle</code> and <code>approx_ndcg</code> fit a linear scorer by gradient descent;
+<code>lambdamart</code> fits boosted decision stumps to LambdaRank gradients. The demo
+builds 40 queries of 8 items with 4 features and grades the items 4 down to 0.
+Random scores reach NDCG@5 0.544. <code>ranknet</code> reaches 0.966, <code>lambdarank</code> 0.963,
+<code>listnet</code> 0.965, <code>listmle</code> 0.963, <code>lambdamart</code> 0.960 and <code>approx_ndcg</code> 0.946.
+The smooth objectives match a central-difference gradient to <span class="math inline">\(2\times10^{-4}\)</span>,
+LambdaRank's lambdas sum to zero per query, two runs with the same seed are
+identical, and all 7 malformed calls are refused.</p>
+<h2 id="intuition">Intuition <a class="header-anchor" href="#intuition">#</a></h2>
+<p>A ranking dataset is a collection of queries. Each query has a handful of
+items, each item has a feature vector, and each item has a graded label: 0 for
+irrelevant, 1 for marginal, up to 4 for the best answer. The labels are
+comparable inside a query, not across queries, because one query may have five
+relevant items and another none.</p>
+<p>The metric is NDCG@k. It gives each position a discount, sums the gains of the
+items the model puts in the top k, and divides by the gain of the ideal order.
+Only the first k positions matter. Moving an item from position 20 to position
+3 changes nothing if k is 10, and moving it from position 2 to position 1
+changes a lot. A loss that treats every item independently cannot see either
+change.</p>
+<p>Pairwise losses compare two items from the same query. If item A is more
+relevant than item B, the model should score A higher. RankNet makes that a
+logistic classification problem. LambdaRank adds a weight: how much would
+NDCG@k change if the two items swapped places? A pair at the top of the list
+gets a large weight, a pair at the bottom gets almost none, and the model
+spends its capacity where the metric lives.</p>
+<p>Listwise losses compare whole lists. ListNet turns the scores and the labels
+into distributions over items and minimises the cross-entropy between them.
+ListMLE writes the probability of the label ordering under a Plackett-Luce
+model and maximises it. ApproxNDCG replaces the non-differentiable sort with a
+smooth rank, so the metric itself becomes the loss.</p>
+<p>LambdaMART is the odd one out. It keeps the LambdaRank gradient but gives it to
+a tree ensemble instead of a linear model. Each boosting round fits a stump to
+the current lambdas, adds a shrunken copy to the score, and recomputes the
+lambdas. The result can represent interactions that a linear scorer cannot.</p>
+<p>The thread through all six is that the gradient has the same shape: one number
+per item, positive for items that should move up and negative for items that
+should move down. The variants differ in how that number is computed.</p>
+<h2 id="variants">Variants <a class="header-anchor" href="#variants">#</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Variant</th>
+<th style="text-align:left">Scorer</th>
+<th style="text-align:left">Training signal</th>
+<th style="text-align:left">Main settings</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>ranknet</code></td>
+<td style="text-align:left">linear</td>
+<td style="text-align:left">logistic loss on discordant pairs</td>
+<td style="text-align:left"><code>n_iter</code>, <code>learning_rate</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>lambdarank</code></td>
+<td style="text-align:left">linear</td>
+<td style="text-align:left">pair weight <span class="math inline">\(\lvert\Delta_k\rvert\)</span></td>
+<td style="text-align:left"><code>n_iter</code>, <code>k</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>listnet</code></td>
+<td style="text-align:left">linear</td>
+<td style="text-align:left">score vs label distributions</td>
+<td style="text-align:left"><code>tau</code>, <code>n_iter</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>listmle</code></td>
+<td style="text-align:left">linear</td>
+<td style="text-align:left">Plackett-Luce likelihood of the label order</td>
+<td style="text-align:left"><code>n_iter</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>lambdamart</code></td>
+<td style="text-align:left">boosted</td>
+<td style="text-align:left">lambdas as targets</td>
+<td style="text-align:left"><code>n_rounds</code>, <code>shrinkage</code>, <code>k</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>approx_ndcg</code></td>
+<td style="text-align:left">linear</td>
+<td style="text-align:left">smooth NDCG with sigmoid ranks</td>
+<td style="text-align:left"><code>tau</code>, <code>n_iter</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>ranknet</code> is the baseline. It ignores the metric and treats every discordant
+pair equally, which is reasonable when the labels are clean and the cut-off is
+not important. <code>lambdarank</code> is the metric-aware version and is usually the first
+choice for a linear model. <code>listnet</code> and <code>listmle</code> use the whole list at once
+and tend to be smoother, but they need a temperature or a well-defined label
+order; ties in the labels make ListMLE's target ambiguous.</p>
+<p><code>lambdamart</code> is the strongest off-the-shelf ranker when features are dense and
+interactions matter. It is also the slowest, because every boosting round
+recomputes all pairwise deltas. <code>approx_ndcg</code> is for when NDCG itself is the
+objective and a differentiable surrogate is acceptable; it is the only variant
+whose loss is the metric rather than a proxy for it.</p>
+<p>The <code>k</code> used in training should match the evaluation cut-off. A model trained
+with <code>k=10</code> will spend effort on positions 6 to 10 even if the product only
+shows five results.</p>
+<h2 id="derivation">Derivation <a class="header-anchor" href="#derivation">#</a></h2>
+<h3 id="metric">Metric <a class="header-anchor" href="#metric">#</a></h3>
+<p>Let a query have items <span class="math inline">\(1,\dots,m\)</span>, scores <span class="math inline">\(s_i\)</span> and gains
+<span class="math inline">\(g_i=2^{y_i}-1\)</span>. Let <span class="math inline">\(\pi\)</span> sort the items by decreasing score. Then</p>
+<div class="math block">
+\[\mathrm{DCG}_k(s,y)=\sum_{r=1}^{k}
+\frac{g_{\pi_r}}{\log_2(1+r)},\qquad
+\pi=\mathrm{argsort}(-s).
+\qquad (1)\]
+</div>
+<p>The ideal DCG sorts by the labels instead of the scores, and</p>
+<div class="math block">
+\[\mathrm{NDCG}_k(s,y)=
+\frac{\mathrm{DCG}_k(s,y)}{\mathrm{IDCG}_k(y)}.
+\qquad (2)\]
+</div>
+<p>The exponential gain is why a label of 4 is worth 15 and a label of 1 is worth</p>
+<ol>
+<li>The discount is why position 1 is worth a full unit and position 10 about
+0.29.</li>
+</ol>
+<h3 id="ranknet">RankNet <a class="header-anchor" href="#ranknet">#</a></h3>
+<p>For a pair with <span class="math inline">\(y_i>y_j\)</span>, RankNet asks for <span class="math inline">\(s_i>s_j\)</span> through the logistic
+loss</p>
+<div class="math block">
+\[L_{ij}=\log\left(1+e^{-(s_i-s_j)}\right).
+\qquad (3)\]
+</div>
+<p>The derivative with respect to the two scores is</p>
+<div class="math block">
+\[\frac{\partial L_{ij}}{\partial s_i}
+=-\frac{1}{1+e^{s_i-s_j}},\qquad
+\frac{\partial L_{ij}}{\partial s_j}
+=+\frac{1}{1+e^{s_i-s_j}}.
+\qquad (4)\]
+</div>
+<p>The full loss sums (3) over every pair with different labels and divides by the
+number of queries. Pairs with equal labels are skipped: the data does not say
+which one should come first, and inventing an order adds noise.</p>
+<h3 id="lambdarank">LambdaRank <a class="header-anchor" href="#lambdarank">#</a></h3>
+<p>LambdaRank keeps the pairwise logistic shape but multiplies each pair by the
+NDCG change its swap would cause. Let <span class="math inline">\(s^{(ij)}\)</span> be the score vector with
+<span class="math inline">\(s_i\)</span> and <span class="math inline">\(s_j\)</span> exchanged. Then</p>
+<div class="math block">
+\[\Delta_{ij}=
+\frac{\left\lvert
+\mathrm{DCG}_k(s^{(ij)},y)-\mathrm{DCG}_k(s,y)
+\right\rvert}{\mathrm{IDCG}_k(y)}.
+\qquad (5)\]
+</div>
+<p>For <span class="math inline">\(y_i>y_j\)</span>, the lambda is</p>
+<div class="math block">
+\[\lambda_{ij}=\Delta_{ij}\,\sigma(s_j-s_i),
+\qquad (6)\]
+</div>
+<p>and item <span class="math inline">\(i\)</span> receives <span class="math inline">\(+\lambda_{ij}\)</span> while item <span class="math inline">\(j\)</span> receives
+<span class="math inline">\(-\lambda_{ij}\)</span>. Summing over pairs gives one lambda per item, and the update
+is gradient ascent on the metric:</p>
+<div class="math block">
+\[s\leftarrow s+\eta\lambda.
+\qquad (7)\]
+</div>
+<p>The implementation returns <span class="math inline">\(-\lambda\)</span> as the score gradient because the class
+minimises its losses. The important difference from RankNet is that
+<span class="math inline">\(\Delta_{ij}\)</span> is not differentiated. It is recomputed after every update and
+treated as a constant during the step. LambdaRank is therefore not the gradient
+of a scalar function; it is a direction field that points uphill on NDCG. That
+is why its <code>loss_</code> records negative NDCG rather than a decreasing objective.</p>
+<p>The swap delta is zero when the two scores are equal, because swapping equal
+values leaves the sorted order unchanged. This is the cold-start problem: at
+<span class="math inline">\(s=0\)</span> every lambda is zero, so a linear model initialised at zero never moves.
+The implementation starts from small random scores for exactly this reason.</p>
+<h3 id="listnet">ListNet <a class="header-anchor" href="#listnet">#</a></h3>
+<p>ListNet replaces the hard ordering with two distributions. With temperature
+<span class="math inline">\(\tau\)</span>,</p>
+<div class="math block">
+\[P_i=\frac{e^{s_i/\tau}}{\sum_j e^{s_j/\tau}},\qquad
+Q_i=\frac{e^{y_i}}{\sum_j e^{y_j}}.
+\qquad (8)\]
+</div>
+<p>The loss is the cross-entropy</p>
+<div class="math block">
+\[L=-\sum_i Q_i\log P_i,
+\qquad (9)\]
+</div>
+<p>whose gradient is the difference of the two distributions:</p>
+<div class="math block">
+\[\frac{\partial L}{\partial s_i}
+=\frac{P_i-Q_i}{\tau}.
+\qquad (10)\]
+</div>
+<p>A low temperature makes <span class="math inline">\(P\)</span> peak on the top-scoring item; a high temperature
+flattens it. ListNet is a listwise analogue of softmax classification, with the
+labels playing the role of the target distribution.</p>
+<h3 id="listmle">ListMLE <a class="header-anchor" href="#listmle">#</a></h3>
+<p>ListMLE writes the probability of observing the label order directly. Let
+<span class="math inline">\(\pi\)</span> sort the items by decreasing label. The Plackett-Luce likelihood of
+that order under the scores is</p>
+<div class="math block">
+\[L=-\sum_{t=1}^{m}\log
+\frac{e^{s_{\pi_t}}}{\sum_{u=t}^{m}e^{s_{\pi_u}}}.
+\qquad (11)\]
+</div>
+<p>The last term is zero because the final denominator contains one item. For each
+position <span class="math inline">\(t\)</span>, the suffix contributes a softmax; summed over positions, the
+gradient is</p>
+<div class="math block">
+\[p_{t,u}=\frac{e^{s_{\pi_u}}}{\sum_{v=t}^{m}e^{s_{\pi_v}}},\qquad
+\frac{\partial L}{\partial s_{\pi_u}}
+=\sum_{t=1}^{u}p_{t,u}-1.
+\qquad (12)\]
+</div>
+<p>The implementation loops over the first <span class="math inline">\(m-1\)</span> positions, adds the suffix
+softmax to every item still in the running, and subtracts one from the item
+that actually occurred. That is the same pattern as a sequence model's
+next-token loss.</p>
+<p>Ties in <span class="math inline">\(y\)</span> are resolved by a stable sort on the original index. The loss is
+still well defined, but the target order is arbitrary among tied items, which
+is a modelling choice rather than a property of the data.</p>
+<h3 id="approxndcg">ApproxNDCG <a class="header-anchor" href="#approxndcg">#</a></h3>
+<p>The sort in (1) has no derivative. ApproxNDCG replaces the rank of item <span class="math inline">\(j\)</span>
+with the expected number of items that outrank it under a sigmoid:</p>
+<div class="math block">
+\[\hat r_j=1+\sum_{i\ne j}\sigma\left(\frac{s_i-s_j}{\tau}\right).
+\qquad (13)\]
+</div>
+<p>When <span class="math inline">\(s_i\gg s_j\)</span> the sigmoid is 1 and item <span class="math inline">\(i\)</span> contributes a full position;
+when <span class="math inline">\(s_i\ll s_j\)</span> it contributes nothing. The surrogate objective is</p>
+<div class="math block">
+\[L=-\frac{1}{\mathrm{IDCG}_k(y)}
+\sum_j \frac{g_j}{\log_2(1+\hat r_j)}.
+\qquad (14)\]
+</div>
+<p>Write the derivative of the discount as</p>
+<div class="math block">
+\[c_j=\frac{g_j}{\mathrm{IDCG}_k(y)\,(1+\hat r_j)\ln 2\,
+\left(\log_2(1+\hat r_j)\right)^2}.
+\qquad (15)\]
+</div>
+<p>Then, with <span class="math inline">\(p_{ij}=\sigma_{ij}(1-\sigma_{ij})/\tau\)</span> and
+<span class="math inline">\(\sigma_{ij}=\sigma((s_i-s_j)/\tau)\)</span>,</p>
+<div class="math block">
+\[\frac{\partial L}{\partial s_i}
+=-c_i\sum_{j\ne i}p_{ij}+\sum_{j\ne i}c_j p_{ij}.
+\qquad (16)\]
+</div>
+<p>The first term is the effect of moving item <span class="math inline">\(i\)</span> on its own discount; the
+second is its effect on everyone else's rank. The implementation builds the
+matrix <span class="math inline">\(p\)</span>, zeros its diagonal, and evaluates (16) as
+<code>-c * rowsum + p @ c</code>.</p>
+<h3 id="lambdamart">LambdaMART <a class="header-anchor" href="#lambdamart">#</a></h3>
+<p>LambdaMART uses the same lambdas as (6) but fits a stump instead of taking a
+linear step. At round <span class="math inline">\(t\)</span>,</p>
+<div class="math block">
+\[s^{(t)}=s^{(t-1)}+\nu h_t,\qquad
+h_t=\mathrm{stump}\left(X;\lambda(s^{(t-1)})\right),
+\qquad (17)\]
+</div>
+<p>where <span class="math inline">\(\nu\)</span> is the shrinkage. The stump partitions the items on one feature
+and predicts a constant in each leaf. This implementation fits the leaf value
+as the mean lambda in the leaf,</p>
+<div class="math block">
+\[\gamma_{t,\ell}=\frac{1}{\lvert I_{t,\ell}\rvert}
+\sum_{i\in I_{t,\ell}}\lambda_i,
+\qquad (18)\]
+</div>
+<p>which is the least-squares solution for a squared-error stump. The paper uses a
+Newton ratio of first and second derivatives; the mean is the first-order
+version and differs only by a per-leaf scale, which the shrinkage absorbs. The
+paper also builds deeper trees, while this implementation uses depth-1 stumps
+so the lambda-to-tree path stays visible; the boosting loop is otherwise the
+same.</p>
+<h3 id="linear-scorer">Linear scorer <a class="header-anchor" href="#linear-scorer">#</a></h3>
+<p>All five linear variants share the same parameter update. If <span class="math inline">\(g_s\)</span> is the
+per-item score gradient, the chain rule through <span class="math inline">\(s=Xw\)</span> gives</p>
+<div class="math block">
+\[\nabla_w L=X^\top g_s/Q,
+\qquad (19)\]
+</div>
+<p>where <span class="math inline">\(Q\)</span> is the number of queries and <span class="math inline">\(g_s\)</span> is already averaged over
+queries. The implementation computes <code>X.T @ grad_scores</code> after
+<code>_score_gradient</code> has done the averaging. Forgetting that transpose is the
+easiest bug in the file: the score gradient has one entry per row, while the
+parameter gradient has one entry per feature.</p>
+<h2 id="code-walkthrough">Code walkthrough <a class="header-anchor" href="#code-walkthrough">#</a></h2>
+<p>The file is laid out as metric, losses, stump, model, demo. Every loss returns
+either a scalar or a scalar and a per-item gradient; the model only needs those
+two shapes.</p>
+<h3 id="metric-1">Metric <a class="header-anchor" href="#metric-1">#</a></h3>
+<p><code>_dcg</code> sorts by score, cuts at <span class="math inline">\(k\)</span>, and applies the exponential gain and the
+log discount.</p>
+<pre class="highlight"><code><span class="k">def</span><span class="w"> </span><span class="nf">_dcg</span><span class="p">(</span><span class="n">scores</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">y</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">k</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+    <span class="n">order</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="o">-</span><span class="n">scores</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"stable"</span><span class="p">)[:</span><span class="n">k</span><span class="p">]</span>
+    <span class="n">gains</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">power</span><span class="p">(</span><span class="mf">2.0</span><span class="p">,</span> <span class="n">y</span><span class="p">[</span><span class="n">order</span><span class="p">])</span> <span class="o">-</span> <span class="mf">1.0</span>
+    <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">gains</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">log2</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">order</span><span class="p">)</span> <span class="o">+</span> <span class="mi">2</span><span class="p">))))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_ndcg</span><span class="p">(</span><span class="n">scores</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">y</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">k</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+    <span class="n">ideal</span> <span class="o">=</span> <span class="n">_dcg</span><span class="p">(</span><span class="n">y</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">_dcg</span><span class="p">(</span><span class="n">scores</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span> <span class="o">/</span> <span class="n">ideal</span> <span class="k">if</span> <span class="n">ideal</span> <span class="o">&gt;</span> <span class="mf">0.0</span> <span class="k">else</span> <span class="mf">0.0</span>
+</code></pre>
+<p>The ideal DCG calls <code>_dcg</code> with the labels as the ranking, which is why <code>y</code> is
+passed twice. The guard against a zero ideal handles a query whose labels are
+all zero: NDCG is undefined there, and returning zero is safer than dividing by
+zero. The stable sort breaks score ties by index, so the metric is deterministic
+even when the model produces equal scores.</p>
+<h3 id="ranknet-1">RankNet <a class="header-anchor" href="#ranknet-1">#</a></h3>
+<p>The pairwise loop visits each unordered pair once and orients it by label.</p>
+<pre class="highlight"><code><span class="k">def</span><span class="w"> </span><span class="nf">_ranknet_gradient</span><span class="p">(</span><span class="n">scores</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">y</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+    <span class="n">grad</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">scores</span><span class="p">)</span>
+    <span class="n">m</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">scores</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">m</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">a</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">m</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">y</span><span class="p">[</span><span class="n">a</span><span class="p">]</span> <span class="o">==</span> <span class="n">y</span><span class="p">[</span><span class="n">b</span><span class="p">]:</span>
+                <span class="k">continue</span>
+            <span class="n">hi</span><span class="p">,</span> <span class="n">lo</span> <span class="o">=</span> <span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">)</span> <span class="k">if</span> <span class="n">y</span><span class="p">[</span><span class="n">a</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">y</span><span class="p">[</span><span class="n">b</span><span class="p">]</span> <span class="k">else</span> <span class="p">(</span><span class="n">b</span><span class="p">,</span> <span class="n">a</span><span class="p">)</span>
+            <span class="n">p</span> <span class="o">=</span> <span class="n">_sigmoid</span><span class="p">(</span><span class="n">scores</span><span class="p">[</span><span class="n">lo</span><span class="p">]</span> <span class="o">-</span> <span class="n">scores</span><span class="p">[</span><span class="n">hi</span><span class="p">])</span>
+            <span class="n">grad</span><span class="p">[</span><span class="n">hi</span><span class="p">]</span> <span class="o">-=</span> <span class="n">p</span>
+            <span class="n">grad</span><span class="p">[</span><span class="n">lo</span><span class="p">]</span> <span class="o">+=</span> <span class="n">p</span>
+    <span class="k">return</span> <span class="n">grad</span>
+</code></pre>
+<p><code>p</code> is <span class="math inline">\(\sigma(s_{lo}-s_{hi})\)</span>, the probability that the less relevant item is
+currently winning. When the pair is already ordered correctly and the margin is
+large, <code>p</code> is near zero and the pair stops contributing. When the pair is
+inverted, <code>p</code> is near one and the gradient is large. The signs are the ones in
+(4): the high-relevance item gets a negative gradient, so gradient descent
+raises its score.</p>
+<h3 id="lambdarank-1">LambdaRank <a class="header-anchor" href="#lambdarank-1">#</a></h3>
+<p>The lambda loop differs from RankNet in one line: the weight.</p>
+<pre class="highlight"><code><span class="k">def</span><span class="w"> </span><span class="nf">_lambdas</span><span class="p">(</span><span class="n">scores</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">y</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">k</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""LambdaRank ascent direction: positive moves an item up the list."""</span>
+    <span class="n">lam</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">scores</span><span class="p">)</span>
+    <span class="n">m</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">scores</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">m</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">b</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">a</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">m</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">y</span><span class="p">[</span><span class="n">a</span><span class="p">]</span> <span class="o">==</span> <span class="n">y</span><span class="p">[</span><span class="n">b</span><span class="p">]:</span>
+                <span class="k">continue</span>
+            <span class="n">hi</span><span class="p">,</span> <span class="n">lo</span> <span class="o">=</span> <span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">)</span> <span class="k">if</span> <span class="n">y</span><span class="p">[</span><span class="n">a</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">y</span><span class="p">[</span><span class="n">b</span><span class="p">]</span> <span class="k">else</span> <span class="p">(</span><span class="n">b</span><span class="p">,</span> <span class="n">a</span><span class="p">)</span>
+            <span class="n">delta</span> <span class="o">=</span> <span class="n">_swap_delta</span><span class="p">(</span><span class="n">scores</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">a</span><span class="p">,</span> <span class="n">b</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span>
+            <span class="n">weight</span> <span class="o">=</span> <span class="n">delta</span> <span class="o">*</span> <span class="n">_sigmoid</span><span class="p">(</span><span class="n">scores</span><span class="p">[</span><span class="n">lo</span><span class="p">]</span> <span class="o">-</span> <span class="n">scores</span><span class="p">[</span><span class="n">hi</span><span class="p">])</span>
+            <span class="n">lam</span><span class="p">[</span><span class="n">hi</span><span class="p">]</span> <span class="o">+=</span> <span class="n">weight</span>
+            <span class="n">lam</span><span class="p">[</span><span class="n">lo</span><span class="p">]</span> <span class="o">-=</span> <span class="n">weight</span>
+    <span class="k">return</span> <span class="n">lam</span>
+</code></pre>
+<p><code>_swap_delta</code> computes (5) literally:</p>
+<pre class="highlight"><code>    <span class="n">base</span> <span class="o">=</span> <span class="n">_dcg</span><span class="p">(</span><span class="n">scores</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span>
+    <span class="n">swapped</span> <span class="o">=</span> <span class="n">scores</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+    <span class="n">swapped</span><span class="p">[</span><span class="n">first</span><span class="p">],</span> <span class="n">swapped</span><span class="p">[</span><span class="n">second</span><span class="p">]</span> <span class="o">=</span> <span class="n">swapped</span><span class="p">[</span><span class="n">second</span><span class="p">],</span> <span class="n">swapped</span><span class="p">[</span><span class="n">first</span><span class="p">]</span>
+    <span class="k">return</span> <span class="nb">abs</span><span class="p">(</span><span class="n">_dcg</span><span class="p">(</span><span class="n">swapped</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span> <span class="o">-</span> <span class="n">base</span><span class="p">)</span>
+</code></pre>
+<p>Recomputing the metric is more expensive than the closed-form
+<span class="math inline">\((g_i-g_j)(d_i-d_j)\)</span> used in production, but it is exact when one of the
+items is outside the top <span class="math inline">\(k\)</span>, and it is short enough to audit. The absolute
+value matters: a swap can help or hurt NDCG, and LambdaRank wants the magnitude
+of the change, not its sign.</p>
+<h3 id="listnet-1">ListNet <a class="header-anchor" href="#listnet-1">#</a></h3>
+<p>The log-sum-exp form avoids underflow when the scores are large.</p>
+<pre class="highlight"><code><span class="k">def</span><span class="w"> </span><span class="nf">_listnet_loss</span><span class="p">(</span><span class="n">scores</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">y</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">tau</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+    <span class="n">z</span> <span class="o">=</span> <span class="n">scores</span> <span class="o">/</span> <span class="n">tau</span>
+    <span class="n">q</span> <span class="o">=</span> <span class="n">_softmax</span><span class="p">(</span><span class="n">y</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">logaddexp</span><span class="o">.</span><span class="n">reduce</span><span class="p">(</span><span class="n">z</span><span class="p">)</span> <span class="o">-</span> <span class="n">q</span> <span class="o">@</span> <span class="n">z</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_listnet_gradient</span><span class="p">(</span><span class="n">scores</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">y</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">tau</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+    <span class="n">p</span> <span class="o">=</span> <span class="n">_softmax</span><span class="p">(</span><span class="n">scores</span> <span class="o">/</span> <span class="n">tau</span><span class="p">)</span>
+    <span class="n">q</span> <span class="o">=</span> <span class="n">_softmax</span><span class="p">(</span><span class="n">y</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">(</span><span class="n">p</span> <span class="o">-</span> <span class="n">q</span><span class="p">)</span> <span class="o">/</span> <span class="n">tau</span>
+</code></pre>
+<p><code>logaddexp.reduce(z)</code> is <span class="math inline">\(\log\sum_j e^{z_j}\)</span> without exponentiating the
+largest term, and subtracting <code>q @ z</code> turns the cross-entropy into that
+log-sum-exp minus the expected score. The gradient is the distribution
+difference from (10), divided by the temperature. A small <code>tau</code> makes <code>P</code>
+sharper; <code>Q</code> is fixed by the labels, so the gradient grows as the two
+distributions separate.</p>
+<h3 id="listmle-1">ListMLE <a class="header-anchor" href="#listmle-1">#</a></h3>
+<p>The suffix loop is a softmax over the items that have not been placed yet.</p>
+<pre class="highlight"><code>    <span class="n">order</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="o">-</span><span class="n">y</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"stable"</span><span class="p">)</span>
+    <span class="n">loss</span> <span class="o">=</span> <span class="mf">0.0</span>
+    <span class="n">grad</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">scores</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">order</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">):</span>
+        <span class="n">tail</span> <span class="o">=</span> <span class="n">order</span><span class="p">[</span><span class="n">t</span><span class="p">:]</span>
+        <span class="n">z</span> <span class="o">=</span> <span class="n">scores</span><span class="p">[</span><span class="n">tail</span><span class="p">]</span>
+        <span class="n">lse</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">logaddexp</span><span class="o">.</span><span class="n">reduce</span><span class="p">(</span><span class="n">z</span><span class="p">))</span>
+        <span class="n">loss</span> <span class="o">+=</span> <span class="n">lse</span> <span class="o">-</span> <span class="n">scores</span><span class="p">[</span><span class="n">order</span><span class="p">[</span><span class="n">t</span><span class="p">]]</span>
+        <span class="n">p</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">z</span> <span class="o">-</span> <span class="n">lse</span><span class="p">)</span>
+        <span class="n">grad</span><span class="p">[</span><span class="n">tail</span><span class="p">]</span> <span class="o">+=</span> <span class="n">p</span>
+        <span class="n">grad</span><span class="p">[</span><span class="n">order</span><span class="p">[</span><span class="n">t</span><span class="p">]]</span> <span class="o">-=</span> <span class="mf">1.0</span>
+    <span class="k">return</span> <span class="n">loss</span><span class="p">,</span> <span class="n">grad</span>
+</code></pre>
+<p>At step <code>t</code>, <code>tail</code> is the set of items still eligible. The loss adds
+<span class="math inline">\(\log\sum e^s - s_{\pi_t}\)</span>, which is the negative log probability of picking
+the correct item from the suffix. The gradient is the softmax <code>p</code> over the
+suffix, with one subtracted from the item that was actually chosen. The loop
+stops at <code>len(order) - 1</code> because the final suffix has one item: its loss is
+zero and its gradient contribution cancels.</p>
+<h3 id="approxndcg-1">ApproxNDCG <a class="header-anchor" href="#approxndcg-1">#</a></h3>
+<p>The pairwise sigmoid matrix gives every item a smooth rank.</p>
+<pre class="highlight"><code>    <span class="n">diff</span> <span class="o">=</span> <span class="p">(</span><span class="n">scores</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">-</span> <span class="n">scores</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:])</span> <span class="o">/</span> <span class="n">tau</span>
+    <span class="n">sig</span> <span class="o">=</span> <span class="n">_sigmoid</span><span class="p">(</span><span class="n">diff</span><span class="p">)</span>
+    <span class="n">ranks</span> <span class="o">=</span> <span class="mf">0.5</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">sig</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>  <span class="c1"># 1 + sum_{i != j} sigmoid, diagonal 0.5</span>
+    <span class="n">logr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">log2</span><span class="p">(</span><span class="mf">1.0</span> <span class="o">+</span> <span class="n">ranks</span><span class="p">)</span>
+    <span class="n">disc</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="n">logr</span>
+    <span class="n">ideal</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="o">-</span><span class="n">y</span><span class="p">,</span> <span class="n">kind</span><span class="o">=</span><span class="s2">"stable"</span><span class="p">)</span>
+    <span class="n">idcg</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">gains</span><span class="p">[</span><span class="n">ideal</span><span class="p">]</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">log2</span><span class="p">(</span><span class="mf">1.0</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">m</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)))</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">idcg</span> <span class="o">==</span> <span class="mf">0.0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="mf">0.0</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">scores</span><span class="p">)</span>
+    <span class="n">loss</span> <span class="o">=</span> <span class="o">-</span><span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">gains</span> <span class="o">*</span> <span class="n">disc</span><span class="p">))</span> <span class="o">/</span> <span class="n">idcg</span>
+
+    <span class="n">ddisc</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="p">((</span><span class="mf">1.0</span> <span class="o">+</span> <span class="n">ranks</span><span class="p">)</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="mf">2.0</span><span class="p">)</span> <span class="o">*</span> <span class="n">logr</span><span class="o">**</span><span class="mi">2</span><span class="p">)</span>
+    <span class="n">c</span> <span class="o">=</span> <span class="n">gains</span> <span class="o">*</span> <span class="n">ddisc</span> <span class="o">/</span> <span class="n">idcg</span>
+    <span class="n">p</span> <span class="o">=</span> <span class="n">sig</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">sig</span><span class="p">)</span> <span class="o">/</span> <span class="n">tau</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">fill_diagonal</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+    <span class="n">grad</span> <span class="o">=</span> <span class="o">-</span><span class="n">c</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">+</span> <span class="n">p</span> <span class="o">@</span> <span class="n">c</span>
+    <span class="k">return</span> <span class="n">loss</span><span class="p">,</span> <span class="n">grad</span>
+</code></pre>
+<p>The diagonal of <code>sig</code> is <span class="math inline">\(\sigma(0)=0.5\)</span>, which is not a real comparison of an
+item with itself. Adding 0.5 to the column sum cancels it, leaving
+<span class="math inline">\(1+\sum_{i\ne j}\sigma_{ij}\)</span>. The <code>np.fill_diagonal(p, 0.0)</code> line removes the
+same self-comparison from the derivative; without it, every item would receive
+a spurious contribution from its own rank. The <code>idcg == 0.0</code> guard handles a
+query with no relevant items: NDCG is undefined there, and returning a zero
+loss keeps the gradient finite. The final line is (16) in matrix form:
+<code>-c * np.sum(p, axis=1)</code> is the first term, <code>p @ c</code> the second.</p>
+<h3 id="stump">Stump <a class="header-anchor" href="#stump">#</a></h3>
+<p>The stump searches every feature and every midpoint, using prefix sums to score
+a split in constant time.</p>
+<pre class="highlight"><code>        <span class="k">for</span> <span class="n">cut</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">n</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">x</span><span class="p">[</span><span class="n">cut</span><span class="p">]</span> <span class="o">==</span> <span class="n">x</span><span class="p">[</span><span class="n">cut</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]:</span>
+                <span class="k">continue</span>
+            <span class="n">left_n</span><span class="p">,</span> <span class="n">right_n</span> <span class="o">=</span> <span class="n">cut</span><span class="p">,</span> <span class="n">n</span> <span class="o">-</span> <span class="n">cut</span>
+            <span class="n">left_s</span><span class="p">,</span> <span class="n">right_s</span> <span class="o">=</span> <span class="n">csum</span><span class="p">[</span><span class="n">cut</span> <span class="o">-</span> <span class="mi">1</span><span class="p">],</span> <span class="n">total</span> <span class="o">-</span> <span class="n">csum</span><span class="p">[</span><span class="n">cut</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span>
+            <span class="n">left_ss</span> <span class="o">=</span> <span class="n">csum2</span><span class="p">[</span><span class="n">cut</span> <span class="o">-</span> <span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="n">left_s</span><span class="o">**</span><span class="mi">2</span> <span class="o">/</span> <span class="n">left_n</span>
+            <span class="n">right_ss</span> <span class="o">=</span> <span class="p">(</span><span class="n">total2</span> <span class="o">-</span> <span class="n">csum2</span><span class="p">[</span><span class="n">cut</span> <span class="o">-</span> <span class="mi">1</span><span class="p">])</span> <span class="o">-</span> <span class="n">right_s</span><span class="o">**</span><span class="mi">2</span> <span class="o">/</span> <span class="n">right_n</span>
+            <span class="n">sse</span> <span class="o">=</span> <span class="n">left_ss</span> <span class="o">+</span> <span class="n">right_ss</span>
+</code></pre>
+<p><code>csum</code> and <code>csum2</code> are the prefix sums of the target and its square. For a
+candidate cut, <code>left_s**2 / left_n</code> is the sum of squares explained by the left
+leaf, so <code>csum2 - left_s**2 / left_n</code> is the residual sum of squares. Splits
+between equal feature values are skipped because they cannot be reproduced at
+prediction time. The best split is the one with the smallest total residual;
+the leaf values are the two means.</p>
+<h3 id="lambdamart-and-the-linear-fit">LambdaMART and the linear fit <a class="header-anchor" href="#lambdamart-and-the-linear-fit">#</a></h3>
+<p>LambdaMART recomputes the lambdas after every tree.</p>
+<pre class="highlight"><code>        <span class="n">scores</span> <span class="o">=</span> <span class="mf">0.01</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">y</span><span class="p">))</span>
+        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n_rounds</span><span class="p">):</span>
+            <span class="n">lam</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">y</span><span class="p">))</span>
+            <span class="k">for</span> <span class="n">idx</span> <span class="ow">in</span> <span class="n">_split</span><span class="p">(</span><span class="n">groups</span><span class="p">):</span>
+                <span class="n">lam</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span> <span class="o">=</span> <span class="n">_lambdas</span><span class="p">(</span><span class="n">scores</span><span class="p">[</span><span class="n">idx</span><span class="p">],</span> <span class="n">y</span><span class="p">[</span><span class="n">idx</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">k</span><span class="p">)</span>
+            <span class="n">tree</span> <span class="o">=</span> <span class="n">_fit_stump</span><span class="p">(</span><span class="n">X</span><span class="p">,</span> <span class="n">lam</span><span class="p">)</span>
+            <span class="n">scores</span> <span class="o">+=</span> <span class="bp">self</span><span class="o">.</span><span class="n">shrinkage</span> <span class="o">*</span> <span class="n">tree</span><span class="o">.</span><span class="n">predict</span><span class="p">(</span><span class="n">X</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">trees_</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">tree</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">loss_</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="o">-</span><span class="n">_mean_ndcg</span><span class="p">(</span><span class="n">scores</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">groups</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">k</span><span class="p">))</span>
+</code></pre>
+<p>The initial <code>0.01</code> noise is not cosmetic. With all scores equal, every swap
+delta is zero, so the first stump would fit a constant zero and the ensemble
+would never leave the tie. The same reasoning applies to the linear variants:</p>
+<pre class="highlight"><code>        <span class="c1"># Distinct initial scores matter: LambdaRank has zero gradient when</span>
+        <span class="c1"># every item is tied, because swapping tied items leaves NDCG alone.</span>
+        <span class="n">w</span> <span class="o">=</span> <span class="mf">0.01</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">_rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="n">X</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n_iter</span><span class="p">):</span>
+            <span class="n">scores</span> <span class="o">=</span> <span class="n">X</span> <span class="o">@</span> <span class="n">w</span>
+            <span class="n">grad_scores</span> <span class="o">=</span> <span class="n">_score_gradient</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">variant</span><span class="p">,</span> <span class="n">scores</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">groups</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">k</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">tau</span>
+            <span class="p">)</span>
+            <span class="n">w</span> <span class="o">-=</span> <span class="bp">self</span><span class="o">.</span><span class="n">learning_rate</span> <span class="o">*</span> <span class="p">(</span><span class="n">X</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">grad_scores</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">loss_</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="n">_objective</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">variant</span><span class="p">,</span> <span class="n">X</span> <span class="o">@</span> <span class="n">w</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">groups</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">k</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">tau</span><span class="p">)</span>
+            <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">w_</span> <span class="o">=</span> <span class="n">w</span>
+</code></pre>
+<p>The <code>X.T @ grad_scores</code> line is (19). <code>_score_gradient</code> returns one number per
+item, already divided by the number of queries; multiplying by the feature
+matrix turns it into one number per feature. The loss is recorded after the
+step, so <code>loss_[0]</code> is the value after the first update, not the initial value.</p>
+<h3 id="checks">Checks <a class="header-anchor" href="#checks">#</a></h3>
+<p>The demo verifies each smooth objective against a central difference before
+training anything.</p>
+<pre class="highlight"><code>    <span class="k">for</span> <span class="n">variant</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"ranknet"</span><span class="p">,</span> <span class="s2">"listnet"</span><span class="p">,</span> <span class="s2">"listmle"</span><span class="p">,</span> <span class="s2">"approx_ndcg"</span><span class="p">):</span>
+        <span class="n">analytic</span> <span class="o">=</span> <span class="n">_score_gradient</span><span class="p">(</span>
+            <span class="n">variant</span><span class="p">,</span> <span class="n">tiny_s</span><span class="p">,</span> <span class="n">tiny_y</span><span class="p">,</span> <span class="n">tiny_groups</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mf">0.7</span>
+        <span class="p">)</span>
+        <span class="n">numeric</span> <span class="o">=</span> <span class="n">_numeric_gradient</span><span class="p">(</span>
+            <span class="n">variant</span><span class="p">,</span> <span class="n">tiny_s</span><span class="p">,</span> <span class="n">tiny_y</span><span class="p">,</span> <span class="n">tiny_groups</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mf">0.7</span>
+        <span class="p">)</span>
+        <span class="k">assert</span> <span class="n">np</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">analytic</span><span class="p">,</span> <span class="n">numeric</span><span class="p">,</span> <span class="n">atol</span><span class="o">=</span><span class="mf">2e-4</span><span class="p">),</span> <span class="n">variant</span>
+</code></pre>
+<p>The tolerance is loose enough for a finite difference with <code>eps=1e-6</code> and tight
+enough to catch a sign error or a missing diagonal correction. LambdaRank is
+not in the list because it has no scalar objective to difference; instead the
+demo checks that its lambdas sum to zero and that a badly ordered pair produces
+opposite-signed lambdas. The closed-form assertions check RankNet and ListMLE
+against <code>np.logaddexp(0, d)</code> on a two-item query, and NDCG against the value
+one for a perfect ranking.</p>
+<h2 id="complexity">Complexity <a class="header-anchor" href="#complexity">#</a></h2>
+<p>Let <span class="math inline">\(Q\)</span> be the number of queries, <span class="math inline">\(m\)</span> the items per query (assume equal for
+brevity), <span class="math inline">\(n=Qm\)</span> the rows, <span class="math inline">\(d\)</span> the features, <span class="math inline">\(k\)</span> the cut-off, <span class="math inline">\(T\)</span> the
+gradient steps and <span class="math inline">\(B\)</span> the boosting rounds. Scoring is <span class="math inline">\(O(nd)\)</span> for the
+linear variants and <span class="math inline">\(O(Bn)\)</span> for the stump ensemble.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Variant</th>
+<th style="text-align:left">Time per iteration</th>
+<th style="text-align:left">Memory</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>ranknet</code></td>
+<td style="text-align:left"><span class="math inline">\(O(Qm^2+nd)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(n)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>lambdarank</code></td>
+<td style="text-align:left"><span class="math inline">\(O(Qm^2k\log k+nd)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(n)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>listnet</code></td>
+<td style="text-align:left"><span class="math inline">\(O(n+nd)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(n)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>listmle</code></td>
+<td style="text-align:left"><span class="math inline">\(O(Qm^2+nd)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(n)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>approx_ndcg</code></td>
+<td style="text-align:left"><span class="math inline">\(O(Qm^2+nd)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(m^2)\)</span> per query</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>lambdamart</code></td>
+<td style="text-align:left"><span class="math inline">\(O(B(Qm^2k\log k+dn\log n))\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(B)\)</span> stumps</td>
+</tr>
+</tbody>
+</table>
+<p>The metric recomputation in <code>_swap_delta</code> costs <span class="math inline">\(O(k\log k)\)</span> per pair, and the
+LambdaRank row includes it. The standard closed form
+<span class="math inline">\(\lvert(g_i-g_j)(d_i-d_j)\rvert/\mathrm{IDCG}\)</span> avoids the sort. For the demo's
+<span class="math inline">\(m=8\)</span>, the difference is invisible; for <span class="math inline">\(m=1000\)</span>, the closed form is the only
+viable option.</p>
+<p>The linear variants store <span class="math inline">\(d\)</span> weights. LambdaMART stores two leaves and a
+feature index per stump, so <span class="math inline">\(O(B)\)</span> parameters regardless of <span class="math inline">\(d\)</span>. The
+<span class="math inline">\(400\)</span>-step linear fits and the <span class="math inline">\(80\)</span>-round ensemble are both fast on 320
+rows; the cost that matters in production is the pairwise loop, not the matrix
+multiply.</p>
+<h2 id="failure-modes">Failure modes <a class="header-anchor" href="#failure-modes">#</a></h2>
+<ol>
+<li>
+<p><strong>All scores tied at initialisation.</strong> LambdaRank and LambdaMART see zero
+deltas because swapping equal scores does not change the order, so they
+never leave the origin. The symptom is a <code>loss_</code> that is constant and a
+<code>|w|</code> of exactly zero. The fix is a tiny random initialisation, a pointwise
+warm start, or adding a small tie-breaking feature.</p>
+</li>
+<li>
+<p><strong>Training cut-off does not match evaluation.</strong> With <code>k=5</code>, pairs whose
+swap only affects positions below 5 have zero delta, so those items receive
+no signal. The model can look under-trained on a deeper metric while the
+top-5 NDCG is already saturated. The diagnostic is to count the fraction of
+pairs with a non-zero delta; if it is small, raise <code>k</code> or train on the
+metric you actually report.</p>
+</li>
+<li>
+<p><strong>Treating LambdaRank's number as a loss.</strong> LambdaRank is not the gradient
+of a scalar objective, and <code>loss_</code> is just negative NDCG. It can plateau or
+move non-monotonically while the weights are still improving. Early stopping
+on it is unreliable; use a held-out query set and NDCG@k instead. The same
+caution applies to <code>lambdamart</code>, whose first recorded loss is already after
+one tree.</p>
+</li>
+</ol>
+<p>A smaller trap is the ListNet temperature. A very small <code>tau</code> saturates the
+softmax and produces huge gradients; a very large one makes the score
+distribution nearly uniform and shrinks the gradient, so the model stops
+distinguishing items. The gradient check in the demo uses <code>tau=0.7</code>, which is
+a reasonable default for the scale of these features.</p>
+<h2 id="applications">Applications <a class="header-anchor" href="#applications">#</a></h2>
+<p>Learning to rank is the last stage of almost every retrieval system. A search
+engine retrieves a few hundred candidates with BM25 or an embedding index, then
+re-ranks them with a pairwise or listwise model. A recommender does the same
+after candidate generation. Ad systems use it to order auctions, and retrieval
+augmented generation uses it to order passages before the generator sees them.</p>
+<p>Pairwise losses are the right tool when the labels are expensive and the
+comparisons are cheap: human preference judgements, click pairs, or A/B tests
+that only reveal which of two results won. Listwise losses are better when the
+whole list is labelled, because they use the relative order of every item in
+one update. LambdaMART is the default when the features already contain
+interactions and a linear model underfits.</p>
+<p>The trap is the label. Clicks are biased by position, so a model trained on raw
+clicks learns to reproduce the old ranking. Impressions that were never shown
+cannot be treated as negatives. NDCG also assumes graded relevance; binary
+labels work, but the gain function collapses to a constant and the metric
+becomes a discounted precision. Finally, queries are not independent: leakage
+across train and test queries inflates every listwise metric, so split by query,
+never by row.</p>
+<h2 id="references">References <a class="header-anchor" href="#references">#</a></h2>
+<ul>
+<li>Burges, Shaked, Renshaw, Lazier, Deeds, Hamilton and Hullender (2005),
+<em>Learning to Rank using Gradient Descent</em>. The RankNet pairwise logistic
+loss.</li>
+<li>Burges (2010), <em>From RankNet to LambdaRank to LambdaMART: An Overview</em>. The
+reference for the lambda weight and the MART combination.</li>
+<li>Cao, Qin, Liu, Tsai and Li (2007), <em>Learning to Rank: From Pairwise Approach
+to Listwise Approach</em>. ListNet and the top-one probability model.</li>
+<li>Xia, Liu, Wang, Zhang and Li (2008), <em>Listwise Approach to Learning to
+Rank: Theory and Algorithm</em>. ListMLE and the Plackett-Luce likelihood.</li>
+<li>Qin, Liu and Li (2010), <em>A General Approximation Framework for Direct
+Optimization of Information Retrieval Measures</em>. The smooth-rank idea behind
+ApproxNDCG.</li>
+<li>Wu, Burges, Svore and Gao (2010), <em>Adapting Boosting for Information
+Retrieval Measures</em>. LambdaMART as a boosted ranker.</li>
+<li>Chapelle and Chang (2011), <em>Yahoo! Learning to Rank Challenge Overview</em>. A
+benchmark and a candid discussion of what generalises.</li>
+</ul>
+</div><nav class="pager" aria-label="Pagination"><a class="prev" href="sequential.html"><small>Previous</small><span>Sequential recommenders</span></a><a class="next" href="../18-reinforcement-learning/index.html"><small>Next</small><span>18 · Reinforcement learning</span></a></nav></div><aside class="layout__rail" aria-label="Section"><div class="rail-inner"><p class="rail-title">17 · Recommenders &amp; ranking</p><ul class="rail-list"><li><a href="popularity.html"><span class="tick">✓</span><span>Popularity baseline</span></a></li><li><a href="item_cf.html"><span class="tick">✓</span><span>Item-item CF</span></a></li><li><a href="matrix_factorization.html"><span class="tick">✓</span><span>Matrix factorisation</span></a></li><li><a href="als.html"><span class="tick">✓</span><span>Implicit ALS</span></a></li><li><a href="bpr.html"><span class="tick">✓</span><span>BPR</span></a></li><li><a href="fm.html"><span class="tick">✓</span><span>Factorization machines</span></a></li><li><a href="two_tower.html"><span class="tick">✓</span><span>Two-tower retrieval</span></a></li><li><a href="sequential.html"><span class="tick">✓</span><span>Sequential recommenders</span></a></li><li><a href="ranking_losses.html" aria-current="page"><span class="tick">✓</span><span>Learning to rank</span></a></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>SVD++</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Field-aware FM</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>DeepFM</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Neural collaborative filtering</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Cold start</span></span></li></ul><div class="rail-sub"><p class="rail-title">Chapters</p><ul class="rail-list"><li><a href="../16-representation/index.html"><span class="jump">← 16 · Representation</span></a></li><li><a href="../18-reinforcement-learning/index.html"><span class="jump">18 · Reinforcement learning&nbsp;→</span></a></li></ul></div><div class="rail-sub rail-toc"><p class="rail-title">On this page</p><ul class="rail-list"><li class="lvl2"><a href="#intuition">Intuition</a></li><li class="lvl2"><a href="#variants">Variants</a></li><li class="lvl2"><a href="#derivation">Derivation</a></li><li class="lvl3"><a href="#metric">Metric</a></li><li class="lvl3"><a href="#ranknet">RankNet</a></li><li class="lvl3"><a href="#lambdarank">LambdaRank</a></li><li class="lvl3"><a href="#listnet">ListNet</a></li><li class="lvl3"><a href="#listmle">ListMLE</a></li><li class="lvl3"><a href="#approxndcg">ApproxNDCG</a></li><li class="lvl3"><a href="#lambdamart">LambdaMART</a></li><li class="lvl3"><a href="#linear-scorer">Linear scorer</a></li><li class="lvl2"><a href="#code-walkthrough">Code walkthrough</a></li><li class="lvl3"><a href="#metric-1">Metric</a></li><li class="lvl3"><a href="#ranknet-1">RankNet</a></li><li class="lvl3"><a href="#lambdarank-1">LambdaRank</a></li><li class="lvl3"><a href="#listnet-1">ListNet</a></li><li class="lvl3"><a href="#listmle-1">ListMLE</a></li><li class="lvl3"><a href="#approxndcg-1">ApproxNDCG</a></li><li class="lvl3"><a href="#stump">Stump</a></li><li class="lvl3"><a href="#lambdamart-and-the-linear-fit">LambdaMART and the linear fit</a></li><li class="lvl3"><a href="#checks">Checks</a></li><li class="lvl2"><a href="#complexity">Complexity</a></li><li class="lvl2"><a href="#failure-modes">Failure modes</a></li><li class="lvl2"><a href="#applications">Applications</a></li></ul></div></div></aside></div>
+</main>
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <span>MLAtoms · MIT · built from Markdown</span>
+    <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/17-recommender/ranking_losses.md">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../index.html">Home</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js?v=c30b083d" defer></script>
+</body>
+</html>
