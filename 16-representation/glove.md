@@ -10,7 +10,7 @@ word2vec's input and output tables, but the output table survives only as the
 second term of the final sum.
 
 This atom implements three variants behind one `GloVe` class. `glove` is the
-published objective with distance-weighted counts, the \(f(x)\) weighting and
+published objective with distance-weighted counts, the $f(x)$ weighting and
 AdaGrad. `glove_tfidf` keeps the objective but multiplies each pair's weight
 by the geometric mean of the two words' inverse document frequencies, a
 hybrid that stops ubiquitous words from dominating a small corpus.
@@ -27,8 +27,8 @@ initialisation.
 
 ## Intuition
 
-Co-occurrence counts answer a simple question: how often does word \(j\)
-appear near word \(i\)? The answer is noisy for a single sentence and stable
+Co-occurrence counts answer a simple question: how often does word $j$
+appear near word $i$? The answer is noisy for a single sentence and stable
 over a corpus. The distributional hypothesis says that this stability is
 meaning: words used in similar contexts have similar vectors. GloVe takes the
 hypothesis literally and asks the vectors to reproduce the counts.
@@ -37,12 +37,12 @@ Raw counts are the wrong scale. The useful quantity is a ratio of
 probabilities. Consider the words "ice" and "steam" and four probe words. The
 following numbers are from the GloVe paper:
 
-| probe \(k\) | \(P(k\mid\text{ice})\) | \(P(k\mid\text{steam})\) | ratio |
+| probe $k$ | $P(k\mid\text{ice})$ | $P(k\mid\text{steam})$ | ratio |
 |:--|--:|--:|--:|
-| solid | \(1.9\times10^{-4}\) | \(2.2\times10^{-5}\) | 8.9 |
-| gas | \(6.6\times10^{-5}\) | \(7.8\times10^{-4}\) | 0.085 |
-| water | \(3.0\times10^{-3}\) | \(2.2\times10^{-3}\) | 1.36 |
-| fashion | \(1.7\times10^{-5}\) | \(1.8\times10^{-5}\) | 0.96 |
+| solid | $1.9\times10^{-4}$ | $2.2\times10^{-5}$ | 8.9 |
+| gas | $6.6\times10^{-5}$ | $7.8\times10^{-4}$ | 0.085 |
+| water | $3.0\times10^{-3}$ | $2.2\times10^{-3}$ | 1.36 |
+| fashion | $1.7\times10^{-5}$ | $1.8\times10^{-5}$ | 0.96 |
 
 "Solid" is much more likely near ice than near steam; "gas" is the reverse;
 "water" is common near both; "fashion" is irrelevant to both. The ratio is
@@ -74,7 +74,7 @@ with similar contexts.
 The relation to word2vec is direct. Levy and Goldberg showed that skip-gram
 with negative sampling implicitly factorises a shifted pointwise mutual
 information matrix. GloVe makes that factorisation explicit: the target is
-\(\log X_{ij}\), the weight is \(f(X_{ij})\), and the biases absorb the
+$\log X_{ij}$, the weight is $f(X_{ij})$, and the biases absorb the
 marginal frequencies. Much of the difference between the two families is in
 the estimator — sampled prediction versus weighted least squares — rather
 than in the statistics they use.
@@ -110,9 +110,9 @@ and differ only in `weights_`; `cooccurrence` replaces the loop with an SVD.
 
 ### Co-occurrence counts
 
-Let \(D\) be the corpus, \(d_p\) the token at position \(p\) of document \(d\),
-and \(w\) the window radius. The count of word \(j\) in the context of word
-\(i\) is
+Let $D$ be the corpus, $d_p$ the token at position $p$ of document $d$,
+and $w$ the window radius. The count of word $j$ in the context of word
+$i$ is
 
 $$
 X_{ij}
@@ -120,15 +120,15 @@ X_{ij}
 \frac{1}{|q-p|}.
 \qquad (2)$$
 
-Each occurrence of \(i\) looks left and right up to \(w\) positions. A context
-at distance one contributes 1, at distance two contributes \(1/2\), and so on.
-The \(1/|q-p|\) factor is GloVe's choice: nearer words are more informative,
+Each occurrence of $i$ looks left and right up to $w$ positions. A context
+at distance one contributes 1, at distance two contributes $1/2$, and so on.
+The $1/|q-p|$ factor is GloVe's choice: nearer words are more informative,
 but a distant word is not ignored. The demo's three-token sentence with
-\(w=2\) gives counts 1 for the adjacent pairs and \(1/2\) for the pair at
+$w=2$ gives counts 1 for the adjacent pairs and $1/2$ for the pair at
 distance two.
 
-Because the window is symmetric, every pair \((p,q)\) contributes to
-\(X_{ij}\) and to \(X_{ji}\) with the same weight, so \(X=X^\top\). The
+Because the window is symmetric, every pair $(p,q)$ contributes to
+$X_{ij}$ and to $X_{ji}$ with the same weight, so $X=X^\top$. The
 published model allows a directional window, in which case the matrix need
 not be symmetric; this implementation uses the symmetric form because it makes
 the factorisation and the PPMI baseline easier to compare. The demo asserts
@@ -149,7 +149,7 @@ $$
 w_i^\top \tilde w_j = \log P(j\mid i) = \log X_{ij} - \log X_i.
 \qquad (3)$$
 
-Subtracting the equation for \((i,l)\) from the equation for \((i,k)\)
+Subtracting the equation for $(i,l)$ from the equation for $(i,k)$
 cancels the row marginal:
 
 $$
@@ -158,7 +158,7 @@ w_i^\top(\tilde w_k-\tilde w_l)
 = \log\frac{X_{ik}}{X_{il}}.
 \qquad (4)$$
 
-Subtracting the equation for \((j,k)\) from the equation for \((i,k)\) gives
+Subtracting the equation for $(j,k)$ from the equation for $(i,k)$ gives
 the ratio of ratios:
 
 $$
@@ -169,13 +169,13 @@ $$
 
 The right side is the log of the quantity in the ice/steam table. Vectors that
 satisfy it place "solid" on one side of the ice–steam axis and "gas" on the
-other. Note that the raw count ratio \(X_{ik}/X_{jk}\) is not enough here:
-the two row marginals \(X_i\) and \(X_j\) are part of the comparison, so the
+other. Note that the raw count ratio $X_{ik}/X_{jk}$ is not enough here:
+the two row marginals $X_i$ and $X_j$ are part of the comparison, so the
 model needs a row-dependent term as well as the vectors.
 
-The row marginal \(\log X_i\) is a per-word constant, so a bias \(b_i\) can
-absorb it. A second bias \(\tilde b_j\) makes the model symmetric and gives
-\(w_i^\top\tilde w_j+b_i+\tilde b_j\approx\log X_{ij}\). With both biases
+The row marginal $\log X_i$ is a per-word constant, so a bias $b_i$ can
+absorb it. A second bias $\tilde b_j$ makes the model symmetric and gives
+$w_i^\top\tilde w_j+b_i+\tilde b_j\approx\log X_{ij}$. With both biases
 the identities (4) and (5) become approximate: the bias terms carry the
 marginals, and they do not cancel exactly across every pair. The fitted
 geometry still separates the topics in the demo, but the identities should be
@@ -187,8 +187,8 @@ thing being minimised.
 
 ### The weighted least-squares objective
 
-Collect the parameters into \(W\in R^{V\times d}\), \(\tilde W\in
-R^{V\times d}\), \(b\in R^V\) and \(\tilde b\in R^V\). The loss is
+Collect the parameters into $W\in R^{V\times d}$, $\tilde W\in
+R^{V\times d}$, $b\in R^V$ and $\tilde b\in R^V$. The loss is
 
 $$
 J
@@ -196,8 +196,8 @@ J
 \left(w_i^\top \tilde w_j + b_i + \tilde b_j - \log X_{ij}\right)^2.
 \qquad (6)$$
 
-The sum runs over observed pairs only. A model with \(d\ge V\) could drive
-each residual to zero; the interesting regime is \(d\ll V\), where the
+The sum runs over observed pairs only. A model with $d\ge V$ could drive
+each residual to zero; the interesting regime is $d\ll V$, where the
 factorisation must share directions across words.
 
 The weighting function is
@@ -208,17 +208,17 @@ f(x)
 \qquad \alpha=\frac{3}{4}.
 \qquad (7)$$
 
-The paper uses \(x_{\max}=100\) and \(\alpha=0.75\); the demo uses
-\(x_{\max}=10\) because its counts are small. For \(x\ge x_{\max}\) the weight
+The paper uses $x_{\max}=100$ and $\alpha=0.75$; the demo uses
+$x_{\max}=10$ because its counts are small. For $x\ge x_{\max}$ the weight
 is one, so a very frequent pair cannot dominate the loss by sheer count. For
-small \(x\) the weight falls as \(x^{3/4}\), which downweights the noisy
-singleton pairs without deleting them. The value \(f(0)=0\) is a convention;
-zero entries are excluded before \(f\) is evaluated.
+small $x$ the weight falls as $x^{3/4}$, which downweights the noisy
+singleton pairs without deleting them. The value $f(0)=0$ is a convention;
+zero entries are excluded before $f$ is evaluated.
 
 ### Gradients
 
-Write \(r_{ij}=w_i^\top\tilde w_j+b_i+\tilde b_j-\log X_{ij}\) and
-\(g_{ij}=2f(X_{ij})r_{ij}\). Differentiating (6) gives
+Write $r_{ij}=w_i^\top\tilde w_j+b_i+\tilde b_j-\log X_{ij}$ and
+$g_{ij}=2f(X_{ij})r_{ij}$. Differentiating (6) gives
 
 $$
 \frac{\partial J}{\partial w_i}=\sum_{j}g_{ij}\tilde w_j,
@@ -230,11 +230,11 @@ $$
 \frac{\partial J}{\partial \tilde b_j}=\sum_{i}g_{ij}.
 \qquad (8)$$
 
-Every observed pair contributes one \(g_{ij}\) to four places. The sums are
+Every observed pair contributes one $g_{ij}$ to four places. The sums are
 scatter-adds: several pairs share a row or a column, and their contributions
 must be accumulated, not overwritten. This is the line that a naive
 implementation gets wrong by assigning instead of adding. The demo checks all
-four gradients on a three-word corpus; the worst error is \(5.2\times10^{-10}\)
+four gradients on a three-word corpus; the worst error is $5.2\times10^{-10}$
 over 24 entries.
 
 ### AdaGrad
@@ -247,12 +247,12 @@ h_t=h_{t-1}+g_t^2,
 \theta_t=\theta_{t-1}-\frac{\eta}{\sqrt{h_t+\epsilon}}\,g_t.
 \qquad (9)$$
 
-Each parameter has its own accumulator \(h\). A coordinate that has received
+Each parameter has its own accumulator $h$. A coordinate that has received
 large gradients gets a smaller effective step; a coordinate that has barely
 moved gets a larger one. This matters for embeddings because rare words have
 sparse, large gradients and frequent words have dense, small ones. The
 accumulator is never reset, so the effective learning rate decays over epochs.
-The demo's \(1/\sqrt{h+10^{-12}}\) is the same rule with a guard against
+The demo's $1/\sqrt{h+10^{-12}}$ is the same rule with a guard against
 division by zero.
 
 The published implementation samples nonzero pairs and updates after each
@@ -263,20 +263,20 @@ too slow and too memory-hungry; the sampled form is the one to use.
 
 ### The TF-IDF weighting
 
-The smoothed inverse document frequency of word \(j\) is
+The smoothed inverse document frequency of word $j$ is
 
 $$
 \mathrm{idf}_j
 = \log\frac{1+N}{1+df_j}+1,
 \qquad (10)$$
 
-where \(N\) is the number of documents and \(df_j\) is the number of documents
-containing \(j\). The \(+1\) in the numerator and denominator is the usual
+where $N$ is the number of documents and $df_j$ is the number of documents
+containing $j$. The $+1$ in the numerator and denominator is the usual
 smoothing: it keeps the IDF finite when a word appears in every document. A
-word in every document has \(\mathrm{idf}=1\); a word in one of thirty
-documents has \(\mathrm{idf}=\log(31/2)+1\approx3.74\).
+word in every document has $\mathrm{idf}=1$; a word in one of thirty
+documents has $\mathrm{idf}=\log(31/2)+1\approx3.74$.
 
-The variant replaces \(f(X_{ij})\) in (6) by
+The variant replaces $f(X_{ij})$ in (6) by
 
 $$
 f_{ij}
@@ -285,8 +285,8 @@ f_{ij}
 {\overline{\mathrm{idf}}},
 \qquad (11)$$
 
-where \(\overline{\mathrm{idf}}\) is the mean over the vocabulary. The
-geometric mean is symmetric in \(i\) and \(j\), so the weight does not depend
+where $\overline{\mathrm{idf}}$ is the mean over the vocabulary. The
+geometric mean is symmetric in $i$ and $j$, so the weight does not depend
 on which word is the centre. Dividing by the mean keeps the overall scale of
 the loss comparable to the base variant. In the demo, the mean weight of a
 pair touching "the" is 0.36 of the mean weight of a pair touching "cat", which
@@ -294,7 +294,7 @@ is the intended effect: the model still sees "the", but it no longer spends
 most of its capacity reproducing "the".
 
 This is not a published GloVe variant. It is a principled hybrid: here
-\(X_{ij}\) plays the role of the term frequency and \(\mathrm{idf}_j\) the
+$X_{ij}$ plays the role of the term frequency and $\mathrm{idf}_j$ the
 role of the inverse document frequency, so the weight is a tf-idf weighting
 applied to co-occurrence pairs rather than to a term-document matrix. IDF is
 the standard remedy for the same problem in tf-idf, and the geometric mean is
@@ -303,8 +303,8 @@ the natural symmetric extension to a pair weight.
 ### PPMI and truncated SVD
 
 The count-based baseline starts from pointwise mutual information. With
-\(X_{\cdot\cdot}=\sum_{ij}X_{ij}\), \(X_{i\cdot}=\sum_j X_{ij}\) and
-\(X_{\cdot j}=\sum_i X_{ij}\),
+$X_{\cdot\cdot}=\sum_{ij}X_{ij}$, $X_{i\cdot}=\sum_j X_{ij}$ and
+$X_{\cdot j}=\sum_i X_{ij}$,
 
 $$
 \mathrm{PPMI}_{ij}
@@ -313,14 +313,14 @@ $$
 \right).
 \qquad (12)$$
 
-PMI compares the observed count with the count expected if \(i\) and \(j\)
+PMI compares the observed count with the count expected if $i$ and $j$
 were independent. A positive value means the pair appears more often than
 chance; a negative value means less often. The positive part is used because
 negative PMI is unreliable when counts are sparse, and because the embedding
 only needs the association directions. Zero counts get zero, and the diagonal
 is zero because a token is not its own context in this corpus.
 
-The matrix \(M=\mathrm{PPMI}(X)\) is symmetric and nonnegative. Its truncated
+The matrix $M=\mathrm{PPMI}(X)$ is symmetric and nonnegative. Its truncated
 singular value decomposition is
 
 $$
@@ -329,8 +329,8 @@ M\approx U_k\Sigma_k V_k^\top,
 E=U_k\Sigma_k^{1/2},
 \qquad (13)$$
 
-and the rows of \(E\) are the embeddings. Because \(M\) is symmetric,
-\(V_k\approx U_k\), so \(EE^\top\approx M\): the dot product of two rows
+and the rows of $E$ are the embeddings. Because $M$ is symmetric,
+$V_k\approx U_k$, so $EE^\top\approx M$: the dot product of two rows
 approximates their PPMI. The square root distributes the singular values
 evenly between the two factors, which is the standard choice when only one
 side is kept.
@@ -343,8 +343,8 @@ topics because the within-topic directions survive, but the residual is a
 reminder that a rank-8 summary of a 25-word matrix is not a compression
 miracle.
 
-The SVD is defined up to a sign flip per component: if \((u,s,v)\) is a
-solution, so is \((-u,s,-v)\). The code fixes the sign by making the largest
+The SVD is defined up to a sign flip per component: if $(u,s,v)$ is a
+solution, so is $(-u,s,-v)$. The code fixes the sign by making the largest
 absolute loading in each component positive. Without that step, two runs on
 the same matrix could return embeddings that are mirror images, and a
 nearest-neighbour comparison across runs would be meaningless.
@@ -361,9 +361,9 @@ The input and output vectors estimate the same word's position from two roles,
 so summing them averages the estimates. Concatenation would double the
 dimension and preserve the role distinction, but the role distinction is an
 artefact of the factorisation, not a property of the word. The biases
-\(b_i\) and \(\tilde b_i\) are also discarded: they absorb marginal frequency,
+$b_i$ and $\tilde b_i$ are also discarded: they absorb marginal frequency,
 which is not part of the semantic vector. The demo's cosine inspection uses
-\(e_i\), not \(w_i\) alone.
+$e_i$, not $w_i$ alone.
 
 ## Code walkthrough
 
@@ -430,7 +430,7 @@ def _weight(counts: np.ndarray, x_max: float, alpha: float) -> np.ndarray:
 
 The `np.where` is redundant for the training path, which passes only positive
 counts, but it makes the helper safe to call on a full matrix. The demo uses
-that property to check \(f(0)=0\).
+that property to check $f(0)=0$.
 
 ### Building the vocabulary and the IDF table
 
@@ -507,14 +507,14 @@ rescales only the weights.
 ```
 
 `np.nonzero` returns the coordinates in row-major order, which is
-deterministic. The targets are \(\log X_{ij}\), not \(X_{ij}\): the model is
+deterministic. The targets are $\log X_{ij}$, not $X_{ij}$: the model is
 linear in log space, and using raw counts would make the loss dominated by the
-largest pairs even after the \(f\) cap. The scale in the TF-IDF branch is
+largest pairs even after the $f$ cap. The scale in the TF-IDF branch is
 equation (11); dividing by the mean keeps the first loss values of the two
 trained variants within a few percent of each other, as the demo output shows.
 
 The training loop initialises both matrices uniformly in
-\([-0.5/d,0.5/d]\), keeps four AdaGrad accumulators and updates every
+$[-0.5/d,0.5/d]$, keeps four AdaGrad accumulators and updates every
 parameter once per epoch:
 
 ```python
@@ -542,9 +542,9 @@ parameter once per epoch:
 The `param -= ...` line is in-place on the array object, which is why the
 tuple of references works: `params` and `updates` are not copies. The
 accumulators are separate arrays with the same shapes as the parameters.
-Initialising \(b\) and \(\tilde b\) to zero is safe because the biases receive
+Initialising $b$ and $\tilde b$ to zero is safe because the biases receive
 gradients from the first step. Initialising both embedding matrices to zero
-would not be safe: the gradient for \(w\) is proportional to \(\tilde w\) and
+would not be safe: the gradient for $w$ is proportional to $\tilde w$ and
 vice versa, so both would stay zero and only the biases would fit. That is why
 the two matrices are random, and why the final `w + wt` is equation (14).
 
@@ -572,9 +572,9 @@ the two matrices are random, and why the final `w + wt` is equation (14).
 
 `np.einsum("ij,ij->i", a, b)` is the row-wise dot product: it multiplies
 corresponding entries and sums the second axis, giving one score per pair.
-The `scaled` array is \(g_{ij}\) from equation (8), including the factor two
+The `scaled` array is $g_{ij}$ from equation (8), including the factor two
 from differentiating a square. `np.add.at` is the scatter-add that equation
-(8) requires: when several pairs share row \(i\), their contributions are
+(8) requires: when several pairs share row $i$, their contributions are
 summed. Replacing it with `grad_w[rows] += ...` would silently keep only one
 of the duplicate contributions, because advanced indexing with repeated
 indices does not accumulate. That is the single most common bug in a
@@ -619,12 +619,12 @@ align it with the wrong axis.
 ```
 
 `full_matrices=False` skips the null-space columns that would be discarded
-anyway. For this square matrix it returns \(U\) of shape \(V\times V\), a
-length-\(V\) vector of singular values and a \(V\times V\) right factor; the
+anyway. For this square matrix it returns $U$ of shape $V\times V$, a
+length-$V$ vector of singular values and a $V\times V$ right factor; the
 slices keep the first `dim` components. The sign loop uses the largest
 absolute loading as the pivot; flipping a component when the pivot is negative
-makes the representation canonical. Flipping \(U\) alone is enough here
-because only \(U\) is kept; in a two-sided factorisation both factors must
+makes the representation canonical. Flipping $U$ alone is enough here
+because only $U$ is kept; in a two-sided factorisation both factors must
 flip together.
 
 ### Similarity and nearest neighbours
@@ -643,7 +643,7 @@ the PPMI baseline, so this is a real case, not a defensive nicety.
 ```
 
 `most_similar` ranks the whole table, sets the query's own score to
-\(-\infty\), and takes the top `k`:
+$-\infty$, and takes the top `k`:
 
 ```python
         query = self.vector(word)
@@ -662,42 +662,42 @@ The `where=` argument is what prevents a zero row from producing `nan`; the
 breaks ties by vocabulary order, so the output is reproducible. Sorting the
 negated scores is equivalent to sorting the scores descending and avoids a
 separate reversal. The `-np.inf` self-score cannot be returned because `k` is
-validated to be at most \(V-1\).
+validated to be at most $V-1$.
 
 ## Complexity
 
-Let \(V\) be the vocabulary size, \(N\) the number of tokens, \(w\) the window
-radius, \(P\) the number of nonzero co-occurrence pairs, \(d\) the embedding
-dimension and \(E\) the number of epochs. The count matrix is dense in this
-implementation, so its memory is \(O(V^2)\); the trained variants add
-\(O(Vd)\) parameters and \(O(Vd+P)\) working memory.
+Let $V$ be the vocabulary size, $N$ the number of tokens, $w$ the window
+radius, $P$ the number of nonzero co-occurrence pairs, $d$ the embedding
+dimension and $E$ the number of epochs. The count matrix is dense in this
+implementation, so its memory is $O(V^2)$; the trained variants add
+$O(Vd)$ parameters and $O(Vd+P)$ working memory.
 
-- Co-occurrence construction: each token visits at most \(2w\) positions, so
-  \(O(Nw)\) time and \(O(V^2)\) memory. With \(V=25\) and \(N=240\), the demo
+- Co-occurrence construction: each token visits at most $2w$ positions, so
+  $O(Nw)$ time and $O(V^2)$ memory. With $V=25$ and $N=240$, the demo
   visits at most 960 contexts.
-- One GloVe epoch: \(P\) dot products of length \(d\), hence \(O(Pd)\) time,
-  plus the four scatter-adds. With \(P=144\), \(d=8\) and \(E=250\), the
-  demo does about \(2.9\times10^{5}\) multiply-adds, which is why it finishes
+- One GloVe epoch: $P$ dot products of length $d$, hence $O(Pd)$ time,
+  plus the four scatter-adds. With $P=144$, $d=8$ and $E=250$, the
+  demo does about $2.9\times10^{5}$ multiply-adds, which is why it finishes
   quickly.
-- AdaGrad: one accumulator and one division per parameter per epoch, \(O(Vd)\)
+- AdaGrad: one accumulator and one division per parameter per epoch, $O(Vd)$
   extra time and memory.
-- PPMI: \(O(V^2)\) time and memory. The dense SVD is \(O(V^3)\) time and
-  \(O(V^2)\) memory with LAPACK; a truncated solver can reduce the time to
-  \(O(V^2d)\) per iteration. The demo's \(25\times25\) SVD is negligible.
-- The score vector in `most_similar` has length \(V\); computing it is
-  \(O(Vd)\) time.
+- PPMI: $O(V^2)$ time and memory. The dense SVD is $O(V^3)$ time and
+  $O(V^2)$ memory with LAPACK; a truncated solver can reduce the time to
+  $O(V^2d)$ per iteration. The demo's $25\times25$ SVD is negligible.
+- The score vector in `most_similar` has length $V$; computing it is
+  $O(Vd)$ time.
 
-The dominant term in a real run is \(Pd\), not \(V^2\), because the count
-matrix is sparse: a vocabulary of \(4\times10^{5}\) words has \(1.6\times
-10^{11}\) possible pairs, but a corpus of \(10^{9}\) tokens has at most
-\(2wN\) observed pairs. Storing the dense matrix would be impossible; a
+The dominant term in a real run is $Pd$, not $V^2$, because the count
+matrix is sparse: a vocabulary of $4\times10^{5}$ words has $1.6\times
+10^{11}$ possible pairs, but a corpus of $10^{9}$ tokens has at most
+$2wN$ observed pairs. Storing the dense matrix would be impossible; a
 production implementation stores the nonzero triples and samples them. The
-demo uses a dense matrix because \(25^2=625\) entries fit in a glance.
+demo uses a dense matrix because $25^2=625$ entries fit in a glance.
 
 ## Failure modes
 
 **Frequency masquerading as meaning.** A word such as "the" co-occurs with
-almost everything. The \(f\) cap limits any single pair's weight, but it does
+almost everything. The $f$ cap limits any single pair's weight, but it does
 not remove the word from the objective, and the first principal directions of
 the count matrix often encode frequency rather than semantics. The diagnostic
 is to inspect the nearest neighbours of the most frequent words: if they look
@@ -705,17 +705,17 @@ like an arbitrary sample of the vocabulary, the model is fitting frequency.
 The fixes are the `glove_tfidf` variant, a stop-word list, or a larger corpus
 where the topical counts overwhelm the function-word counts.
 
-**Rare pairs are noise.** A pair seen once has target \(\log 1=0\), while a
-pair seen a hundred times has target \(\log 100\approx4.6\). The targets are
+**Rare pairs are noise.** A pair seen once has target $\log 1=0$, while a
+pair seen a hundred times has target $\log 100\approx4.6$. The targets are
 far apart, but the count of one is a poor estimate of the true association.
-The \(f\) weight is small for such a pair, not zero, so a single accidental
+The $f$ weight is small for such a pair, not zero, so a single accidental
 adjacency can still move a vector on a small corpus. The diagnostic is to hold
 out pairs and compare the reconstruction error on medium-count pairs with the
 training error; if the gap is large, the model is memorising. More data, a
 minimum-count filter before building the matrix, or a stronger weight floor
 are the remedies.
 
-**Unobserved pairs are unconstrained.** The loss ignores \(X_{ij}=0\), so the
+**Unobserved pairs are unconstrained.** The loss ignores $X_{ij}=0$, so the
 dot product of two words that never co-occur is free to be large. Cosine
 similarity can therefore rank an unrelated pair highly, especially in a
 low-dimensional fit. The diagnostic is to compare the cosine with the
@@ -724,12 +724,12 @@ co-occurrence support: a high cosine and a zero count is a red flag. The
 to zero. Do not read a similarity as evidence of a relation the corpus never
 showed.
 
-**Overfitting a small vocabulary.** With \(d\) close to \(V\), the model can
+**Overfitting a small vocabulary.** With $d$ close to $V$, the model can
 drive the training loss to zero and still have arbitrary geometry. The demo's
-\(d=8\), \(V=25\), \(P=144\) keeps the loss at 0.047 rather than zero, which
-is a healthy sign, but a smaller corpus or a larger \(d\) would not. The
+$d=8$, $V=25$, $P=144$ keeps the loss at 0.047 rather than zero, which
+is a healthy sign, but a smaller corpus or a larger $d$ would not. The
 diagnostic is a held-out-pair loss and a nearest-neighbour stability check
-across seeds. Use \(d\ll V\), more documents, or the SVD baseline.
+across seeds. Use $d\ll V$, more documents, or the SVD baseline.
 
 **Sign ambiguity in the SVD.** Singular vectors are defined up to a sign. If
 the sign is not fixed, two fits on the same matrix can return embeddings that
@@ -748,7 +748,7 @@ diagnostic is a task that depends on order, such as subject/object
 classification; if the representation cannot distinguish the two, the window
 is the cause.
 
-**AdaGrad with a full batch.** The full-batch gradient sums over all \(P\)
+**AdaGrad with a full batch.** The full-batch gradient sums over all $P$
 pairs rather than one, so its scale is much larger than a single-pair
 gradient, and a learning rate tuned for sampled updates can diverge here. The
 accumulator also never resets, so a late spike in the loss leaves a permanent

@@ -99,15 +99,15 @@ WBPR weight coefficient and `seed` the initialisation and sampling seed.
 
 ### The score and the pairwise probability
 
-Let \(p_u,q_i\in R^k\) be the user and item factors. The score is the dot
+Let $p_u,q_i\in R^k$ be the user and item factors. The score is the dot
 product
 
 $$
 x_{ui}=p_u^{\top}q_i.
 \qquad (1)$$
 
-For a user \(u\), let \(i\) be an observed item and \(j\) an unobserved one.
-BPR models the event "\(u\) prefers \(i\) over \(j\)" with the logistic
+For a user $u$, let $i$ be an observed item and $j$ an unobserved one.
+BPR models the event "$u$ prefers $i$ over $j$" with the logistic
 function of the score difference:
 
 $$
@@ -130,14 +130,14 @@ L=\sum_{(u,i,j)\in D}
 +\lambda\left(\sum_u\lVert p_u\rVert^2+\sum_i\lVert q_i\rVert^2\right),
 \qquad (3)$$
 
-where \(D\) is the set of sampled triples with \(i\) observed for \(u\) and
-\(j\) unobserved. The penalty is the usual ridge term; it keeps a factor that
+where $D$ is the set of sampled triples with $i$ observed for $u$ and
+$j$ unobserved. The penalty is the usual ridge term; it keeps a factor that
 appears in few triples from growing without bound, and it is the only thing
 that makes the otherwise shift-invariant factors well behaved.
 
 ### The gradient
 
-Write \(m=x_{ui}-x_{uj}\) for the margin. The derivative of the negative
+Write $m=x_{ui}-x_{uj}$ for the margin. The derivative of the negative
 log-sigmoid is
 
 $$
@@ -164,15 +164,15 @@ stops contributing.
 
 ### Negative sampling
 
-Uniform sampling draws \(j\) from the complement of the user's observed set
+Uniform sampling draws $j$ from the complement of the user's observed set
 with equal probability. The popularity variant draws
 
 $$
 q_j=\frac{n_j^{\alpha}}{\sum_{k\notin I_u} n_k^{\alpha}},
 \qquad (6)$$
 
-where \(n_j\) is the item frequency, \(\alpha\in(0,1]\) is the exponent and
-\(I_u\) is the user's observed set. The normalisation is over the allowed pool,
+where $n_j$ is the item frequency, $\alpha\in(0,1]$ is the exponent and
+$I_u$ is the user's observed set. The normalisation is over the allowed pool,
 not over the whole catalogue, so the distribution is a proper probability for
 each user. An exponent of one samples in proportion to popularity; 0.75 is the
 standard compromise that flattens the head of the distribution without making
@@ -181,7 +181,7 @@ it uniform.
 ### Weighted BPR
 
 WBPR keeps uniform sampling but multiplies each pair's loss by a confidence
-weight \(w_j=1+\beta n_j\), where \(n_j\) is the item frequency:
+weight $w_j=1+\beta n_j$, where $n_j$ is the item frequency:
 
 $$
 L=\sum_{(u,i,j)\in D}
@@ -189,9 +189,9 @@ w_j\left(-\log\sigma\left(x_{ui}-x_{uj}\right)\right)
 +\lambda\left(\sum_u\lVert p_u\rVert^2+\sum_i\lVert q_i\rVert^2\right).
 \qquad (7)$$
 
-The weight enters the gradient as a multiplier on \(\sigma(-m)\), so a popular
+The weight enters the gradient as a multiplier on $\sigma(-m)$, so a popular
 negative produces a larger step than a rare one. The constant one keeps every
-pair active; \(\beta=0\) recovers (3) exactly. The linear form is a modelling
+pair active; $\beta=0$ recovers (3) exactly. The linear form is a modelling
 choice: a logarithmic or square-root form would saturate sooner, and the
 original non-uniform sampling work uses a related popularity-based weighting.
 
@@ -209,7 +209,7 @@ w_j\log\left(1+e^{-\left(x_{ui}-x_{uj}\right)}\right)
 
 This is the same loss as (3) and (7) without the sampling approximation, which
 makes the printed number comparable across epochs and across variants. For
-`bpr` and `negative_sampling` every \(w_j\) is one; for `wbpr` it is the
+`bpr` and `negative_sampling` every $w_j$ is one; for `wbpr` it is the
 popularity weight from (7), which is why its loss starts on a larger scale.
 The full objective is more expensive than a sampled estimate but still cheap
 on the demo's 8-by-6 matrix.
@@ -280,7 +280,7 @@ The margin and the logistic derivative are computed first.
 ```
 
 `np.logaddexp(0, margin)` is the softplus of the margin, and its negative
-exponential is \(\sigma(-m)=1/(1+e^{m})\). The direct form `1 / (1 + exp(m))`
+exponential is $\sigma(-m)=1/(1+e^{m})$. The direct form `1 / (1 + exp(m))`
 overflows when the margin is a large negative number; the softplus form stays
 finite for every input. The weight is one for `bpr` and `negative_sampling`,
 and the popularity weight for `wbpr`.
@@ -317,7 +317,7 @@ The objective is computed with a small matrix of margins per user.
 ```
 
 The broadcasting forms every observed-unobserved pair for the user at once.
-`np.logaddexp(0.0, -margin)` is \(\log(1+e^{-m})\), the softplus form of the
+`np.logaddexp(0.0, -margin)` is $\log(1+e^{-m})$, the softplus form of the
 negative log-sigmoid, and the weight row broadcasts across the pairs. The
 `_pair_weight` call inside the list comprehension is the only Python loop; it
 is negligible because the negative set is small in the demo.
@@ -332,7 +332,7 @@ The two popularity summaries are built once in `fit`.
         self.sampling_weights_ = counts ** self.exponent
 ```
 
-`counts` is \(n_j\). The negative weight is the WBPR confidence from (7); the
+`counts` is $n_j$. The negative weight is the WBPR confidence from (7); the
 sampling weight is the unnormalised numerator of (6). Both are stored even for
 variants that do not use them, so the demo can inspect them and so the
 attributes are available for diagnostics. The normalisation in (6) happens
@@ -418,17 +418,17 @@ that could drift if the demo data changed.
 
 ## Complexity
 
-Let \(U\) be users, \(I\) items, \(k\) factors, \(P\) observed interactions,
-\(N=P\cdot\text{negatives}\) triples per epoch and \(E\) epochs. Sampling one
-epoch costs \(O(N)\) because each user's pool is scanned; with a precomputed
-alias table the draw itself is \(O(1)\), but building the table costs \(O(I)\)
-per user. The SGD epoch costs \(O(Nk)\): one dot product for the margin and
+Let $U$ be users, $I$ items, $k$ factors, $P$ observed interactions,
+$N=P\cdot\text{negatives}$ triples per epoch and $E$ epochs. Sampling one
+epoch costs $O(N)$ because each user's pool is scanned; with a precomputed
+alias table the draw itself is $O(1)$, but building the table costs $O(I)$
+per user. The SGD epoch costs $O(Nk)$: one dot product for the margin and
 three vector updates per triple. A full run is therefore
-\(O(EN(k+1)+UI)\) time and \(O((U+I)k+UI)\) memory, the last term for the
+$O(EN(k+1)+UI)$ time and $O((U+I)k+UI)$ memory, the last term for the
 observed mask.
 
-The recorded objective costs \(O(UIk)\) for the score matrix plus
-\(O(\sum_u p_u n_u)\) for the pairwise margins, where \(p_u\) and \(n_u\) are
+The recorded objective costs $O(UIk)$ for the score matrix plus
+$O(\sum_u p_u n_u)$ for the pairwise margins, where $p_u$ and $n_u$ are
 the user's positive and negative counts. On the demo that is 68 pairs per
 epoch, which is small next to the 20,400 updates. On a large catalogue the
 full objective becomes the dominant cost, and a production implementation
@@ -474,7 +474,7 @@ Wall-clock time is machine-dependent and is not part of the contract.
    applies to a cold user.
 
 6. **The model can collapse.** If the factors shrink towards zero, every
-   margin goes to zero and the loss approaches \(\log 2\) per pair. The L2
+   margin goes to zero and the loss approaches $\log 2$ per pair. The L2
    penalty encourages this when the data is weak. Watch the norm of the factor
    matrices; a collapse is a sign that the penalty is too large or the
    learning rate too small.

@@ -35,7 +35,7 @@ by the index of its nearest prototype. The vector becomes four integers, each
 in the range 0 to 31, and the decoder concatenates the chosen prototypes. This
 is vector quantisation applied independently to pieces of the vector, hence
 product quantisation: the product of the four codebooks is a codebook of
-\(32^4=1{,}048{,}576\) centroids, but it is never enumerated.
+$32^4=1{,}048{,}576$ centroids, but it is never enumerated.
 
 The reason to split is cost. A single codebook with 32 centroids in 16
 dimensions would be very coarse: 32 prototypes cannot cover 16 dimensions
@@ -87,30 +87,30 @@ database actually scanned, because that is the cost that IVF is buying.
   for every comparison, so it is a teaching baseline rather than a production
   search path.
 
-- **`adc`** — keep the raw query, precompute \(M\) tables of \(K\) squared
+- **`adc`** — keep the raw query, precompute $M$ tables of $K$ squared
   distances each, and sum one entry per subspace for every database code. The
   distances are identical to `pq` up to floating-point rounding, as the demo
-  checks, but the query work is \(M K d\) instead of a decode of every
+  checks, but the query work is $M K d$ instead of a decode of every
   database vector. This is the default way to score PQ codes.
 
 - **`symmetric`** — encode the query with the same codebooks and compare
   codeword to codeword. The centroid-to-centroid tables are built once at fit
-  time, so each comparison is \(M\) lookups and no query-to-centroid work.
+  time, so each comparison is $M$ lookups and no query-to-centroid work.
   The price is query quantisation error: two different queries that fall into
   the same cell become indistinguishable.
 
-- **`opq`** — learn an orthogonal rotation \(R\), then run ordinary PQ on
-  \(xR\). The rotation is trained by alternating between fitting the PQ
+- **`opq`** — learn an orthogonal rotation $R$, then run ordinary PQ on
+  $xR$. The rotation is trained by alternating between fitting the PQ
   codebooks on the rotated data and solving a Procrustes problem for the
   rotation that best matches the reconstruction. Distances are unchanged by
   an orthogonal transform, so search stays in the rotated space and decoding
-  applies \(R^\top\).
+  applies $R^\top$.
 
 - **`ivf_pq`** — train a coarse k-means quantiser, assign every vector to its
   nearest coarse centroid, and fit PQ on the residuals. The stored code
   carries the list id and the residual code. A query ranks the coarse
   centroids, probes `nprobe` lists, and runs ADC on the query residual
-  \(q-g_\ell\) for each probed list.
+  $q-g_\ell$ for each probed list.
 
 All variants share `fit`, `encode`, `decode`, `reconstruct`, `distance` and
 `search`. The codes are integers; `encode` returns an `(n, M)` matrix, or an
@@ -120,15 +120,15 @@ All variants share `fit`, `encode`, `decode`, `reconstruct`, `distance` and
 
 ### The quantisation objective
 
-Write \(x\in R^D\), split it into \(M\) contiguous blocks
-\(x_1,\dots,x_M\) of dimension \(d=D/M\), and let codebook \(m\) contain
-centroids \(c_{m,1},\dots,c_{m,K}\in R^d\). The encoder chooses
+Write $x\in R^D$, split it into $M$ contiguous blocks
+$x_1,\dots,x_M$ of dimension $d=D/M$, and let codebook $m$ contain
+centroids $c_{m,1},\dots,c_{m,K}\in R^d$. The encoder chooses
 
 $$
 c_m(x)=\mathrm{arg\,min}_{j}\lVert x_m-c_{m,j}\rVert^2,
 \qquad (1)$$
 
-and the reconstruction is \(\hat x=(c_1(x),\dots,c_M(x))\). The training
+and the reconstruction is $\hat x=(c_1(x),\dots,c_M(x))$. The training
 objective is mean squared reconstruction error:
 
 $$
@@ -137,8 +137,8 @@ L(C)=\frac{1}{n}\sum_{i=1}^{n}\lVert x_i-\hat x_i\rVert^2
 \min_{j}\lVert x_{i,m}-c_{m,j}\rVert^2.
 \qquad (2)$$
 
-The inner minimum over \(j\) is independent in each block, and the sum over
-blocks separates. Therefore the problem is exactly \(M\) independent k-means
+The inner minimum over $j$ is independent in each block, and the sum over
+blocks separates. Therefore the problem is exactly $M$ independent k-means
 problems:
 
 $$
@@ -165,8 +165,8 @@ an arbitrary point.
 
 ### Code rate and compression
 
-With \(K\) a power of two, one code needs \(\log_2 K\) bits and a vector needs
-\(M\log_2 K\) bits. Against single-precision storage,
+With $K$ a power of two, one code needs $\log_2 K$ bits and a vector needs
+$M\log_2 K$ bits. Against single-precision storage,
 
 $$
 \text{bits}=M\log_2 K,
@@ -174,16 +174,16 @@ $$
 \text{ratio}=\frac{32D}{M\log_2 K}.
 \qquad (5)$$
 
-The demo has \(D=16\), \(M=4\), \(K=32\), so a code is 20 bits and the ratio
-is 25.6. The effective codebook has \(K^M=32^4=1{,}048{,}576\) entries, but
-only \(M K=128\) centroids are stored. This exponential product is the reason
-PQ is useful: the code length grows linearly in \(M\), while the effective
+The demo has $D=16$, $M=4$, $K=32$, so a code is 20 bits and the ratio
+is 25.6. The effective codebook has $K^M=32^4=1{,}048{,}576$ entries, but
+only $M K=128$ centroids are stored. This exponential product is the reason
+PQ is useful: the code length grows linearly in $M$, while the effective
 number of cells grows exponentially.
 
 ### Asymmetric distance computation
 
-Let \(q\) be a raw query and let \(z=(z_1,\dots,z_M)\) be the code of a
-database vector \(\hat x\). Squared Euclidean distance decomposes by block:
+Let $q$ be a raw query and let $z=(z_1,\dots,z_M)$ be the code of a
+database vector $\hat x$. Squared Euclidean distance decomposes by block:
 
 $$
 \lVert q-\hat x\rVert^2
@@ -198,14 +198,14 @@ T_m[j]=\lVert q_m-c_{m,j}\rVert^2,
 \text{cost}=O(MKd+nM),
 \qquad (7)$$
 
-where the first term builds the \(M\) tables and the second sums \(M\)
-entries for each of \(n\) codes. The table does not depend on the database, so
+where the first term builds the $M$ tables and the second sums $M$
+entries for each of $n$ codes. The table does not depend on the database, so
 one query pays it once. This is ADC: the query is asymmetric in the sense
 that it is not quantised, while the database side is.
 
 ### Symmetric distance computation
 
-If the query is encoded to \(\bar z=(\bar z_1,\dots,\bar z_M)\), the score
+If the query is encoded to $\bar z=(\bar z_1,\dots,\bar z_M)$, the score
 becomes
 
 $$
@@ -213,9 +213,9 @@ $$
 =\sum_{m=1}^{M}\lVert c_{m,\bar z_m}-c_{m,z_m}\rVert^2.
 \qquad (8)$$
 
-The centroid-to-centroid table \(S_m[j,l]=\lVert c_{m,j}-c_{m,l}\rVert^2\)
-is built once from the codebooks, at cost \(O(MK^2d)\). A query then costs
-\(O(M)\) lookups. The error relative to ADC is controlled by the query
+The centroid-to-centroid table $S_m[j,l]=\lVert c_{m,j}-c_{m,l}\rVert^2$
+is built once from the codebooks, at cost $O(MK^2d)$. A query then costs
+$O(M)$ lookups. The error relative to ADC is controlled by the query
 quantisation error. The reverse triangle inequality gives
 
 $$
@@ -230,7 +230,7 @@ recall@10.
 
 ### Optimised product quantisation
 
-OPQ looks for an orthogonal \(R\) that makes the product codebooks fit
+OPQ looks for an orthogonal $R$ that makes the product codebooks fit
 better:
 
 $$
@@ -239,33 +239,33 @@ $$
 \qquad y_i=x_iR,
 \qquad (10)$$
 
-where \(\hat y_i(R)\) is the PQ reconstruction of the rotated vector. The
-problem is solved by alternating two steps. With \(R\) fixed, train ordinary
-PQ on the rotated data and encode it. With the codes fixed, let \(\hat Y\) be
+where $\hat y_i(R)$ is the PQ reconstruction of the rotated vector. The
+problem is solved by alternating two steps. With $R$ fixed, train ordinary
+PQ on the rotated data and encode it. With the codes fixed, let $\hat Y$ be
 the matrix of reconstructions and solve
 
 $$
 \min_{R^\top R=I}\lVert XR-\hat Y\rVert_F^2.
 \qquad (11)$$
 
-Write the cross-covariance as \(A=X^\top\hat Y=U\Sigma V^\top\). The
-objective is \(\lVert X\rVert_F^2+\lVert\hat Y\rVert_F^2-2\,\mathrm{tr}(R^\top A)\),
-and the trace is maximised by \(R=UV^\top\). That is the orthogonal Procrustes
+Write the cross-covariance as $A=X^\top\hat Y=U\Sigma V^\top$. The
+objective is $\lVert X\rVert_F^2+\lVert\hat Y\rVert_F^2-2\,\mathrm{tr}(R^\top A)$,
+and the trace is maximised by $R=UV^\top$. That is the orthogonal Procrustes
 solution. The implementation starts from a random orthogonal matrix and runs
 three such alternations, then refits the codebooks on the final rotation.
 
-Because \(R\) is orthogonal, \(\lVert xR-yR\rVert=\lVert x-y\rVert\). Search
+Because $R$ is orthogonal, $\lVert xR-yR\rVert=\lVert x-y\rVert$. Search
 can therefore stay in the rotated space; only `decode` has to multiply by
-\(R^\top\) to return to the original coordinates. The demo checks both the
-orthogonality of \(R\) and the invariance of pairwise distances.
+$R^\top$ to return to the original coordinates. The demo checks both the
+orthogonality of $R$ and the invariance of pairwise distances.
 
 ### Inverted files and residuals
 
-IVF-PQ adds a coarse quantiser with \(L\) centroids \(g_1,\dots,g_L\). Each
-database vector is assigned to \(a(x)=\mathrm{arg\,min}_\ell\lVert x-g_\ell\rVert^2\)
-and stored as the residual \(r(x)=x-g_{a(x)}\). PQ now encodes residuals, so
-the reconstruction is \(g_{a(x)}+\hat r(x)\). For a query \(q\) and a probed
-list \(\ell\),
+IVF-PQ adds a coarse quantiser with $L$ centroids $g_1,\dots,g_L$. Each
+database vector is assigned to $a(x)=\mathrm{arg\,min}_\ell\lVert x-g_\ell\rVert^2$
+and stored as the residual $r(x)=x-g_{a(x)}$. PQ now encodes residuals, so
+the reconstruction is $g_{a(x)}+\hat r(x)$. For a query $q$ and a probed
+list $\ell$,
 
 $$
 \lVert q-(g_\ell+\hat r)\rVert^2
@@ -273,26 +273,26 @@ $$
 \qquad (12)$$
 
 The right-hand side is exactly ADC applied to the residual query
-\(q-g_\ell\), with the same codebooks. The list id is part of the stored code,
-which is why `encode` returns \(M+1\) integers for this variant.
+$q-g_\ell$, with the same codebooks. The list id is part of the stored code,
+which is why `encode` returns $M+1$ integers for this variant.
 
-If the coarse lists are balanced and a query probes \(p\) of \(L\) lists, the
+If the coarse lists are balanced and a query probes $p$ of $L$ lists, the
 fraction of the database scanned is approximately
 
 $$
 \frac{1}{n}\sum_{\ell\in P(q)}\lvert S_\ell\rvert\approx\frac{p}{L},
 \qquad (13)$$
 
-where \(S_\ell\) is the set of codes in list \(\ell\) and \(P(q)\) is the set
+where $S_\ell$ is the set of codes in list $\ell$ and $P(q)$ is the set
 of probed lists. The demo's eight lists and one probe scan 14.6% on average, a
-little above \(1/8=12.5\%\) because the lists are not perfectly balanced.
+little above $1/8=12.5\%$ because the lists are not perfectly balanced.
 Probing all eight lists scans everything and reproduces the dense IVF ranking
 exactly.
 
 ### Measuring retrieval
 
-For a query \(q\) with exact top-\(k\) set \(T_k(q)\), the recall of a
-returned set \(S_k(q)\) is
+For a query $q$ with exact top-$k$ set $T_k(q)$, the recall of a
+returned set $S_k(q)$ is
 
 $$
 \mathrm{recall}_k(q)=\frac{1}{k}\sum_{i=1}^{k}
@@ -411,10 +411,10 @@ except `ivf_pq`, where it is `M+1`; `_check_codes` enforces that difference.
 ```
 
 The result has one row per query, one plane per subspace and one column per
-centroid. A distance is then a sum of \(M\) indexed entries. The function does
+centroid. A distance is then a sum of $M$ indexed entries. The function does
 not allocate a database-sized matrix itself; the current `search` still calls
 `distance`, so it does allocate one. A production path can avoid that matrix
-by keeping a running top-\(k\) while it streams the lookups.
+by keeping a running top-$k$ while it streams the lookups.
 
 ### Four scoring paths
 
@@ -536,28 +536,28 @@ scoring.
 
 ## Complexity
 
-Let \(n\) be the number of database vectors, \(n_q\) the number of queries,
-\(D\) the dimension, \(M\) the number of subspaces, \(d=D/M\), \(K\) the
-codebook size, and \(T\) the number of Lloyd iterations. Fitting costs
-\(O(M n K d T)=O(n K D T)\) time and \(O(MKd)=O(KD)\) memory for the
-codebooks. Encoding a database costs \(O(nKD)\) time: each subspace tests
-\(n\) blocks against \(K\) centroids of dimension \(d\).
+Let $n$ be the number of database vectors, $n_q$ the number of queries,
+$D$ the dimension, $M$ the number of subspaces, $d=D/M$, $K$ the
+codebook size, and $T$ the number of Lloyd iterations. Fitting costs
+$O(M n K d T)=O(n K D T)$ time and $O(MKd)=O(KD)$ memory for the
+codebooks. Encoding a database costs $O(nKD)$ time: each subspace tests
+$n$ blocks against $K$ centroids of dimension $d$.
 
-An ADC query builds tables in \(O(KD)\) time and then scores \(n\) codes in
-\(O(nM)\) time. The full distance matrix is \(O(n_q n)\) memory, and the
+An ADC query builds tables in $O(KD)$ time and then scores $n$ codes in
+$O(nM)$ time. The full distance matrix is $O(n_q n)$ memory, and the
 current `search` builds it; a production path can keep only a running
-top-\(k\). Symmetric search builds its centroid table once at
-\(O(MK^2d)=O(K^2D)\) and scores a query in \(O(M)\) after encoding it. The
-encoding of the query costs \(O(KD)\), so the total is still linear in the
+top-$k$. Symmetric search builds its centroid table once at
+$O(MK^2d)=O(K^2D)$ and scores a query in $O(M)$ after encoding it. The
+encoding of the query costs $O(KD)$, so the total is still linear in the
 codebook size.
 
 OPQ multiplies the fitting cost by the number of alternations and adds an SVD
-of a \(D\times D\) matrix per iteration, \(O(D^3)\). The demo uses three
-alternations; the codebook fit dominates for small \(D\), while the SVD can
-dominate for large \(D\). IVF adds a coarse k-means fit of \(O(nLD T)\) and a
-per-query coarse ranking of \(O(LD)\). A search that probes \(p\) lists and
-collects \(n_p\) candidates costs \(O(LD+pKD+n_pM)\), against \(O(KD+nM)\) for
-a full ADC scan. The saving is the factor \(n_p/n\).
+of a $D\times D$ matrix per iteration, $O(D^3)$. The demo uses three
+alternations; the codebook fit dominates for small $D$, while the SVD can
+dominate for large $D$. IVF adds a coarse k-means fit of $O(nLD T)$ and a
+per-query coarse ranking of $O(LD)$. A search that probes $p$ lists and
+collects $n_p$ candidates costs $O(LD+pKD+n_pM)$, against $O(KD+nM)$ for
+a full ADC scan. The saving is the factor $n_p/n$.
 
 The demo's operation counts are: 240 database vectors, 60 queries, 16
 dimensions, four subspaces of four, 32 centroids, eight coarse lists, one and
@@ -574,8 +574,8 @@ wall-clock time is machine-dependent.
 
 2. **Too few bits.** Twenty bits for a 16-dimensional vector is aggressive.
    Recall@10 is 0.748 before any pruning, and the misses are not random: they
-   concentrate among near-ties and codebook boundaries. Increase \(K\),
-   increase \(M\), or rerank a shortlist with exact vectors when precision
+   concentrate among near-ties and codebook boundaries. Increase $K$,
+   increase $M$, or rerank a shortlist with exact vectors when precision
    matters.
 
 3. **Symmetric scoring without checking the query error.** Encoding the query
@@ -591,7 +591,7 @@ wall-clock time is machine-dependent.
 
 5. **IVF list imbalance.** A coarse quantiser trained on skewed data produces
    lists of very different sizes. Probing one list can then scan much more or
-   much less than \(1/L\) of the database, and recall depends on which list the
+   much less than $1/L$ of the database, and recall depends on which list the
    query falls into. Report the scanned fraction, not just `nprobe`.
 
 6. **`nprobe` too small.** The pruning and quantisation errors multiply. A
@@ -610,15 +610,15 @@ wall-clock time is machine-dependent.
    ranking cares about small angular differences. Evaluate the retrieval
    metric you actually serve.
 
-9. **Codebook size larger than the sample.** \(K\) cannot exceed the number of
+9. **Codebook size larger than the sample.** $K$ cannot exceed the number of
    training rows in a subspace, and a codebook fitted on too few rows
-   memorises them. The class rejects \(K>n\); a production system should also
+   memorises them. The class rejects $K>n$; a production system should also
    check that each subspace has enough effective samples.
 
 10. **Integer width in a production format.** The implementation uses
     `int64` codes, which is convenient but larger than necessary. A real index
-    packs \(\log_2 K\) bits per code; with \(K\le256\) one byte per subspace is
-    enough, and with \(K=32\) five bits are enough. Packing changes the memory
+    packs $\log_2 K$ bits per code; with $K\le256$ one byte per subspace is
+    enough, and with $K=32$ five bits are enough. Packing changes the memory
     bound but not the algorithm.
 
 ## Applications
@@ -632,7 +632,7 @@ wall-clock time is machine-dependent.
 - **Recommender candidate generation.** User and item embeddings can be
   quantised, and IVF lists provide a cheap shortlist before a heavier ranker.
 - **On-device search.** A phone or browser can hold a quantised index that
-  would not fit as float32, at the cost of an approximate top-\(k\).
+  would not fit as float32, at the cost of an approximate top-$k$.
 - **Deduplication and clustering.** PQ codes give a compact representation
   for blocking or sharding before an exact pairwise check.
 - **Hybrid retrieval.** Combine a coarse quantiser, PQ codes and a reranker:

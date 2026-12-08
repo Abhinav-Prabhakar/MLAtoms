@@ -273,7 +273,7 @@ so editing pipelines invert at full resolution and sample at reduced one. And th
 latent standard deviation falls below one, so inverted latents are not samples
 from the prior the sampler expects; resampling from them drifts toward the data.
 
-### Determinism and \(\eta\)
+### Determinism and $\eta$
 
 At $\eta=0$, (5) contains no random draw, so the entire trajectory is a function
 of $x_T$. Different seeds change only the initial draw; the same seed gives the

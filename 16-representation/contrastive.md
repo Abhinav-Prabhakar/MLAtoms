@@ -9,7 +9,7 @@ two views came from the same thing".
 
 This atom implements eight objectives behind one `Contrastive` class. InfoNCE
 is the N-way classification loss that started the modern wave. NT-Xent is the
-symmetric \(2N\)-view version used by SimCLR. `simclr` adds a projection head.
+symmetric $2N$-view version used by SimCLR. `simclr` adds a projection head.
 MoCo replaces a large batch with a queue and a momentum key encoder. BYOL and
 SimSiam remove negatives altogether and use a predictor plus a stop-gradient.
 The triplet loss works from labelled anchors, positives and negatives. SupCon
@@ -30,13 +30,13 @@ embeddings, and embeddings of different photographs should be dissimilar. The
 augmentation pipeline defines which changes are irrelevant; the encoder learns
 to quotient them out.
 
-The loss is a quiz. A query embedding \(u_i\) is compared with a lineup of
+The loss is a quiz. A query embedding $u_i$ is compared with a lineup of
 keys. One key is its partner; the rest are negatives. The model must assign
-the largest score to the partner. With a batch of \(N\) pairs, the lineup has
-\(N\) entries, so the quiz is an \(N\)-way classification problem whose labels
-are known by construction. The temperature \(\tau\) sets how sharply the
-model must commit to the winner: a small \(\tau\) makes the softmax peaky and
-focuses learning on the hardest negatives, while a large \(\tau\) spreads
+the largest score to the partner. With a batch of $N$ pairs, the lineup has
+$N$ entries, so the quiz is an $N$-way classification problem whose labels
+are known by construction. The temperature $\tau$ sets how sharply the
+model must commit to the winner: a small $\tau$ makes the softmax peaky and
+focuses learning on the hardest negatives, while a large $\tau$ spreads
 attention over the whole lineup.
 
 ```text
@@ -50,7 +50,7 @@ other rows of the batch -----------> negatives
 ```
 
 Two details make the recipe work at scale. First, SimCLR applies the loss to a
-projection \(g\), not directly to the encoder output \(f(x)\). The projection
+projection $g$, not directly to the encoder output $f(x)$. The projection
 can absorb augmentation-specific information — colour, blur, exact framing —
 while the encoder output stays a more general representation. This is the
 projection-head trick from SimCLR. Second, the number of negatives is a
@@ -76,16 +76,16 @@ positive and one negative per anchor and enforces a margin between them.
 ## Variants
 
 - **`infonce`** — two augmented views per example, the diagonal of the
-  \(N\times N\) score matrix as the positive, and all off-diagonal entries as
-  negatives. The loss is an \(N\)-way cross-entropy; both views contribute
+  $N\times N$ score matrix as the positive, and all off-diagonal entries as
+  negatives. The loss is an $N$-way cross-entropy; both views contribute
   gradient. This is the cleanest objective to read and the one that maps
   directly to equation (2).
-- **`nt_xent`** — stack the two views into a \(2N\times 2N\) matrix, remove the
+- **`nt_xent`** — stack the two views into a $2N\times 2N$ matrix, remove the
   diagonal, and treat the paired view as the positive. Every view is a query,
-  so the loss has \(2N\) terms and each row sees \(2N-1\) finite logits. This
+  so the loss has $2N$ terms and each row sees $2N-1$ finite logits. This
   is the loss SimCLR uses.
-- **`simclr`** — NT-Xent on a linear projection head \(h = (xW)P\), with the
-  loss computed on the normalised projection. The encoder output \(xW\) is
+- **`simclr`** — NT-Xent on a linear projection head $h = (xW)P$, with the
+  loss computed on the normalised projection. The encoder output $xW$ is
   what `transform` returns. The paper's head is an MLP with a ReLU; the linear
   head here keeps the gradient check exact and still demonstrates the role of
   the head.
@@ -126,24 +126,24 @@ A rough decision guide:
 
 ### Notation and the linear encoder
 
-Let \(x\in R^d\) be an input row, \(W\in R^{d\times k}\) the encoder, and
-\(f(x)=xW\) the embedding before normalisation. Write
+Let $x\in R^d$ be an input row, $W\in R^{d\times k}$ the encoder, and
+$f(x)=xW$ the embedding before normalisation. Write
 
 $$
 u = \frac{f(x)}{\lVert f(x)\rVert}
 \qquad (1)$$
 
 for the unit vector used in the loss. Real systems use a deep network for
-\(f\); a linear map keeps every gradient in this atom checkable by hand, and
+$f$; a linear map keeps every gradient in this atom checkable by hand, and
 the chain rule through a deep network is the same once the last layer's
-gradient is known. The code stores the \(n\) embeddings as rows of a matrix,
-so \(Z = XW\) and \(U\) is the row-normalised version of \(Z\).
+gradient is known. The code stores the $n$ embeddings as rows of a matrix,
+so $Z = XW$ and $U$ is the row-normalised version of $Z$.
 
 ### InfoNCE
 
-Take a batch of \(N\) pairs \((x_i,x_i^{+})\). Let \(u_i=f(x_i)\) and
-\(v_i=f(x_i^{+})\), both normalised. The score of query \(i\) against key
-\(j\) is \(s_{ij}=u_i^\top v_j/\tau\), and the loss is the negative log
+Take a batch of $N$ pairs $(x_i,x_i^{+})$. Let $u_i=f(x_i)$ and
+$v_i=f(x_i^{+})$, both normalised. The score of query $i$ against key
+$j$ is $s_{ij}=u_i^\top v_j/\tau$, and the loss is the negative log
 likelihood of the positive key:
 
 $$
@@ -155,11 +155,11 @@ L_{\mathrm{InfoNCE}}
 
 The denominator is a softmax over the batch. The positive is included in the
 sum, so the loss for a row goes to zero only as the positive score dominates
-every other score. If all scores are equal, every row has probability \(1/N\)
-on its positive and the loss is \(\log N\). The demo checks this: four
-identical zero embeddings give \(1.386294=\log 4\).
+every other score. If all scores are equal, every row has probability $1/N$
+on its positive and the loss is $\log N$. The demo checks this: four
+identical zero embeddings give $1.386294=\log 4$.
 
-Let \(p_{ij}\) be the softmax probability of key \(j\) for query \(i\). The
+Let $p_{ij}$ be the softmax probability of key $j$ for query $i$. The
 gradient with respect to the logits is the usual cross-entropy gradient:
 
 $$
@@ -167,12 +167,12 @@ $$
 = \frac{1}{N}\left(p_{ij} - \mathbf{1}[i=j]\right).
 \qquad (3)$$
 
-The positive logit is pushed up by \(1-p_{ii}\), and every negative logit is
+The positive logit is pushed up by $1-p_{ii}$, and every negative logit is
 pushed down by its probability. The probabilities sum to one, so the total
 push on a row is zero: the loss only changes the relative scores.
 
 The embeddings are normalised, so the gradient must pass through the
-normalisation. For \(u=z/\lVert z\rVert\) and \(g=\partial L/\partial u\),
+normalisation. For $u=z/\lVert z\rVert$ and $g=\partial L/\partial u$,
 
 $$
 \frac{\partial L}{\partial z}
@@ -180,13 +180,13 @@ $$
 \left(g - u\,(u^\top g)\right).
 \qquad (4)$$
 
-The term \(u(u^\top g)\) removes the radial component of the gradient; only
+The term $u(u^\top g)$ removes the radial component of the gradient; only
 changes in direction matter. The code calls this `_unnormalize`. A zero row
 has no direction, so both normalisation and its backward pass return zero
 rather than dividing by zero.
 
-For InfoNCE the same \(W\) produces both the queries and the keys, so the
-gradient has two paths. With \(d_{ij}=\partial L/\partial s_{ij}\),
+For InfoNCE the same $W$ produces both the queries and the keys, so the
+gradient has two paths. With $d_{ij}=\partial L/\partial s_{ij}$,
 
 $$
 \frac{\partial L}{\partial u_i}
@@ -196,16 +196,16 @@ $$
 = \frac{1}{\tau}\sum_{i=1}^{N} d_{ij}\,u_i.
 \qquad (5)$$
 
-The code computes both and adds their contributions to \(W\). Dropping the
-second path would update \(W\) only through the query side: the loss would
+The code computes both and adds their contributions to $W$. Dropping the
+second path would update $W$ only through the query side: the loss would
 still be valid, but it would be a stop-gradient on the keys and the two views
 would receive different treatment.
 
 ### NT-Xent and the projection head
 
 NT-Xent stacks the two views of each example into a single set
-\(u_1,\ldots,u_{2N}\), where \(u_{N+i}\) is the second view of example \(i\).
-The positive of view \(i\) is its partner \(p(i)\), and every other view is a
+$u_1,\ldots,u_{2N}$, where $u_{N+i}$ is the second view of example $i$.
+The positive of view $i$ is its partner $p(i)$, and every other view is a
 negative:
 
 $$
@@ -215,17 +215,17 @@ L_{\mathrm{NTXent}}
 {\sum_{k\ne i}\exp(u_i^\top u_k/\tau)}.
 \qquad (6)$$
 
-Each row has \(2N-1\) finite logits after the diagonal is removed, so the
-uniform loss is \(\log(2N-1)\). The demo uses two examples, hence four views
-and \(\log 3=1.098612\). The \(2N\) terms make the loss symmetric by
-construction: every view is a query once and a key \(2N-1\) times. The
-`infonce` variant computes \(N\) rows but backpropagates through both sides;
+Each row has $2N-1$ finite logits after the diagonal is removed, so the
+uniform loss is $\log(2N-1)$. The demo uses two examples, hence four views
+and $\log 3=1.098612$. The $2N$ terms make the loss symmetric by
+construction: every view is a query once and a key $2N-1$ times. The
+`infonce` variant computes $N$ rows but backpropagates through both sides;
 the two objectives share the same ingredients, but NT-Xent adds the
-cross-view negatives and uses every view as a query. The \(2N\)-view form is
+cross-view negatives and uses every view as a query. The $2N$-view form is
 the one that matches SimCLR's implementation.
 
-For the projection head, let \(h=(xW)P\) and \(u=h/\lVert h\rVert\). With
-\(g_h=\partial L/\partial h\),
+For the projection head, let $h=(xW)P$ and $u=h/\lVert h\rVert$. With
+$g_h=\partial L/\partial h$,
 
 $$
 \frac{\partial L}{\partial P} = (XW)^\top g_h,
@@ -234,41 +234,41 @@ $$
 \qquad (7)$$
 
 The head receives a gradient from every view, and the encoder receives the
-head's gradient projected back through \(P^\top\). The paper's head is a
-two-layer MLP with a ReLU; here \(P\) is a single linear map. A linear head
+head's gradient projected back through $P^\top$. The paper's head is a
+two-layer MLP with a ReLU; here $P$ is a single linear map. A linear head
 cannot remove a nonlinear augmentation factor, but it still learns a rotation
 and scale that the loss prefers, and it keeps the finite-difference check
 exact.
 
-The gradient through the \(2N\times 2N\) logits also needs care because the
-matrix is symmetric. If \(s_{ij}=u_i^\top u_j/\tau\) and
-\(d_{ij}=\partial L/\partial s_{ij}\), then
+The gradient through the $2N\times 2N$ logits also needs care because the
+matrix is symmetric. If $s_{ij}=u_i^\top u_j/\tau$ and
+$d_{ij}=\partial L/\partial s_{ij}$, then
 
 $$
 \frac{\partial L}{\partial u_i}
 = \frac{1}{\tau}\sum_{j\ne i}(d_{ij}+d_{ji})\,u_j.
 \qquad (8)$$
 
-The code forms `dlogits + dlogits.T` before multiplying by \(U\). The
-diagonal is set to \(-\infty\) so the softmax never assigns probability to a
+The code forms `dlogits + dlogits.T` before multiplying by $U$. The
+diagonal is set to $-\infty$ so the softmax never assigns probability to a
 view matching itself.
 
 ### MoCo: momentum and a queue
 
-MoCo keeps two encoders. The query encoder \(f_q\) is trained by the loss; the
-key encoder \(f_k\) is a slow copy:
+MoCo keeps two encoders. The query encoder $f_q$ is trained by the loss; the
+key encoder $f_k$ is a slow copy:
 
 $$
 \theta_k \leftarrow m\,\theta_k + (1-m)\,\theta_q,
 \qquad (9)$$
 
-where \(m\in[0,1)\) is the momentum. With \(m=0.9\), the key encoder has an
-effective memory of about \(1/(1-m)=10\) updates: it follows the query
+where $m\in[0,1)$ is the momentum. With $m=0.9$, the key encoder has an
+effective memory of about $1/(1-m)=10$ updates: it follows the query
 encoder but not its step-to-step noise. The keys are therefore more stable
 than the queries, which is what makes a queue of past keys usable.
 
-The lineup contains the \(N\) current keys and \(K\) queue keys. With queue
-keys \(r_1,\ldots,r_K\),
+The lineup contains the $N$ current keys and $K$ queue keys. With queue
+keys $r_1,\ldots,r_K$,
 
 $$
 L_{\mathrm{MoCo}}
@@ -278,10 +278,10 @@ L_{\mathrm{MoCo}}
 + \sum_{j=1}^{K}\exp(q_i^\top r_j/\tau)}.
 \qquad (10)$$
 
-Only \(q_i\) receives gradients. The keys \(k_j\) come from the momentum
+Only $q_i$ receives gradients. The keys $k_j$ come from the momentum
 encoder and the queue entries are constants, so the key side is a
 stop-gradient. The queue is updated after the loss with the current keys and
-truncated to \(K\) entries. This is why MoCo can use a large number of
+truncated to $K$ entries. This is why MoCo can use a large number of
 negatives with a small batch: the queue is a memory of past keys, not a
 larger batch.
 
@@ -290,15 +290,15 @@ are not distributed exactly like current keys. The momentum encoder reduces
 the mismatch, and the queue length trades fresh negatives against stale ones.
 In the demo the batch is the whole dataset, so the queue contains recent keys
 of the same examples rather than new ones. The raw loss rises when the queue
-fills because the number of classes grows from \(N\) to \(N+K\); the demo
-therefore subtracts the matching uniform baseline, \(\log N\) before the queue
-fills and \(\log(N+K)\) afterwards, so the reported excess is comparable
+fills because the number of classes grows from $N$ to $N+K$; the demo
+therefore subtracts the matching uniform baseline, $\log N$ before the queue
+fills and $\log(N+K)$ afterwards, so the reported excess is comparable
 across the two regimes.
 
 ### BYOL and SimSiam: bootstrap without negatives
 
-BYOL uses an online encoder \(f\), a predictor \(g\), and a target encoder
-\(\bar f\) updated by momentum. For two views \(x_1,x_2\),
+BYOL uses an online encoder $f$, a predictor $g$, and a target encoder
+$\bar f$ updated by momentum. For two views $x_1,x_2$,
 
 $$
 L_{\mathrm{BYOL}}
@@ -308,9 +308,9 @@ L_{\mathrm{BYOL}}
 \right),
 \qquad (11)$$
 
-where \(p_i=g(f(x_i))\), \(v_i=\bar f(x_i)\), and a bar denotes
-normalisation. The target side \(v_i\) is stop-gradient: no derivative flows
-into \(\bar f\) through the loss, only through the momentum update. The
+where $p_i=g(f(x_i))$, $v_i=\bar f(x_i)$, and a bar denotes
+normalisation. The target side $v_i$ is stop-gradient: no derivative flows
+into $\bar f$ through the loss, only through the momentum update. The
 predictor is applied only to the online branch. The predictor and the
 stop-gradient break the symmetry that would otherwise let both branches move
 together towards a constant; they do not make collapse impossible, but they
@@ -327,8 +327,8 @@ L_{\mathrm{SimSiam}}
 \right),
 \qquad (12)$$
 
-where \(p_i=g(f(x_i))\) and \(u_i=f(x_i)\). The negative cosine is bounded
-below by \(-1\); the demo starts near \(-0.98\) and improves only slightly
+where $p_i=g(f(x_i))$ and $u_i=f(x_i)$. The negative cosine is bounded
+below by $-1$; the demo starts near $-0.98$ and improves only slightly
 because the synthetic clusters are already easy. The important check is that
 the gradient through the target branch is absent. The code makes that
 explicit with a `Wt` argument used only by the finite-difference check: the
@@ -345,7 +345,7 @@ representation.
 
 ### Triplet loss
 
-A triplet is \((a,p,n)\): an anchor, a positive of the same class, and a
+A triplet is $(a,p,n)$: an anchor, a positive of the same class, and a
 negative of a different class. With unit embeddings and squared Euclidean
 distances,
 
@@ -359,8 +359,8 @@ L_{\mathrm{triplet}}
 \right),
 \qquad (13)$$
 
-where \(\mu\) is the margin. The bracket is active when the negative is not
-at least \(\mu\) farther than the positive. For an active triplet,
+where $\mu$ is the margin. The bracket is active when the negative is not
+at least $\mu$ farther than the positive. For an active triplet,
 
 $$
 \frac{\partial \ell}{\partial u_a}
@@ -374,14 +374,14 @@ $$
 Inactive triplets contribute nothing. The code accumulates these gradients
 over the sampled triplets, divides by the number of triplets, and then
 backpropagates through normalisation with equation (4). Squared distance on
-the unit sphere is \(2-2\cos\), a monotone function of cosine, so ranking by
+the unit sphere is $2-2\cos$, a monotone function of cosine, so ranking by
 squared distance and ranking by cosine give the same order. The margin is on
-the squared scale; a margin of \(\mu\) corresponds to a cosine gap of
-\(\mu/2\).
+the squared scale; a margin of $\mu$ corresponds to a cosine gap of
+$\mu/2$.
 
 ### Supervised contrastive loss
 
-SupCon uses the label to define a positive set \(P(i)=\{j\ne i: y_j=y_i\}\).
+SupCon uses the label to define a positive set $P(i)=\{j\ne i: y_j=y_i\}$.
 For each anchor with at least one positive,
 
 $$
@@ -399,8 +399,8 @@ dominate an anchor with one. The code skips anchors with no positives and
 divides by the number of anchors that contributed, which is the same
 normalisation when every class has at least two members.
 
-With \(d_{ij}=\partial L/\partial s_{ij}\) and \(p_{ij}\) the softmax over
-\(k\ne i\),
+With $d_{ij}=\partial L/\partial s_{ij}$ and $p_{ij}$ the softmax over
+$k\ne i$,
 
 $$
 d_{ij}
@@ -412,7 +412,7 @@ p_{ij} - \frac{1}{\lvert P(i)\rvert}\mathbf{1}[j\in P(i)]
 This is the cross-entropy gradient with the one-hot target replaced by the
 uniform distribution over the positive set. The code builds it row by row,
 then symmetrises with `dlogits + dlogits.T` exactly as in NT-Xent. Setting
-\(\lvert P(i)\rvert=1\) recovers InfoNCE; letting the positive set grow to the
+$\lvert P(i)\rvert=1$ recovers InfoNCE; letting the positive set grow to the
 whole class turns the instance-level quiz into a class-level one.
 
 ## Code walkthrough
@@ -460,8 +460,8 @@ The row maximum is subtracted before exponentiation. Softmax is invariant to
 a constant shift per row, so this changes nothing mathematically but prevents
 overflow when a logit is large. The `1e-12` inside the logarithm only guards
 against a probability that underflows to zero; it makes the reported uniform
-loss a few \(10^{-12}\) below \(\log N\), which is why the demo's tolerance is
-\(10^{-9}\), not \(10^{-12}\). The gradient is equation (3): copy the
+loss a few $10^{-12}$ below $\log N$, which is why the demo's tolerance is
+$10^{-9}$, not $10^{-12}$. The gradient is equation (3): copy the
 probabilities, subtract one at the target, divide by the number of rows.
 
 ### InfoNCE
@@ -482,13 +482,13 @@ probabilities, subtract one at the target, divide by the number of rows.
         return loss, grad_W
 ```
 
-The score matrix is `q @ k.T`, so row \(i\) compares query \(i\) with every
-key. `np.arange(len(q))` makes the diagonal the target: key \(i\) is the
-positive for query \(i\). The two gradient lines are equation (5). Note that
-`dk` uses `dlogits.T`: the same loss term is a positive when key \(j\) is
-paired with query \(j\), and a negative in every other row, and the transpose
+The score matrix is `q @ k.T`, so row $i$ compares query $i$ with every
+key. `np.arange(len(q))` makes the diagonal the target: key $i$ is the
+positive for query $i$. The two gradient lines are equation (5). Note that
+`dk` uses `dlogits.T`: the same loss term is a positive when key $j$ is
+paired with query $j$, and a negative in every other row, and the transpose
 collects all those contributions. The final `grad_W` has one term for each
-view, because both views are produced by the same \(W\).
+view, because both views are produced by the same $W$.
 
 ### NT-Xent and the projection head
 
@@ -518,8 +518,8 @@ view, because both views are produced by the same \(W\).
         return loss, grad_W, grad_P
 ```
 
-The stack `np.vstack([u1, u2])` is the \(2N\)-view set; `targets` adds \(N\)
-modulo \(2N\), so view \(i\) in the first half points at view \(i+N\) in the
+The stack `np.vstack([u1, u2])` is the $2N$-view set; `targets` adds $N$
+modulo $2N$, so view $i$ in the first half points at view $i+N$ in the
 second half, and vice versa. `np.fill_diagonal(logits, -np.inf)` removes the
 self-score before the softmax. The gradient `du` is equation (8); the
 `dlogits + dlogits.T` is the symmetry correction, and the split at `len(u1)`
@@ -550,8 +550,8 @@ variant's parameter count explicit.
 ```
 
 The query uses `W`; the keys use `Wk`, the momentum copy. `keys` is the
-current batch's keys followed by the queue, so the positive for query \(i\)
-is still at column \(i\). Only `dq` is computed: there is no `dk` term because
+current batch's keys followed by the queue, so the positive for query $i$
+is still at column $i$. Only `dq` is computed: there is no `dk` term because
 the key side is stop-gradient. The function returns `k` so `fit` can push the
 current keys into the queue after the update. The queue is never allowed to
 grow past `queue_size`; `np.vstack([keys, queue])[:self.queue_size]` keeps the
@@ -601,7 +601,7 @@ Both directions are present: the first term predicts `v2` from `u1`, the
 second predicts `v1` from `u2`. The targets `v1` and `v2` come from `Wt` and
 never appear in `grad_W`, which is the stop-gradient. The factor `0.5`
 cancels the `2` from differentiating a square, so `dp1` has no `2` in the
-numerator. `p1.size` is \(Nk\), the number of scalar entries in the batch, so
+numerator. `p1.size` is $Nk$, the number of scalar entries in the batch, so
 the mean is differentiated correctly. The two `_unnormalize` calls around
 `a1`/`a2` handle the predictor's normalisation; the two around `z1`/`z2`
 handle the encoder's.
@@ -668,7 +668,7 @@ statement about which arguments are differentiated, not a separate loss.
 The `if value > 0.0` is the hinge: an easy triplet contributes neither loss
 nor gradient. The three `grad_u` lines are equation (14), with the anchor
 receiving both the positive and the negative terms. Dividing by
-`len(triplets)` after the loop matches the \(1/T\) in equation (13). The
+`len(triplets)` after the loop matches the $1/T$ in equation (13). The
 final `_unnormalize` turns the gradient with respect to the unit vectors into
 a gradient with respect to the unnormalised embeddings.
 
@@ -716,7 +716,7 @@ Each row is a separate softmax over the other examples. The positive set is
 computed from the labels, and an anchor with no positive is skipped. The loss
 uses `row[positives] - shift - log(exp.sum())`, which is the log-softmax of
 the positives, averaged over the set. The gradient row starts as the softmax
-probabilities and subtracts \(1/\lvert P(i)\rvert\) at each positive, which is
+probabilities and subtracts $1/\lvert P(i)\rvert$ at each positive, which is
 equation (16). After the loop, both the loss and the gradient are divided by
 `count`, the number of contributing anchors. The symmetrisation
 `dlogits + dlogits.T` is the same one used by NT-Xent.
@@ -772,8 +772,8 @@ hand-built unit circle:
   triplet loss on unit circle 0.3415
 ```
 
-The gradient block perturbs every entry of \(W\) and, where present, \(P\),
-with a central difference of step \(10^{-6}\):
+The gradient block perturbs every entry of $W$ and, where present, $P$,
+with a central difference of step $10^{-6}$:
 
 ```text
 == gradient checks ==
@@ -787,7 +787,7 @@ with a central difference of step \(10^{-6}\):
   supcon   W 4.6e-11  P 0.0e+00
 ```
 
-The errors are all below \(10^{-9}\), well inside the \(10^{-6}\) assertion.
+The errors are all below $10^{-9}$, well inside the $10^{-6}$ assertion.
 The training block learns on three Gaussian clusters with six points each:
 
 ```text
@@ -807,7 +807,7 @@ The training block learns on three Gaussian clusters with six points each:
 "across" is the mean over pairs from different clusters. A useful encoder
 makes the first number close to one and the second close to minus one. The
 demo asserts both directions for every variant. The MoCo excess subtracts the
-uniform baseline: \(\log N\) on the first epoch, \(\log(N+K)\) once the queue
+uniform baseline: $\log N$ on the first epoch, $\log(N+K)$ once the queue
 is full. It falls even though the raw loss rises.
 
 The mechanism block confirms the state that distinguishes the variants:
@@ -822,7 +822,7 @@ The mechanism block confirms the state that distinguishes the variants:
 
 Finally, 23 malformed calls are refused: unknown variants, non-positive
 dimensions, temperatures, queue sizes, epoch counts and learning rates,
-negative margins and noise, negative seeds, momentum outside \([0,1)\),
+negative margins and noise, negative seeds, momentum outside $[0,1)$,
 empty or non-finite matrices, too few samples, missing or non-finite labels,
 singleton classes, and transforms before fitting. The refusal count is part
 of the contract: an invalid input should fail at the boundary, not produce a
@@ -830,42 +830,42 @@ silently wrong embedding.
 
 ## Complexity
 
-Let \(n\) be the number of examples, \(d\) the input dimension, \(k\) the
-embedding dimension, \(E\) the number of epochs, \(K\) the queue size and
-\(T\) the number of triplets. The encoder costs \(O(ndk)\) per forward pass;
+Let $n$ be the number of examples, $d$ the input dimension, $k$ the
+embedding dimension, $E$ the number of epochs, $K$ the queue size and
+$T$ the number of triplets. The encoder costs $O(ndk)$ per forward pass;
 the backward pass is the same order.
 
-- `infonce`: an \(n\times n\) score matrix, \(O(n^2k)\) time and \(O(n^2)\)
-  memory per step, plus \(O(ndk)\) for the encoder.
-- `nt_xent`: a \(2n\times 2n\) matrix, \(O(n^2k)\) time and \(O(n^2)\)
-  memory; the constant is four times the InfoNCE matrix at the same \(n\).
-- `simclr`: the same \(2n\times 2n\) loss plus an \(O(nk^2)\) projection and
+- `infonce`: an $n\times n$ score matrix, $O(n^2k)$ time and $O(n^2)$
+  memory per step, plus $O(ndk)$ for the encoder.
+- `nt_xent`: a $2n\times 2n$ matrix, $O(n^2k)$ time and $O(n^2)$
+  memory; the constant is four times the InfoNCE matrix at the same $n$.
+- `simclr`: the same $2n\times 2n$ loss plus an $O(nk^2)$ projection and
   its backward pass.
-- `moco`: an \(n\times(n+K)\) matrix, \(O(n(n+K)k)\) time and
-  \(O(n(n+K))\) memory, plus \(O(Kk)\) for the queue and the momentum
+- `moco`: an $n\times(n+K)$ matrix, $O(n(n+K)k)$ time and
+  $O(n(n+K))$ memory, plus $O(Kk)$ for the queue and the momentum
   encoder's forward pass.
-- `byol`: two predictor passes of size \(n\times k\), \(O(nk^2)\), plus the
+- `byol`: two predictor passes of size $n\times k$, $O(nk^2)$, plus the
   encoder and target encoder; no score matrix.
 - `simsiam`: the same predictor cost, with one encoder and no momentum copy.
-- `triplet`: \(T\) distance evaluations, \(O(Tk)\), plus the encoder; the
-  demo samples one triplet per anchor, so \(T=n\).
-- `supcon`: an \(n\times n\) matrix and a per-anchor softmax,
-  \(O(n^2k)\) time and \(O(n^2)\) memory.
+- `triplet`: $T$ distance evaluations, $O(Tk)$, plus the encoder; the
+  demo samples one triplet per anchor, so $T=n$.
+- `supcon`: an $n\times n$ matrix and a per-anchor softmax,
+  $O(n^2k)$ time and $O(n^2)$ memory.
 
-The training demo uses \(n=18\), \(d=2\), \(k=4\) and \(E=120\). InfoNCE forms
+The training demo uses $n=18$, $d=2$, $k=4$ and $E=120$. InfoNCE forms
 324 logits per epoch, NT-Xent and SimCLR form 1296, MoCo forms 324 before the
 queue fills and 468 afterwards, and SupCon forms 324. The gradient check runs
-at \(k=3\): it perturbs the \(dk=6\) entries of \(W\) for each variant and the
-\(k^2=9\) entries of \(P\) for the three head variants, with two loss
+at $k=3$: it perturbs the $dk=6$ entries of $W$ for each variant and the
+$k^2=9$ entries of $P$ for the three head variants, with two loss
 evaluations per entry. That is a few hundred full-batch evaluations, which is
 why the check is done once before training rather than every epoch. The
 training loop itself is 120 steps per variant, 960 steps in total.
 
 The dominant cost in real systems is the score matrix. Doubling the batch
-quadruples the \(n\times n\) memory, which is why large-batch contrastive
+quadruples the $n\times n$ memory, which is why large-batch contrastive
 training is a memory problem before it is a compute problem. MoCo's queue
-trades memory \(O(Kk)\) for negatives without the \(2n\times 2n\) term, and it
-lets \(K\) grow independently of the batch; BYOL and SimSiam avoid the matrix
+trades memory $O(Kk)$ for negatives without the $2n\times 2n$ term, and it
+lets $K$ grow independently of the batch; BYOL and SimSiam avoid the matrix
 entirely but pay for a predictor and, in BYOL's case, a second encoder.
 
 ## Failure modes
@@ -894,21 +894,21 @@ the label — a heavy crop can remove the object entirely. The augmentation
 pipeline is part of the model, and it needs the same validation as the
 encoder.
 
-**Temperature.** A small \(\tau\) makes the softmax peaky. The gradient on
+**Temperature.** A small $\tau$ makes the softmax peaky. The gradient on
 the hardest negatives grows, which can improve discrimination but also makes
-training sensitive to label noise and outliers. A large \(\tau\) flattens the
-distribution and weakens the signal. The usual range is \(0.05\) to \(0.5\);
-the demo uses \(0.2\). Temperature is not a free hyperparameter: it changes
+training sensitive to label noise and outliers. A large $\tau$ flattens the
+distribution and weakens the signal. The usual range is $0.05$ to $0.5$;
+the demo uses $0.2$. Temperature is not a free hyperparameter: it changes
 the effective number of negatives that contribute.
 
 **Batch size and queue staleness.** In-batch negatives are limited by the
 batch. A queue increases their number but introduces keys from older
 encoders. If the encoder changes quickly, the stale keys are not representative
-and the query/key distributions drift. Momentum \(m\) controls the drift; a
+and the query/key distributions drift. Momentum $m$ controls the drift; a
 value too close to one makes the keys unresponsive, a value too close to zero
 makes the queue noisy. In the full-batch demo the queue is index-aligned with
 the current examples, so the raw loss rises when the queue fills; the excess
-over the matching \(\log\) baseline is the comparable quantity.
+over the matching $\log$ baseline is the comparable quantity.
 
 **Stop-gradient mistakes.** If the target branch of BYOL or SimSiam receives
 gradients, the predictor is trained to match a moving copy of itself and the
@@ -923,7 +923,7 @@ outside the margin contributes zero gradient. On a clean, well-separated
 dataset the loss can reach zero before the representation is useful. Hard
 negative mining, a larger margin, or a different sampling scheme restores the
 signal. The margin is on squared distances here; a squared-distance margin of
-\(\mu\) is a cosine margin of \(\mu/2\), not \(\mu\).
+$\mu$ is a cosine margin of $\mu/2$, not $\mu$.
 
 **Class imbalance in SupCon.** Each anchor contributes equally, but a class
 with many examples contributes many anchors and many positive pairs. The
@@ -933,7 +933,7 @@ labels, monitor per-class recall rather than the average loss.
 
 **Numerical degeneracies.** A zero embedding row has no direction; the code
 returns zero for its normalisation and its backward pass rather than `nan`.
-A logit of \(-\infty\) on the diagonal is handled by subtracting the row
+A logit of $-\infty$ on the diagonal is handled by subtracting the row
 maximum, but a row with no finite entries would produce `nan`. The code's
 batch-size checks and the diagonal structure keep that case out of reach.
 The `1e-12` in the logarithm is a guard, not a modelling choice.

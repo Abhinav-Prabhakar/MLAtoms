@@ -107,8 +107,8 @@ initialisation and visit order.
 
 ### The model
 
-Let \(x\in R^{F}\) be a sparse feature vector and \(v_f\in R^{k}\) the
-embedding of feature \(f\). The prediction is
+Let $x\in R^{F}$ be a sparse feature vector and $v_f\in R^{k}$ the
+embedding of feature $f$. The prediction is
 
 $$
 \hat y(x)=w_0+\sum_{f=1}^{F}w_f x_f
@@ -117,8 +117,8 @@ $$
 \qquad (1)$$
 
 The first sum is the linear part, the second is the pairwise part, and
-\(w_0\) is the global bias. For a user-item pair with one-hot blocks of sizes
-\(U\) and \(I\), exactly two features are active, say \(u\) and \(U+i\), so
+$w_0$ is the global bias. For a user-item pair with one-hot blocks of sizes
+$U$ and $I$, exactly two features are active, say $u$ and $U+i$, so
 (1) collapses to
 
 $$
@@ -131,7 +131,7 @@ blocks is a sanity check for the implementation rather than a new model.
 
 ### The square trick
 
-Evaluating (1) naively costs \(O(F^{2}k)\), because every pair of active
+Evaluating (1) naively costs $O(F^{2}k)$, because every pair of active
 features contributes a dot product. The pairwise sum can be rewritten as
 
 $$
@@ -142,9 +142,9 @@ $$
 \right).
 \qquad (3)$$
 
-The right-hand side is \(O(Fk)\): one weighted sum of the embeddings, one
+The right-hand side is $O(Fk)$: one weighted sum of the embeddings, one
 squared norm, and one weighted sum of squared norms. For binary features
-\(x_f^2=x_f\), so the second term is a sum over active features only. This
+$x_f^2=x_f$, so the second term is a sum over active features only. This
 identity is what makes FMs practical on wide sparse vectors, and it is why the
 model is often described as a linear-time interaction layer.
 
@@ -165,8 +165,8 @@ arbitrarily large vector.
 
 ### SGD
 
-For one example with active features \(u\) and \(i\), let
-\(e=y-\hat y\). The gradients of \(\frac{1}{2}e^{2}\) with respect to the
+For one example with active features $u$ and $i$, let
+$e=y-\hat y$. The gradients of $\frac{1}{2}e^{2}$ with respect to the
 parameters are
 
 $$
@@ -177,12 +177,12 @@ $$
 +\lambda\theta.
 \qquad (5)$$
 
-The code updates with the negative gradient, \(e\,v_i-\lambda v_u\) and so on,
+The code updates with the negative gradient, $e\,v_i-\lambda v_u$ and so on,
 which is the same direction with the factor of two absorbed into the learning
 rate. The two embeddings are copied before either is written, so the user
 update and the item update use the same point. For a general sparse vector the
 gradient would sum over every other active feature, which is exactly the
-\(O(Fk)\) sum in (3).
+$O(Fk)$ sum in (3).
 
 ### AdaGrad
 
@@ -205,10 +205,10 @@ identical, and the choice should be fixed when comparing runs.
 
 ### ALS
 
-With the item side fixed, the terms for user \(u\) are a ridge regression over
-the items they rated. Let \(A_u\) be the matrix whose rows are
-\([1,v_{U+i}]\) for \(i\in I_u\), and let
-\(t_u=r_{u,I_u}-w_0-w_{I_u}\) be the residual target after the global and item
+With the item side fixed, the terms for user $u$ are a ridge regression over
+the items they rated. Let $A_u$ be the matrix whose rows are
+$[1,v_{U+i}]$ for $i\in I_u$, and let
+$t_u=r_{u,I_u}-w_0-w_{I_u}$ be the residual target after the global and item
 biases. Then
 
 $$
@@ -217,8 +217,8 @@ $$
 \qquad (7)$$
 
 The item update is the mirror image with the user factors as the design and the
-user biases subtracted. Each solve is \((k+1)\times(k+1)\), and the ridge term
-makes it positive definite even when a user has fewer than \(k+1\) ratings.
+user biases subtracted. Each solve is $(k+1)\times(k+1)$, and the ridge term
+makes it positive definite even when a user has fewer than $k+1$ ratings.
 One sweep is a Gauss-Seidel pass over the two blocks, and the objective
 decreases at every half-sweep because each block solve is exact.
 
@@ -238,12 +238,12 @@ $$
 \beta=\left(Z^{\top}Z+\lambda P\right)^{-1}Z^{\top}y,
 \qquad (9)$$
 
-where \(P\) is the identity except for a zero in the intercept position. This
+where $P$ is the identity except for a zero in the intercept position. This
 is the full pair table restricted to the two blocks: within-user and
 within-item products are always zero for distinct one-hots, and the diagonal
-products are the linear terms. In general a polynomial over \(F\) features has
-\(1+F+F(F-1)/2\) parameters; the block structure cuts the effective count to
-\(1+U+I+UI\).
+products are the linear terms. In general a polynomial over $F$ features has
+$1+F+F(F-1)/2$ parameters; the block structure cuts the effective count to
+$1+U+I+UI$.
 
 ### Parameter counts
 
@@ -254,7 +254,7 @@ p_{\mathrm{FM}}=1+F+Fk,\qquad
 p_{\mathrm{poly}}=1+F+UI,
 \qquad (10)$$
 
-with \(F=U+I\). In the demo \(F=18\), \(k=2\), \(U=8\) and \(I=10\), so the
+with $F=U+I$. In the demo $F=18$, $k=2$, $U=8$ and $I=10$, so the
 machine has 55 parameters and the polynomial 99. The polynomial has more
 parameters than observations once the training set is small, while the machine
 has a rank constraint that ties every cell to two vectors. That is the
@@ -490,7 +490,7 @@ constant.
     parameters_so += model.n_users_ * model.n_items_
 ```
 
-The first count is (10) with \(F=U+I\); the second is the block-structured
+The first count is (10) with $F=U+I$; the second is the block-structured
 polynomial. Printing both next to the RMSE makes the comparison concrete: 55
 parameters reach 0.240, 99 parameters reach 0.302. The factor shape assertion
 checks that the embedding matrix has one row per feature, which catches an
@@ -498,26 +498,26 @@ off-by-one in the block offsets.
 
 ## Complexity
 
-Let \(F\) be the number of features, \(k\) the embedding size, \(n\) the number
-of observed ratings and \(E\) the number of epochs. A prediction costs
-\(O(Fk)\) with the square trick of (3); without it, the pairwise sum would be
-\(O(F^{2}k)\). An SGD epoch costs \(O(nk)\) for the two-block case, because
-each example touches two embeddings, or \(O(nFk)\) for a general sparse vector
-with \(F\) active features. A full run is \(O(Enk)\) time and
-\(O(Fk+F)\) memory, the latter for the factors and the linear weights.
+Let $F$ be the number of features, $k$ the embedding size, $n$ the number
+of observed ratings and $E$ the number of epochs. A prediction costs
+$O(Fk)$ with the square trick of (3); without it, the pairwise sum would be
+$O(F^{2}k)$. An SGD epoch costs $O(nk)$ for the two-block case, because
+each example touches two embeddings, or $O(nFk)$ for a general sparse vector
+with $F$ active features. A full run is $O(Enk)$ time and
+$O(Fk+F)$ memory, the latter for the factors and the linear weights.
 
-ALS costs \(O(E(nk^{2}+Fk^{3}))\): each feature block builds a
-\((k+1)\times(k+1)\) normal matrix from its observations, which is
-\(O(n_f k^{2})\), and solves it in \(O(k^{3})\). The linear term in \(n\) is
-usually the dominant one, and the cubic term matters only for large \(k\). The
+ALS costs $O(E(nk^{2}+Fk^{3}))$: each feature block builds a
+$(k+1)\times(k+1)$ normal matrix from its observations, which is
+$O(n_f k^{2})$, and solves it in $O(k^{3})$. The linear term in $n$ is
+usually the dominant one, and the cubic term matters only for large $k$. The
 memory is the same as SGD plus the temporary design matrix per block.
 
-The explicit polynomial costs \(O(d^{3}+nd^{2})\) time and \(O(d^{2})\) memory
-for the normal equations, with \(d=1+U+I+UI\). That is cubic in the number of
+The explicit polynomial costs $O(d^{3}+nd^{2})$ time and $O(d^{2})$ memory
+for the normal equations, with $d=1+U+I+UI$. That is cubic in the number of
 cells, which is why it is a baseline for small matrices and not a production
 model. The FM's advantage is not only statistical but computational: its
-prediction is linear in \(F\) and its parameter count is linear in \(F\) for
-fixed \(k\).
+prediction is linear in $F$ and its parameter count is linear in $F$ for
+fixed $k$.
 
 The demo's counts are 8 users, 10 items, 18 features, 44 training ratings, 12
 test ratings, two factors, 200 epochs per SGD variant, 25 ALS sweeps, 8,800
@@ -535,7 +535,7 @@ machine-dependent and is not part of the contract.
    carrying signal.
 
 2. **Dense numeric features need binning.** The pairwise term assumes binary
-   or sparse indicators. A raw price or timestamp makes \(x_f x_g\) a product
+   or sparse indicators. A raw price or timestamp makes $x_f x_g$ a product
    of magnitudes, which changes the scale of the interaction and can dominate
    the loss. Bin continuous features into one-hots, or normalise them and
    accept that the interaction is a product of standardised values.

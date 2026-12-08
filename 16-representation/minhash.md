@@ -120,36 +120,36 @@ how the matches are turned back into a similarity.
 
 ### Jaccard similarity and the minimum
 
-Let \\(A\\) and \\(B\\) be non-empty subsets of a finite universe \\(U\\). The
+Let $A$ and $B$ be non-empty subsets of a finite universe $U$. The
 Jaccard similarity is
 
 $$
 J(A,B)=\frac{\lvert A\cap B\rvert}{\lvert A\cup B\rvert}.
 \qquad (1)$$
 
-It is the probability that a uniformly random element of \\(A\cup B\\) also
-belongs to \\(A\cap B\\). That reading is the whole of MinHash.
+It is the probability that a uniformly random element of $A\cup B$ also
+belongs to $A\cap B$. That reading is the whole of MinHash.
 
-Let \\(h\\) be a uniformly random permutation of \\(U\\), represented as a
-hash function with no collisions. Write \\(\min h(A)\\) for the element of
-\\(A\\) with the smallest hash. The key identity is
+Let $h$ be a uniformly random permutation of $U$, represented as a
+hash function with no collisions. Write $\min h(A)$ for the element of
+$A$ with the smallest hash. The key identity is
 
 $$
 \mathrm{P}\left[\min h(A)=\min h(B)\right]=J(A,B).
 \qquad (2)$$
 
-To see it, let \\(z\\) be the element of \\(A\cup B\\) with the smallest hash.
-Because \\(h\\) is uniform, \\(z\\) is uniform over \\(A\cup B\\). If
-\\(z\in A\cap B\\), then both minima are \\(z\\). If \\(z\in A\setminus B\\),
-then \\(\min h(A)=z\\) but \\(\min h(B)>z\\), so the minima differ; the case
-\\(z\in B\setminus A\\) is symmetric. The probability of agreement is
-therefore the probability that \\(z\\) is shared, which is equation (1).
+To see it, let $z$ be the element of $A\cup B$ with the smallest hash.
+Because $h$ is uniform, $z$ is uniform over $A\cup B$. If
+$z\in A\cap B$, then both minima are $z$. If $z\in A\setminus B$,
+then $\min h(A)=z$ but $\min h(B)>z$, so the minima differ; the case
+$z\in B\setminus A$ is symmetric. The probability of agreement is
+therefore the probability that $z$ is shared, which is equation (1).
 
 ### The sketch estimator
 
-Draw \\(k\\) independent permutations \\(h_1,\dots,h_k\\) and define the
-signature of \\(A\\) as \\(m(A)=(m_1(A),\dots,m_k(A))\\), where
-\\(m_i(A)=\min h_i(A)\\). The estimator is the fraction of matching
+Draw $k$ independent permutations $h_1,\dots,h_k$ and define the
+signature of $A$ as $m(A)=(m_1(A),\dots,m_k(A))$, where
+$m_i(A)=\min h_i(A)$. The estimator is the fraction of matching
 coordinates:
 
 $$
@@ -158,22 +158,22 @@ $$
 \mathrm{Var}(\hat{J})=\frac{J(1-J)}{k}.
 \qquad (3)$$
 
-Each indicator is Bernoulli(\\(J\\)) by equation (2), and the permutations are
-independent. The variance is largest at \\(J=1/2\\), where the standard error
-is \\(1/(2\sqrt{k})\\): 0.0625 for \\(k=64\\) and 0.031 for \\(k=256\\). A
+Each indicator is Bernoulli($J$) by equation (2), and the permutations are
+independent. The variance is largest at $J=1/2$, where the standard error
+is $1/(2\sqrt{k})$: 0.0625 for $k=64$ and 0.031 for $k=256$. A
 sketch of 64 coordinates is enough to separate near-duplicates from unrelated
 documents, but not enough to rank documents whose similarities differ by a few
 hundredths.
 
-The estimator is also mergeable. If \\(m(A)\\) and \\(m(B)\\) are sketches of
-two sets, the coordinatewise minimum is a sketch of \\(A\cup B\\). That makes
+The estimator is also mergeable. If $m(A)$ and $m(B)$ are sketches of
+two sets, the coordinatewise minimum is a sketch of $A\cup B$. That makes
 MinHash a streaming summary: a shard can sketch its documents, and the reducer
 can combine sketches without seeing the originals.
 
 ### A hash family
 
 A random permutation of a large universe is expensive to represent. The code
-uses the standard modular linear family. Map each token to an integer \\(x\\)
+uses the standard modular linear family. Map each token to an integer $x$
 with a stable byte hash, then draw
 
 $$
@@ -181,8 +181,8 @@ h_{a,b}(x)=(ax+b)\bmod p,
 \qquad a\in\{1,\dots,p-1\},\quad b\in\{0,\dots,p-1\},
 \qquad (4)$$
 
-where \\(p=2^{32}-5\\) is prime. For fixed \\(a\neq0\\), the map is a
-permutation of \\(\{0,\dots,p-1\}\). A random \\(a,b\\) therefore gives a
+where $p=2^{32}-5$ is prime. For fixed $a\neq0$, the map is a
+permutation of $\{0,\dots,p-1\}$. A random $a,b$ therefore gives a
 random-looking order, and the identity of the minimum is close to uniform over
 the set. The family is not exactly min-wise independent, but the approximation
 is more than good enough for similarity estimation, and it is what most
@@ -190,27 +190,27 @@ implementations use.
 
 The token hash must be stable across processes and machines. Python's built-in
 `hash` is salted per process, so it is unusable for a persisted sketch. The
-code uses FNV-1a over the UTF-8 bytes and then reduces modulo \\(p\\). The
+code uses FNV-1a over the UTF-8 bytes and then reduces modulo $p$. The
 reduction is not free of collisions, but a collision changes a minimum only
 when it involves the smallest element, and the probability is negligible for
 real vocabularies.
 
 ### One permutation and densification
 
-One permutation hashing applies a single hash \\(h_1\\), assigns each token to
-bin \\(h_1(x)\bmod k\\), and keeps the smallest within-bin rank:
+One permutation hashing applies a single hash $h_1$, assigns each token to
+bin $h_1(x)\bmod k$, and keeps the smallest within-bin rank:
 
 $$
 m_j(A)=\min_{x\in A:\ h_1(x)\bmod k=j}\lfloor h_1(x)/k\rfloor.
 \qquad (5)$$
 
 For a bin that contains elements of both sets, the minimum is the first
-element of \\(A\cup B\\) in that bin, so it agrees with probability equal to
+element of $A\cup B$ in that bin, so it agrees with probability equal to
 the share of shared elements in the bin. Averaged over the random assignment,
-each bin that is non-empty in both sets is an unbiased Bernoulli(\\(J\\))
+each bin that is non-empty in both sets is an unbiased Bernoulli($J$)
 sample. A bin that is empty in one or both sets carries no such sample.
 
-The naive fix is to leave empty bins at a sentinel value, say \\(p\\). Then
+The naive fix is to leave empty bins at a sentinel value, say $p$. Then
 every pair of empty bins matches, whatever the documents contain. With 40
 tokens and 64 bins, more than half the bins are empty, so the sentinel
 dominates the estimate. The demo measures the effect: the mean estimate rises
@@ -226,33 +226,33 @@ m_j(A)=
 \qquad (6)$$
 
 Empty-empty bins now compare two independent samples of the two sets and
-match with probability near \\(J\\). Bins that are empty for one set and
+match with probability near $J$. Bins that are empty for one set and
 non-empty for the other compare a second-hash minimum with a first-hash rank,
 which almost never matches; that is the residual bias of the scheme. On this
-corpus the densified estimate has mean bias \\(-0.003\\) and mean absolute
+corpus the densified estimate has mean bias $-0.003$ and mean absolute
 error 0.019, slightly better than the independent sketch at the same
-\\(k\\).
+$k$.
 
-The number of empty bins is predictable. If the \\(T\\) tokens of a document
-land independently in \\(k\\) bins, the expected count is
+The number of empty bins is predictable. If the $T$ tokens of a document
+land independently in $k$ bins, the expected count is
 
 $$
 \mathrm{E}[N_{\mathrm{empty}}]=k\left(1-\frac{1}{k}\right)^{T}
 \approx k e^{-T/k}.
 \qquad (7)$$
 
-For \\(T=40\\) and \\(k=64\\) this is about 34 empty bins, which is why the
-sentinel is so damaging and why densification has real work to do. If \\(T\\)
-is much larger than \\(k\\), few bins are empty and the saving from one
+For $T=40$ and $k=64$ this is about 34 empty bins, which is why the
+sentinel is so damaging and why densification has real work to do. If $T$
+is much larger than $k$, few bins are empty and the saving from one
 permutation is small; one-permutation hashing is most attractive for short
-sets or large \\(k\\).
+sets or large $k$.
 
 ### Banded locality-sensitive hashing
 
-Split the \\(k\\) coordinates into \\(b\\) bands of \\(r\\) coordinates, so
-\\(k=br\\). A band is a bucket key. Two documents collide in one band if all
-\\(r\\) coordinates agree, which happens with probability \\(s^r\\) for a pair
-with similarity \\(s\\). They become candidates if at least one of the \\(b\\)
+Split the $k$ coordinates into $b$ bands of $r$ coordinates, so
+$k=br$. A band is a bucket key. Two documents collide in one band if all
+$r$ coordinates agree, which happens with probability $s^r$ for a pair
+with similarity $s$. They become candidates if at least one of the $b$
 bands collides, so
 
 $$
@@ -261,15 +261,15 @@ $$
 
 The bands are disjoint slices of the same signature and therefore not fully
 independent, but the formula is accurate enough to choose parameters. The
-curve is an S-shape: near zero for small \\(s\\), near one for large \\(s\\),
+curve is an S-shape: near zero for small $s$, near one for large $s$,
 with a transition around the threshold where the probability is one half.
-Solving \\(1-(1-s^r)^b=1/2\\) gives
+Solving $1-(1-s^r)^b=1/2$ gives
 
 $$
 s^*=\left(1-\left(\frac{1}{2}\right)^{1/b}\right)^{1/r}.
 \qquad (9)$$
 
-The demo uses \\(b=12\\) and \\(r=5\\), so \\(s^*=0.562\\). A pair at the mean
+The demo uses $b=12$ and $r=5$, so $s^*=0.562$. A pair at the mean
 positive similarity of 0.667 collides with probability 0.867, close to the
 observed recall of 0.875. The candidate fraction among all pairs averages the
 same curve over the corpus similarity distribution:
@@ -285,8 +285,8 @@ a near-duplicate, only a pair worth scoring.
 
 ### b-bit sketches
 
-Store only the low \\(b\\) bits of each minimum. Equal minima still match, and
-unequal minima collide with probability \\(2^{-b}\\) if their low bits are
+Store only the low $b$ bits of each minimum. Equal minima still match, and
+unequal minima collide with probability $2^{-b}$ if their low bits are
 uniform and independent. The probability that a coordinate matches is
 therefore
 
@@ -294,18 +294,18 @@ $$
 \mathrm{P}[m_i(A)=m_i(B)]=J+(1-J)2^{-b}.
 \qquad (11)$$
 
-Let \\(\hat{p}\\) be the observed match rate. Inverting equation (11) gives the
+Let $\hat{p}$ be the observed match rate. Inverting equation (11) gives the
 b-bit estimator
 
 $$
 \hat{J}_b=\frac{\hat{p}-2^{-b}}{1-2^{-b}}.
 \qquad (12)$$
 
-The correction is exact in expectation and clips to \\([0,1]\\) in code
-because sampling noise can push \\(\hat{p}\\) below the chance rate. In
+The correction is exact in expectation and clips to $[0,1]$ in code
+because sampling noise can push $\hat{p}$ below the chance rate. In
 practice it does not recover the precision lost by truncation: four bits are
-noisier than sixteen. The demo's four-bit sketch has raw bias \\(+0.052\\) and
-corrected bias \\(+0.0004\\), with mean absolute error rising from 0.023 to
+noisier than sixteen. The demo's four-bit sketch has raw bias $+0.052$ and
+corrected bias $+0.0004$, with mean absolute error rising from 0.023 to
 0.033. Eight bits are nearly indistinguishable from the full sketch on this
 corpus.
 
@@ -319,15 +319,15 @@ $$
 \le 2\exp(-2k\epsilon^2).
 \qquad (13)$$
 
-For a 95% guarantee of an error below 0.05, \\(k\\) around 740 is enough;
-for an error below 0.1, \\(k\\) around 185. The constants are pessimistic, and
+For a 95% guarantee of an error below 0.05, $k$ around 740 is enough;
+for an error below 0.1, $k$ around 185. The constants are pessimistic, and
 most retrieval systems use 64 to 256 hashes because they care about ranking
 near-duplicates, not about absolute error on every pair.
 
 Storage is the other half of the choice. A full sketch uses 64 bits per
-coordinate, so \\(64k\\) bits in total, or \\(bk\\) bits after truncation,
-against roughly \\(T\log_2 V\\) bits for a sparse document of \\(T\\) tokens
-over a vocabulary of size \\(V\\):
+coordinate, so $64k$ bits in total, or $bk$ bits after truncation,
+against roughly $T\log_2 V$ bits for a sparse document of $T$ tokens
+over a vocabulary of size $V$:
 
 $$
 \text{sketch bits}=kb,
@@ -379,10 +379,10 @@ computed tomorrow.
 ```
 
 `hashes` has one entry per token, `self._a` and `self._b` have one entry per
-hash function, and the broadcast produces a \\(k\times T\\) matrix. The
+hash function, and the broadcast produces a $k\times T$ matrix. The
 minimum over axis 1 is the signature. Every operand is below
-\\(p<2^{32}\\), so the product and the addition together stay below
-\\(2^{64}\\) and the `uint64` arithmetic does not wrap; one modulo is enough.
+$p<2^{32}$, so the product and the addition together stay below
+$2^{64}$ and the `uint64` arithmetic does not wrap; one modulo is enough.
 
 `signature` dispatches between this path and the one-permutation path, then
 applies the b-bit mask at the end.
@@ -448,11 +448,11 @@ The correction is one line of algebra wrapped in validation.
         return matches
 ```
 
-`matches` is \\(\hat{p}\\) in equation (11). Subtracting `chance` removes the
+`matches` is $\hat{p}$ in equation (11). Subtracting `chance` removes the
 collisions between unequal minima, and dividing by `1 - chance` rescales the
 remaining mass back to the unit interval. The clip is not cosmetic: with four
 bits and a true similarity near zero, a finite sample can produce
-\\(\hat{p}<2^{-b}\\), and an unclipped estimate would be negative.
+$\hat{p}<2^{-b}$, and an unclipped estimate would be negative.
 
 ### Banded candidate generation
 
@@ -529,7 +529,7 @@ corpus average.
     known_estimate = known.similarity(known_signature[0], known_signature[1])
 ```
 
-The exact Jaccard is \\(2/6=1/3\\). With 512 hashes the estimate is 0.371,
+The exact Jaccard is $2/6=1/3$. With 512 hashes the estimate is 0.371,
 within the four-standard-error band used by the assertion. This is the
 smallest test that would fail if the hash family, the minimum, or the match
 count were wrong.
@@ -578,27 +578,27 @@ biased upward by 0.052, and the corrected estimate is off by 0.0004.
 
 ## Complexity
 
-Let \\(n\\) be the number of documents, \\(T\\) the average number of tokens,
-\\(k\\) the signature length, \\(b\\) the number of bands and \\(r\\) the rows
-per band. Building a classic signature costs \\(O(nkT)\\) time: for each
-document, each of the \\(k\\) hashes touches every token. Memory is \\(O(nk)\\)
-for the signatures, or \\(O(nkb)\\) bits when each coordinate is truncated to
-\\(b\\) bits.
+Let $n$ be the number of documents, $T$ the average number of tokens,
+$k$ the signature length, $b$ the number of bands and $r$ the rows
+per band. Building a classic signature costs $O(nkT)$ time: for each
+document, each of the $k$ hashes touches every token. Memory is $O(nk)$
+for the signatures, or $O(nkb)$ bits when each coordinate is truncated to
+$b$ bits.
 
-One-permutation hashing costs \\(O(n(T+ET))\\) where \\(E\\) is the number of
+One-permutation hashing costs $O(n(T+ET))$ where $E$ is the number of
 empty bins, because the first hash touches every token once and densification
 touches every token once per empty bin. From equation (7), the expected count
-is about \\(ke^{-T/k}\\), so the cost is between \\(O(nT)\\) for long documents
-and \\(O(nkT)\\) for very short ones. It is never asymptotically worse than the
+is about $ke^{-T/k}$, so the cost is between $O(nT)$ for long documents
+and $O(nkT)$ for very short ones. It is never asymptotically worse than the
 classic sketch and is usually a constant-factor improvement.
 
-Comparing two signatures costs \\(O(k)\\) and all pairs cost \\(O(n^2k)\\).
-Exact Jaccard on all pairs costs \\(O(n^2T)\\), so the sketch is a win only
-when \\(k<T\\). On the demo's 40-token documents with \\(k=64\\), the sketch is
+Comparing two signatures costs $O(k)$ and all pairs cost $O(n^2k)$.
+Exact Jaccard on all pairs costs $O(n^2T)$, so the sketch is a win only
+when $k<T$. On the demo's 40-token documents with $k=64$, the sketch is
 actually larger than the token set; the win comes from LSH, which evaluates
-only \\(C\\) candidate pairs instead of all \\(n(n-1)/2\\). Candidate generation
-costs \\(O(nb)\\) bucket insertions plus \\(O(C)\\) pair insertions, and scoring
-the candidates costs \\(O(Ck)\\). With \\(C=315\\) and 3,160 pairs, the LSH path
+only $C$ candidate pairs instead of all $n(n-1)/2$. Candidate generation
+costs $O(nb)$ bucket insertions plus $O(C)$ pair insertions, and scoring
+the candidates costs $O(Ck)$. With $C=315$ and 3,160 pairs, the LSH path
 does roughly a tenth of the comparisons.
 
 The demo's operation counts are: 80 documents, 3,160 pairs, 64 hashes for the
@@ -623,12 +623,12 @@ is linked.
 3. **A sketch larger than the document.** With 64 coordinates of 64 bits each,
    the sketch is 512 bytes. A short document of 40 token ids is 160 bytes.
    MinHash is then a comparison accelerator, not a compression scheme. Use
-   b-bit sketches, reduce \\(k\\), or store the original ids for short
+   b-bit sketches, reduce $k$, or store the original ids for short
    documents.
 
-4. **Too few hashes.** The standard error at \\(J=0.5\\) is
-   \\(1/(2\sqrt{k})\\). At \\(k=16\\) that is 0.125, which cannot separate a
-   0.60 pair from a 0.85 pair reliably. Choose \\(k\\) from the similarity gap
+4. **Too few hashes.** The standard error at $J=0.5$ is
+   $1/(2\sqrt{k})$. At $k=16$ that is 0.125, which cannot separate a
+   0.60 pair from a 0.85 pair reliably. Choose $k$ from the similarity gap
    you need to resolve, not from a default.
 
 5. **A mismatched LSH threshold.** The band parameters set the similarity at
@@ -644,11 +644,11 @@ is linked.
    hash. A candidate explosion is a data problem, not a bug in the sketch.
 
 7. **Too few bits.** The chance correction removes the first-order bias, but
-   low-bit collisions add noise, and the correction divides by \\(1-2^{-b}\\),
+   low-bit collisions add noise, and the correction divides by $1-2^{-b}$,
    which amplifies it. At four bits the estimate is usable on this corpus; at
    two bits the chance rate is a quarter and the correction is dominated by
    sampling noise. Compare the b-bit sketch with a full sketch on held-out
-   pairs before reducing \\(b\\).
+   pairs before reducing $b$.
 
 8. **Unstable or adversarial hashing.** A per-process hash breaks persistence.
    A hash with known collisions lets an adversary force minima to agree.

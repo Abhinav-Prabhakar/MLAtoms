@@ -58,7 +58,7 @@ SQLite's full-text search still use as their default.
 
 ## Variants
 
-- **`tf`** — the raw count \(X_{td}\), with no IDF and no normalisation. This
+- **`tf`** — the raw count $X_{td}$, with no IDF and no normalisation. This
   is the `nnn` SMART scheme. It is the baseline that shows why the other six
   exist: long documents and common words dominate.
 - **`idf`** — binary presence times the smoothed IDF. A term contributes once
@@ -67,17 +67,17 @@ SQLite's full-text search still use as their default.
 - **`tfidf`** — raw TF times the smoothed IDF, with each row scaled to unit
   L2 norm. The query is weighted the same way, so the score is a cosine
   similarity.
-- **`sublinear_tf`** — \((1+\ln \mathrm{tf})\) times the smoothed IDF, with
+- **`sublinear_tf`** — $(1+\ln \mathrm{tf})$ times the smoothed IDF, with
   cosine normalisation. The logarithm dampens repeated terms; one occurrence
   still has weight one, so the first occurrence is free.
 - **`bm25`** — the probabilistic retrieval score with term saturation
-  \(k_1=1.5\) and length normalisation \(b=0.75\) by default. The query is a
+  $k_1=1.5$ and length normalisation $b=0.75$ by default. The query is a
   raw term-count vector; the document matrix already contains the IDF.
-- **`bm25_plus`** — BM25 with \(\delta\) times the term's IDF added for
-  every present query term. \(\delta=0\) recovers BM25 exactly. The default
-  is \(\delta=1\).
-- **`ltc`** — \((1+\ln \mathrm{tf})\) times the classic unsmoothed
-  \(\ln(N/\mathrm{df})\), with cosine normalisation. The name is the SMART
+- **`bm25_plus`** — BM25 with $\delta$ times the term's IDF added for
+  every present query term. $\delta=0$ recovers BM25 exactly. The default
+  is $\delta=1$.
+- **`ltc`** — $(1+\ln \mathrm{tf})$ times the classic unsmoothed
+  $\ln(N/\mathrm{df})$, with cosine normalisation. The name is the SMART
   code: logarithmic TF, IDF, cosine.
 
 The first six variants differ only in the weight matrix; `ltc` is the one that
@@ -89,8 +89,8 @@ for a ranking system with a small vocabulary.
 
 ### Counts and document frequency
 
-Let \(N\) be the number of documents, \(V\) the vocabulary size, and
-\(X_{td}\) the number of times term \(t\) occurs in document \(d\). The
+Let $N$ be the number of documents, $V$ the vocabulary size, and
+$X_{td}$ the number of times term $t$ occurs in document $d$. The
 document length is the row sum:
 
 $$
@@ -103,7 +103,7 @@ $$
 \mathrm{df}(t) = \left|\{d : X_{td} > 0\}\right|,
 \qquad (2)$$
 
-so a term repeated ten times in one document has \(\mathrm{df}=1\), not ten.
+so a term repeated ten times in one document has $\mathrm{df}=1$, not ten.
 That distinction is the whole point: repetition inside a document is captured
 by TF, repetition across documents by IDF.
 
@@ -116,7 +116,7 @@ $$
 \qquad (3)$$
 
 Adding one to numerator and denominator is Laplace smoothing of the document
-frequency; the outer \(+1\) guarantees that even a term in every document has
+frequency; the outer $+1$ guarantees that even a term in every document has
 weight one rather than zero. The classic form used by `ltc` is
 
 $$
@@ -131,17 +131,17 @@ $$
 = \ln\left(1 + \frac{N - \mathrm{df}(t) + 0.5}{\mathrm{df}(t) + 0.5}\right).
 \qquad (5)$$
 
-The \(+0.5\) terms are the Robertson–Spärck Jones correction for unobserved
-relevance; the \(+1\) inside the logarithm keeps the weight non-negative even
+The $+0.5$ terms are the Robertson–Spärck Jones correction for unobserved
+relevance; the $+1$ inside the logarithm keeps the weight non-negative even
 when a term appears in more than half the collection. Without it, the raw RSJ
-weight changes sign at \(\mathrm{df}=N/2\), which makes common terms actively
+weight changes sign at $\mathrm{df}=N/2$, which makes common terms actively
 harmful rather than merely uninformative.
 
-For the demo corpus, \(N=3\) and the document frequencies are
-\(\mathrm{df}(a)=\mathrm{df}(b)=\mathrm{df}(c)=2\), \(\mathrm{df}(d)=1\).
-Equation (3) gives \(1.287682\) for \(a,b,c\) and \(1.693147\) for \(d\);
-equation (4) gives \(0.405465\) and \(1.098612\); equation (5) gives
-\(0.470004\) and \(0.980829\).
+For the demo corpus, $N=3$ and the document frequencies are
+$\mathrm{df}(a)=\mathrm{df}(b)=\mathrm{df}(c)=2$, $\mathrm{df}(d)=1$.
+Equation (3) gives $1.287682$ for $a,b,c$ and $1.693147$ for $d$;
+equation (4) gives $0.405465$ and $1.098612$; equation (5) gives
+$0.470004$ and $0.980829$.
 
 ### TF-IDF and cosine similarity
 
@@ -166,8 +166,8 @@ $$
 = \hat{w}_q \cdot \hat{w}_d.
 \qquad (8)$$
 
-Because both sides carry \(\mathrm{idf}(t)\), a matching term contributes
-\(\mathrm{idf}(t)^2\) to the numerator. That is the standard cosine TF-IDF,
+Because both sides carry $\mathrm{idf}(t)$, a matching term contributes
+$\mathrm{idf}(t)^2$ to the numerator. That is the standard cosine TF-IDF,
 not an accident: the IDF is part of the representation on both sides.
 
 Cosine normalisation removes document length. Two documents with the same term
@@ -178,22 +178,22 @@ the difference.
 
 ### Sublinear term frequency
 
-The logarithm replaces \(X_{td}\) with
+The logarithm replaces $X_{td}$ with
 
 $$
 \mathrm{logtf}(t,d) = 1 + \ln X_{td}
 \quad\text{for } X_{td} > 0,
 \qquad (9)$$
 
-and zero when the term is absent. The \(+1\) makes the first occurrence worth
-one; the second is worth \(1+\ln 2 = 1.693\), the tenth is worth
-\(1+\ln 10 = 3.303\). The growth is unbounded but slow, so a term mentioned
+and zero when the term is absent. The $+1$ makes the first occurrence worth
+one; the second is worth $1+\ln 2 = 1.693$, the tenth is worth
+$1+\ln 10 = 3.303$. The growth is unbounded but slow, so a term mentioned
 ten times is three times as strong as a term mentioned once rather than ten
 times.
 
-The demo checks the ratio directly. For document 0, \(a\) occurs twice and
-\(b\) occurs once, and both have the same IDF, so the ratio of their weights
-after normalisation is exactly \(1+\ln 2 = 1.693147\). That number is a
+The demo checks the ratio directly. For document 0, $a$ occurs twice and
+$b$ occurs once, and both have the same IDF, so the ratio of their weights
+after normalisation is exactly $1+\ln 2 = 1.693147$. That number is a
 useful fingerprint: a linear TF would give 2, and a binary scheme would
 give 1.
 
@@ -206,7 +206,7 @@ $$
 \Delta(t) = \ln\frac{N - \mathrm{df}(t) + 0.5}{\mathrm{df}(t) + 0.5}.
 \qquad (10)$$
 
-This is negative for \(\mathrm{df}(t) > N/2\), which is why practical systems
+This is negative for $\mathrm{df}(t) > N/2$, which is why practical systems
 use the shifted form (5). The remaining question is how to turn term frequency
 into evidence. The 2-Poisson model treats a document as a mixture of an elite
 and a non-elite population for each term; the odds that a document is relevant
@@ -221,7 +221,7 @@ s(t,d)
 {X_{td} + k_1\left(1-b+b\,\frac{L_d}{\bar L}\right)},
 \qquad (11)$$
 
-where \(\bar L = \frac{1}{N}\sum_d L_d\) is the mean document length. The
+where $\bar L = \frac{1}{N}\sum_d L_d$ is the mean document length. The
 score of a query is the sum over its terms:
 
 $$
@@ -239,27 +239,27 @@ $$
 \mathrm{qtf}_{tq}\,\mathrm{idf}_{\mathrm{BM25}}(t)\, s(t,d).
 \qquad (13)$$
 
-Two limits explain the parameters. As \(X_{td}\to\infty\),
+Two limits explain the parameters. As $X_{td}\to\infty$,
 
 $$
 s(t,d) \to k_1+1,
 \qquad (14)$$
 
 so no amount of repetition can push a single term past a fixed ceiling. With
-\(b=0\) the denominator loses the length term and long documents are not
-penalised; with \(b=1\) the penalty is fully proportional to
-\(L_d/\bar L\). The default \(b=0.75\) is a compromise that treats length as
+$b=0$ the denominator loses the length term and long documents are not
+penalised; with $b=1$ the penalty is fully proportional to
+$L_d/\bar L$. The default $b=0.75$ is a compromise that treats length as
 weak evidence rather than a crime.
 
 The demo's BM25 check is a direct substitution into (12). For query `["a"]`
-and document 0, \(X_{td}=2\), \(L_d=3\), \(\bar L=8/3\), \(k_1=1.5\),
-\(b=0.75\), so the denominator is
+and document 0, $X_{td}=2$, $L_d=3$, $\bar L=8/3$, $k_1=1.5$,
+$b=0.75$, so the denominator is
 
 $$
 2 + 1.5\left(0.25 + 0.75\cdot\frac{3}{8/3}\right) = 3.640625,
 \qquad (15)$$
 
-and the score is \(0.470004\cdot 2\cdot 2.5/3.640625 = 0.645499\). The
+and the score is $0.470004\cdot 2\cdot 2.5/3.640625 = 0.645499$. The
 implementation prints this closed form next to the computed value.
 
 ### BM25+
@@ -279,10 +279,10 @@ $$
 
 The motivation is that a long document with one occurrence of a query term can
 still receive a very small BM25 contribution, because the length denominator
-is large. The constant \(\delta\) guarantees that every matching term
-contributes at least \(\delta\,\mathrm{idf}(t)\). The price is that a document
-matching many query terms collects \(\delta\) many times, so \(\delta\) has to
-be tuned rather than assumed. Setting \(\delta=0\) recovers (12) exactly; the
+is large. The constant $\delta$ guarantees that every matching term
+contributes at least $\delta\,\mathrm{idf}(t)$. The price is that a document
+matching many query terms collects $\delta$ many times, so $\delta$ has to
+be tuned rather than assumed. Setting $\delta=0$ recovers (12) exactly; the
 demo asserts that the two matrices agree.
 
 ### LTC: the SMART scheme
@@ -296,22 +296,22 @@ w_{td} = (1+\ln X_{td})\,\ln\frac{N}{\mathrm{df}(t)}
 
 for a present term, followed by the same L2 normalisation as (7). The IDF is
 the classic unsmoothed one, so a term in every document has weight zero. For
-the demo, \(\mathrm{idf}_{\mathrm{ltc}}(a)=\ln(3/2)=0.405465\) and
-\(\mathrm{idf}_{\mathrm{ltc}}(d)=\ln 3=1.098612\). In document 2, both \(b\)
-and \(d\) occur once, so the ratio of their weights is exactly
-\(\ln 3/\ln(3/2)=2.709511\), which the demo prints.
+the demo, $\mathrm{idf}_{\mathrm{ltc}}(a)=\ln(3/2)=0.405465$ and
+$\mathrm{idf}_{\mathrm{ltc}}(d)=\ln 3=1.098612$. In document 2, both $b$
+and $d$ occur once, so the ratio of their weights is exactly
+$\ln 3/\ln(3/2)=2.709511$, which the demo prints.
 
 ### From weights to a ranking
 
-Every variant produces a document matrix \(W\in R^{N\times V}\). A query
-produces a vector \(w_q\in R^{V}\), and the score vector is
+Every variant produces a document matrix $W\in R^{N\times V}$. A query
+produces a vector $w_q\in R^{V}$, and the score vector is
 
 $$
 s = W w_q.
 \qquad (18)$$
 
-The top-\(k\) documents are the \(k\) largest entries of \(s\). The
-implementation uses a stable argsort of \(-s\), so ties keep corpus order;
+The top-$k$ documents are the $k$ largest entries of $s$. The
+implementation uses a stable argsort of $-s$, so ties keep corpus order;
 that makes the demo deterministic and the output reproducible.
 
 ## Code walkthrough
@@ -434,7 +434,7 @@ dense matrix printed by the demo would change. The document frequency is
 documents.
 
 The last line is a second pass: `transform` recomputes the counts and applies
-`_weigh`. That costs an extra \(O(L)\) scan, which is negligible next to the
+`_weigh`. That costs an extra $O(L)$ scan, which is negligible next to the
 matrix allocation, and it keeps one code path for training and test documents.
 `fit_transform` is the same call with the stored matrix returned.
 
@@ -468,10 +468,10 @@ the fall-through is the BM25 family, which needs the document lengths:
 ```
 
 The denominator is positive for every non-empty document: the first term is
-non-negative and the second is at least \(k_1(1-b)\ge 0\). It can be zero for
-an empty document when \(b=1\), because \(L_d=0\) removes the length term too.
+non-negative and the second is at least $k_1(1-b)\ge 0$. It can be zero for
+an empty document when $b=1$, because $L_d=0$ removes the length term too.
 The `np.where` guard replaces that zero with one; the numerator is zero there,
-so the row stays zero rather than becoming \(0/0\). For an absent term the
+so the row stays zero rather than becoming $0/0$. For an absent term the
 numerator is zero as well, so absent terms stay absent without a special case.
 
 The BM25+ line indexes `self.bm25_idf_` rather than `self.idf_`. That matters:
@@ -524,7 +524,7 @@ is weighted and normalised like a document:
 Why the special cases? For `tfidf`, weighting the query by IDF is standard
 cosine TF-IDF: both vectors live in the same space. For `idf`, the document
 side is already binary-times-IDF; weighting the query the same way would square
-the IDF and turn the score into a sum of \(\mathrm{idf}^2\). The score would
+the IDF and turn the score into a sum of $\mathrm{idf}^2$. The score would
 still rank, but it would no longer be the quantity the name suggests. The
 special case makes the variant's arithmetic match its definition.
 
@@ -599,7 +599,7 @@ once. With `b=0.75`, length is a penalty, not a tie-breaker:
 ```
 
 The BM25+ block verifies the offset and the limiting case. The score
-difference is exactly \(\delta\,\mathrm{idf}(a)\), and setting \(\delta=0\)
+difference is exactly $\delta\,\mathrm{idf}(a)$, and setting $\delta=0$
 reproduces the BM25 matrix:
 
 ```text
@@ -617,7 +617,7 @@ where `b` and `d` both occur once. The ratio is the ratio of their IDFs:
 
 The invariant block refits the same corpus, checks that the matrix is
 identical, checks that an all-unknown query scores zero, checks that every
-variant produces a finite \(3\times 4\) matrix, and checks that `b=1` with an
+variant produces a finite $3\times 4$ matrix, and checks that `b=1` with an
 empty document stays finite:
 
 ```text
@@ -628,7 +628,7 @@ empty document stays finite:
 ```
 
 The refusals cover an unknown variant, a non-bool `smooth_idf`, non-positive
-`k1`, `b` outside \([0,1]\), negative `delta`, an empty corpus, a corpus with
+`k1`, `b` outside $[0,1]$, negative `delta`, an empty corpus, a corpus with
 no tokens, non-list documents, non-string tokens, empty tokens, calling
 `transform`, `score` or `top_k` before `fit`, and invalid `k`. The output is
 
@@ -641,33 +641,33 @@ and the script ends with `tfidf demo passed`.
 
 ## Complexity
 
-Let \(N\) be the number of documents, \(V\) the vocabulary size, \(L\) the
-total number of tokens, and \(L_q\) the query length.
+Let $N$ be the number of documents, $V$ the vocabulary size, $L$ the
+total number of tokens, and $L_q$ the query length.
 
 | Operation | Time | Memory |
 |:--|:--|:--|
-| Fit statistics | \(O(L + V)\) | \(O(V)\) |
-| Weight training matrix | \(O(L + NV)\) | \(O(NV)\) |
-| Transform new documents | \(O(L' + N'V)\) | \(O(N'V)\) |
-| Score a query | \(O(L_q + NV)\) | \(O(V)\) |
-| Top-\(k\) | \(O(N\log N)\) | \(O(N)\) |
+| Fit statistics | $O(L + V)$ | $O(V)$ |
+| Weight training matrix | $O(L + NV)$ | $O(NV)$ |
+| Transform new documents | $O(L' + N'V)$ | $O(N'V)$ |
+| Score a query | $O(L_q + NV)$ | $O(V)$ |
+| Top-$k$ | $O(N\log N)$ | $O(N)$ |
 
 The dense count matrix dominates both time and memory. Building it costs one
 pass over the tokens, but multiplying it by IDF and normalising every row
-touches all \(NV\) entries. Scoring is a dense matrix-vector product for the
+touches all $NV$ entries. Scoring is a dense matrix-vector product for the
 same reason: even though a query has a handful of terms, the implementation
 does not exploit the sparsity.
 
-That is the honest trade-off. For a vocabulary of \(10^4\) terms and \(10^4\)
-documents, the matrix has \(10^8\) entries, which is already 800 MB in float64.
+That is the honest trade-off. For a vocabulary of $10^4$ terms and $10^4$
+documents, the matrix has $10^8$ entries, which is already 800 MB in float64.
 A real vectoriser stores the counts sparsely (CSR), scores with a sparse
 matrix-vector product, and never materialises the zeros. The arithmetic in
 `_weigh` is unchanged; only the storage changes. The demo and the atom keep the
 dense form because the code stays short enough to read.
 
-`top_k` sorts all \(N\) scores. A heap or `np.argpartition` would reduce it to
-\(O(N + k\log k)\); the stable full sort is used because it gives deterministic
-tie-breaking and the demo's \(N\) is three.
+`top_k` sorts all $N$ scores. A heap or `np.argpartition` would reduce it to
+$O(N + k\log k)$; the stable full sort is used because it gives deterministic
+tie-breaking and the demo's $N$ is three.
 
 ## Failure modes
 
@@ -679,13 +679,13 @@ the model is measuring length. The fixes are cosine normalisation, sublinear
 TF, or BM25's length prior. The demo's `tf` block shows the raw counts before
 any of these corrections.
 
-**Unsmoothed IDF is zero or negative.** The classic \(\ln(N/\mathrm{df})\)
+**Unsmoothed IDF is zero or negative.** The classic $\ln(N/\mathrm{df})$
 is zero for a term in every document, and the raw Robertson–Spärck Jones form
-is negative for \(\mathrm{df}>N/2\). A negative weight means that a document
+is negative for $\mathrm{df}>N/2$. A negative weight means that a document
 containing the term is penalised, which can invert the ranking. The diagnostic
 is to inspect `idf_` on a corpus with a stopword-like term. This atom uses the
 smoothed form (3) for TF-IDF and the shifted form (5) for BM25, so every weight
-is non-negative; `ltc` deliberately keeps the zero-at-\(N\) behaviour as part
+is non-negative; `ltc` deliberately keeps the zero-at-$N$ behaviour as part
 of the scheme.
 
 **Out-of-vocabulary queries score zero.** The vectoriser drops unknown tokens.
@@ -712,17 +712,17 @@ carrying signal.
 
 **BM25 parameters are corpus-dependent.** `k1` controls how quickly term
 frequency saturates and `b` controls the length penalty. The defaults
-\(k_1=1.5\), \(b=0.75\) are a reasonable starting point, not a universal
+$k_1=1.5$, $b=0.75$ are a reasonable starting point, not a universal
 answer; a corpus of short queries and long documents often wants a smaller
-\(b\), and a corpus of repeated boilerplate wants a smaller \(k_1\). The
+$b$, and a corpus of repeated boilerplate wants a smaller $k_1$. The
 diagnostic is a sweep on a held-out query set; report the metric, not the
 parameter.
 
-**BM25+ can let the offset dominate.** The constant \(\delta\) is added for
+**BM25+ can let the offset dominate.** The constant $\delta$ is added for
 every present query term, so a long document that matches many terms collects
-many offsets even when each saturated term is small. Setting \(\delta\) too
+many offsets even when each saturated term is small. Setting $\delta$ too
 high turns BM25+ into a coverage counter. The diagnostic is to compare the
-BM25+ ranking with BM25 at \(\delta=0\); if the top-10 changes completely, the
+BM25+ ranking with BM25 at $\delta=0$; if the top-10 changes completely, the
 offset is doing more work than the term frequencies.
 
 **IDF fitted on the test set leaks information.** In a classification pipeline,
@@ -733,8 +733,8 @@ are dropped, which is the correct behaviour for a fixed vocabulary. In a search
 engine the collection is the corpus, so fitting on all documents is intended;
 the distinction is the task, not the code.
 
-**The dense matrix does not scale.** \(N=10^5\) documents and \(V=10^6\) terms
-is \(10^{11}\) entries, which no machine will hold. The diagnostic is the
+**The dense matrix does not scale.** $N=10^5$ documents and $V=10^6$ terms
+is $10^{11}$ entries, which no machine will hold. The diagnostic is the
 allocation itself: if `np.zeros((N, V))` fails or swaps, the design is wrong.
 Use a sparse matrix, hashing tricks, or a two-stage retriever that first prunes
 documents with an inverted index.
@@ -792,7 +792,7 @@ a hybrid, not a larger IDF exponent.
    BM25 and Beyond.* Foundations and Trends in Information Retrieval,
    3(4):333–389, 2009. The definitive derivation and parameter discussion.
 4. Lv, Y. and Zhai, C. *Lower-Bounding Term Frequency Normalization.*
-   Proceedings of CIKM, 2011. BM25+ and the \(\delta\) term.
+   Proceedings of CIKM, 2011. BM25+ and the $\delta$ term.
 5. Manning, C., Raghavan, P., and Schütze, H. *Introduction to Information
    Retrieval.* Cambridge University Press, 2008. Chapters 6 and 11 cover
    vector-space scoring and probabilistic retrieval.

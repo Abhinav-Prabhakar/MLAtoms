@@ -3,8 +3,9 @@
 
 GitHub renders `$…$` and `$$…$$` with MathJax configured to refuse any macro
 that is itself defined with `\\newcommand` (an XSS guard) and to refuse
-cross-reference and HTML-hook macros. When one appears, GitHub replaces the whole
-expression with
+cross-reference and HTML-hook macros. It does not recognise the LaTeX
+delimiters `\\(…\\)`, so the same scan rejects them in favour of dollars.
+When a forbidden macro appears, GitHub replaces the whole expression with
 
     The following macros are not allowed: operatorname
 
@@ -81,6 +82,7 @@ BAD_ENVS = ("align", "align*", "alignat", "eqnarray", "equation", "equation*")
 FENCE = re.compile(r"^[ \t]*(```|~~~).*?^[ \t]*\1", re.S | re.M)
 INLINE = re.compile(r"`[^`\n]*`")
 MACRO = re.compile(r"\\([a-zA-Z]+)")
+PAREN = re.compile(r"\\+[()]")
 
 
 def mask(text: str) -> str:
@@ -101,6 +103,8 @@ def scan(text: str) -> list[tuple[int, str]]:
         for env in BAD_ENVS:
             if re.search(r"\\begin\{" + re.escape(env) + r"\}", line):
                 found.append((lineno, f"begin{{{env}}}"))
+        if PAREN.search(line):
+            found.append((lineno, "paren"))
     return found
 
 
@@ -120,8 +124,14 @@ def check() -> int:
     problems = 0
     for path in markdown_files():
         for lineno, name in scan(path.read_text()):
-            hint = DISALLOWED.get(name, ("", "unsupported environment"))[0]
-            print(f"{path.relative_to(ROOT)}:{lineno}: \\{name} — use {hint}")
+            if name == "paren":
+                print(
+                    f"{path.relative_to(ROOT)}:{lineno}: \\(…\\) — "
+                    "use $…$ for inline math"
+                )
+            else:
+                hint = DISALLOWED.get(name, ("", "unsupported environment"))[0]
+                print(f"{path.relative_to(ROOT)}:{lineno}: \\{name} — use {hint}")
             problems += 1
     if problems:
         print(f"{problems} unsupported math macro(s)")

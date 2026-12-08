@@ -126,7 +126,7 @@ matters more than the choice of pooling.
   representative corpus and a regularised covariance.
 
 - **`weighted_mean`** — the SIF weighting. Weight each token by
-  \(a/(a+p(w))\), where \(p(w)\) is its corpus frequency, and average. The
+  $a/(a+p(w))$, where $p(w)$ is its corpus frequency, and average. The
   demo reaches 1.000, the best of the training-free variants. The optional
   `remove_component=True` switch also subtracts the first principal component;
   on this corpus that lowers accuracy to 0.940, because the first component
@@ -140,14 +140,14 @@ how much data they need before they are useful.
 
 ### Pooling as a map from tokens to one vector
 
-Let a sentence be a sequence of token ids \(x=(x_1,\dots,x_T)\) and let
-\(E\in R^{V\times d}\) be the embedding table. Mean pooling is
+Let a sentence be a sequence of token ids $x=(x_1,\dots,x_T)$ and let
+$E\in R^{V\times d}$ be the embedding table. Mean pooling is
 
 $$
 \bar{e}=\frac{1}{T}\sum_{t=1}^{T}E_{x_t}.
 \qquad (1)$$
 
-The gradient with respect to each token vector is \(1/T\) times the gradient
+The gradient with respect to each token vector is $1/T$ times the gradient
 with respect to the sentence vector. Every token receives the same share, and
 a token that appears twice receives two shares. That is why the backward pass
 has to scatter-add rather than assign: repeated tokens are common in text.
@@ -158,10 +158,10 @@ $$
 s_j=\max_{1\le t\le T}E_{x_t,j},
 \qquad (2)$$
 
-for each coordinate \(j\). The gradient routes only to the argmax:
-\(\partial s_j/\partial E_{x_t,j}=1\) at the first token that attains the
+for each coordinate $j$. The gradient routes only to the argmax:
+$\partial s_j/\partial E_{x_t,j}=1$ at the first token that attains the
 maximum and zero elsewhere. NumPy's `max` returns the first maximum, so ties
-are broken deterministically to the left. Max pooling has no \(1/T\) factor,
+are broken deterministically to the left. Max pooling has no $1/T$ factor,
 which is the formal reason it is length-sensitive.
 
 CLS pooling is
@@ -170,23 +170,23 @@ $$
 s=E_{x_0},
 \qquad (3)$$
 
-where \(x_0\) is a designated summary token. The gradient reaches only that
-token. In BERT, \(E_{x_0}\) is not an input embedding but the output of a
+where $x_0$ is a designated summary token. The gradient reaches only that
+token. In BERT, $E_{x_0}$ is not an input embedding but the output of a
 Transformer layer that attends to the whole sequence; in this file the token
 table is the only representation, so the summary has to be built into the
 token itself.
 
 ### SIF weighting and the common component
 
-Let \(c(w)\) be the number of times token \(w\) appears in the fitting corpus
-and \(N=\sum_w c(w)\). The unigram probability is \(p(w)=c(w)/N\). SIF assigns
+Let $c(w)$ be the number of times token $w$ appears in the fitting corpus
+and $N=\sum_w c(w)$. The unigram probability is $p(w)=c(w)/N$. SIF assigns
 
 $$
 \mathrm{weight}(w)=\frac{a}{a+p(w)},
 \qquad (4)$$
 
-with \(a\) a small smoothing constant, \(10^{-3}\) in the code. The weight is
-bounded by one and decreases with frequency; \(a\) sets the frequency at which
+with $a$ a small smoothing constant, $10^{-3}$ in the code. The weight is
+bounded by one and decreases with frequency; $a$ sets the frequency at which
 the weight is half of its maximum. The sentence vector is the weighted average
 
 $$
@@ -195,13 +195,13 @@ s=\frac{\sum_{t=1}^{T}\mathrm{weight}(x_t)E_{x_t}}
 \qquad (5)$$
 
 The denominator keeps the scale independent of sentence length. A token that
-never appeared in the fitting corpus has \(p(w)=0\) and therefore weight one;
+never appeared in the fitting corpus has $p(w)=0$ and therefore weight one;
 that is the formula's behaviour, and it is why the fitting corpus should cover
 the vocabulary you intend to encode.
 
 The published SIF recipe also removes the first principal component. Stack the
-fitted sentence vectors into a matrix \(S\in R^{n\times d}\), take the first
-right singular vector \(u\), and project it out:
+fitted sentence vectors into a matrix $S\in R^{n\times d}$, take the first
+right singular vector $u$, and project it out:
 
 $$
 s'=s-(s^\top u)u.
@@ -214,10 +214,10 @@ to 0.940. The switch is exposed as `remove_component`, and the default is off.
 
 ### Whitening
 
-Let \(s_1,\dots,s_n\) be the mean-pooled training vectors, with mean
-\(\mu\) and covariance \(\Sigma\). Write the eigendecomposition
-\(\Sigma=V\Lambda V^\top\), where the columns of \(V\) are orthonormal
-eigenvectors and \(\Lambda\) is diagonal. The whitening transform is
+Let $s_1,\dots,s_n$ be the mean-pooled training vectors, with mean
+$\mu$ and covariance $\Sigma$. Write the eigendecomposition
+$\Sigma=V\Lambda V^\top$, where the columns of $V$ are orthonormal
+eigenvectors and $\Lambda$ is diagonal. The whitening transform is
 
 $$
 W=V\Lambda^{-1/2}V^\top,
@@ -225,8 +225,8 @@ W=V\Lambda^{-1/2}V^\top,
 s'_i=(s_i-\mu)W.
 \qquad (7)$$
 
-Because \(W\) is symmetric and
-\(W\Sigma W=V\Lambda^{-1/2}\Lambda\Lambda^{-1/2}V^\top=I\), the transformed
+Because $W$ is symmetric and
+$W\Sigma W=V\Lambda^{-1/2}\Lambda\Lambda^{-1/2}V^\top=I$, the transformed
 training vectors have identity covariance. The code clamps each eigenvalue
 at `eps` before taking the inverse square root, which keeps a nearly singular
 direction from producing an enormous weight. Whitening is fitted on the
@@ -236,7 +236,7 @@ test corpus would leak the test distribution.
 ### The SBERT objective
 
 SBERT encodes both sides of a pair with the same network. For a sentence
-\(x_i\), let
+$x_i$, let
 
 $$
 s_i=\frac{1}{T_i}\sum_{t=1}^{T_i}E_{x_{i,t}},
@@ -246,9 +246,9 @@ z_i=s_iW+b,
 u_i=\frac{z_i}{\lVert z_i\rVert}.
 \qquad (8)$$
 
-The anchor and positive are encoded separately, \(u_i\) for the anchor and
-\(v_i\) for the positive, with the same \(E\), \(W\) and \(b\). For a batch of
-\(B\) pairs, the loss is a row-wise softmax over the positives:
+The anchor and positive are encoded separately, $u_i$ for the anchor and
+$v_i$ for the positive, with the same $E$, $W$ and $b$. For a batch of
+$B$ pairs, the loss is a row-wise softmax over the positives:
 
 $$
 L=-\frac{1}{B}\sum_{i=1}^{B}
@@ -256,14 +256,14 @@ L=-\frac{1}{B}\sum_{i=1}^{B}
 {\sum_{j=1}^{B}\exp(u_i^\top v_j/\tau)},
 \qquad (9)$$
 
-where \(\tau\) is the temperature. The positive for anchor \(i\) is \(v_i\);
-every other \(v_j\) is a negative. The diagonal target is what makes this a
+where $\tau$ is the temperature. The positive for anchor $i$ is $v_i$;
+every other $v_j$ is a negative. The diagonal target is what makes this a
 retrieval objective rather than a classification objective: the model is not
 learning a fixed label per sentence, it is learning a geometry in which the
 paired sentence is the nearest one.
 
-Let \(S_{ij}=u_i^\top v_j/\tau\) and let \(P_{ij}\) be the softmax of row
-\(i\). The gradient with respect to the scores is the predicted distribution
+Let $S_{ij}=u_i^\top v_j/\tau$ and let $P_{ij}$ be the softmax of row
+$i$. The gradient with respect to the scores is the predicted distribution
 minus the one-hot target:
 
 $$
@@ -271,7 +271,7 @@ $$
 =\frac{P_{ij}-\delta_{ij}}{B}.
 \qquad (10)$$
 
-The \(1/B\) is the mean in equation (9). Differentiating the bilinear score
+The $1/B$ is the mean in equation (9). Differentiating the bilinear score
 gives the gradients with respect to the two normalised vectors:
 
 $$
@@ -284,7 +284,7 @@ $$
 \frac{\partial L}{\partial S_{ij}}u_i.
 \qquad (11)$$
 
-The normalisation is the next chain link. If \(u=z/\lVert z\rVert\), then
+The normalisation is the next chain link. If $u=z/\lVert z\rVert$, then
 
 $$
 \frac{\partial L}{\partial z}
@@ -295,13 +295,13 @@ $$
 \right).
 \qquad (12)$$
 
-The subtraction removes the component of the gradient along \(u\), which is
+The subtraction removes the component of the gradient along $u$, which is
 the direction that does not change the unit vector. The code applies this
 separately to the anchor and positive branches, then sums the parameter
-gradients because the two branches share \(E\), \(W\) and \(b\).
+gradients because the two branches share $E$, $W$ and $b$.
 
 The projection and the mean pool are linear. With the row-vector convention
-\(z=sW+b\),
+$z=sW+b$,
 
 $$
 \frac{\partial L}{\partial s}
@@ -318,7 +318,7 @@ fancy-indexed array.
 ### Retrieval accuracy
 
 The demo compares sentence vectors by cosine similarity. For each test
-sentence \(i\), the nearest neighbour is the highest-scoring other sentence:
+sentence $i$, the nearest neighbour is the highest-scoring other sentence:
 
 $$
 \mathrm{nn}(i)=\mathrm{argmax}_{j\ne i}
@@ -328,9 +328,9 @@ $$
 \mathbf{1}[y_{\mathrm{nn}(i)}=y_i].
 \qquad (14)$$
 
-Excluding \(j=i\) is essential: a sentence is always its own nearest
+Excluding $j=i$ is essential: a sentence is always its own nearest
 neighbour, so including it would make every method look perfect. The code
-fills the diagonal with \(-\infty\) before the argmax.
+fills the diagonal with $-\infty$ before the argmax.
 
 ## Code walkthrough
 
@@ -376,7 +376,7 @@ branch is the eigendecomposition of equation (7): `eigh` returns ascending
 eigenvalues and orthonormal eigenvectors, the clamp keeps the inverse square
 root finite, and the sandwich
 `(eigenvectors / sqrt(eigenvalues)) @ eigenvectors.T` is
-\(V\Lambda^{-1/2}V^\top\).
+$V\Lambda^{-1/2}V^\top$.
 
 ### The weighted average and the projection
 
@@ -459,7 +459,7 @@ diagonal target.
         d_scores /= size
 ```
 
-`u @ v.T` is the \(B\times B\) matrix of anchor-positive similarities, not a
+`u @ v.T` is the $B\times B$ matrix of anchor-positive similarities, not a
 self-similarity matrix: the anchors and positives are different sentences.
 That is what prevents the trivial solution in which every sentence matches
 itself. The row max is subtracted before exponentiation for numerical
@@ -479,11 +479,11 @@ The gradient through a unit vector is a projection, not a plain division.
 ```
 
 `np.sum(d_u * u, axis=1, keepdims=True)` is the row-wise dot product
-\(u^\top\partial L/\partial u\). Subtracting `u` times that dot product
+$u^\top\partial L/\partial u$. Subtracting `u` times that dot product
 removes the radial component; dividing by the norm converts the derivative
 with respect to the unit vector into the derivative with respect to the
 pre-normalised vector. If you skip the subtraction, the model receives a
-gradient that tries to change the length of \(z\), which the loss cannot see.
+gradient that tries to change the length of $z$, which the loss cannot see.
 
 ### Scatter-add into the token table
 
@@ -502,7 +502,7 @@ its tokens.
 natural-looking `d_embeddings[sentence] += gradient / len(sentence)` performs
 one buffered assignment per index, so a token that appears three times gets
 one third of its due gradient. The gradient check catches this immediately:
-the analytic gradient is exactly \(1/3\) of the finite-difference gradient for
+the analytic gradient is exactly $1/3$ of the finite-difference gradient for
 the repeated tokens. The `strict=True` on `zip` turns a length mismatch into
 an exception rather than silently dropping the tail.
 
@@ -587,26 +587,26 @@ number. A model that memorised the training pairs would fail it.
 
 ## Complexity
 
-Let \(n\) be the number of sentences, \(T\) the average sentence length,
-\(d\) the embedding dimension, \(V\) the vocabulary size and \(E\) the number
+Let $n$ be the number of sentences, $T$ the average sentence length,
+$d$ the embedding dimension, $V$ the vocabulary size and $E$ the number
 of training epochs. Encoding with mean, max, CLS or SIF pooling is
-\(O(nTd)\): each token is read once, and the reduction is linear. Memory is
-\(O(nd)\) for the output plus \(O(Vd)\) for the table.
+$O(nTd)$: each token is read once, and the reduction is linear. Memory is
+$O(nd)$ for the output plus $O(Vd)$ for the table.
 
-Fitting SIF weights is \(O(nT)\) for the counts and \(O(nTd)\) for the optional
-principal component. The SVD of the \(n\times d\) sentence matrix costs
-\(O(nd^2)\) when \(n>d\), which is the usual case. Fitting whitening is
-\(O(nd^2+d^3)\): the covariance is \(d\times d\), and the eigendecomposition
-is cubic in \(d\). Applying whitening is \(O(nd^2)\), which is more expensive
-than mean pooling when \(d\) is large.
+Fitting SIF weights is $O(nT)$ for the counts and $O(nTd)$ for the optional
+principal component. The SVD of the $n\times d$ sentence matrix costs
+$O(nd^2)$ when $n>d$, which is the usual case. Fitting whitening is
+$O(nd^2+d^3)$: the covariance is $d\times d$, and the eigendecomposition
+is cubic in $d$. Applying whitening is $O(nd^2)$, which is more expensive
+than mean pooling when $d$ is large.
 
-SBERT has \(Vd+d^2+d\) parameters: the token table, the projection and the
-bias. A forward pass over a batch of \(B\) pairs costs \(O(BTd+Bd^2+B^2d)\)
+SBERT has $Vd+d^2+d$ parameters: the token table, the projection and the
+bias. A forward pass over a batch of $B$ pairs costs $O(BTd+Bd^2+B^2d)$
 for the pooling, the projection and the score matrix. The backward pass is
 the same order. Training is
-\(O(E n_{\mathrm{pairs}}(Td+d^2+Bd))\) when the pairs are spread over batches
-of average size \(B\); the \(Bd\) term is the in-batch negative cost per pair.
-Memory is \(O(Vd+d^2)\) for the parameters and gradients, plus \(O(Bd)\) for
+$O(E n_{\mathrm{pairs}}(Td+d^2+Bd))$ when the pairs are spread over batches
+of average size $B$; the $Bd$ term is the in-batch negative cost per pair.
+Memory is $O(Vd+d^2)$ for the parameters and gradients, plus $O(Bd)$ for
 the activations.
 
 The demo trains 300 epochs over 10 batches of five pairs, which is 3,000

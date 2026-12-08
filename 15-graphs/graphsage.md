@@ -34,7 +34,7 @@ statistics matter.
 
 The important shift is from transductive to inductive. node2vec and DeepWalk
 learn one embedding per node. If a new node arrives, there is no vector for
-it, and the usual fix is to retrain. GraphSAGE learns \(W_s\), \(W_n\), and
+it, and the usual fix is to retrain. GraphSAGE learns $W_s$, $W_n$, and
 the classifier weights; a new node brings its own features and edges, and
 the forward pass produces its vector. The training graph only supplies
 examples of how to aggregate.
@@ -82,15 +82,15 @@ self projection.
 
 ## Derivation
 
-Let \(G=(V,E)\) be an undirected graph with \(n=|V|\) nodes and \(m=|E|\)
-edges. Node \(v\) has a feature vector \(x_v\in R^d\). A subset
-\(V_L\subseteq V\) carries labels \(y_v\in\{1,\dots,C\}\). The other nodes
+Let $G=(V,E)$ be an undirected graph with $n=|V|$ nodes and $m=|E|$
+edges. Node $v$ has a feature vector $x_v\in R^d$. A subset
+$V_L\subseteq V$ carries labels $y_v\in\{1,\dots,C\}$. The other nodes
 are unlabelled but still take part in the graph and in their neighbours'
 aggregates.
 
 ### One layer
 
-The layer computes a neighbourhood summary \(a_v\), combines it with the
+The layer computes a neighbourhood summary $a_v$, combines it with the
 node's own feature, applies a ReLU, and feeds a linear classifier:
 
 $$a_v=\mathrm{AGG}\left(\{x_u:u\in N(v)\}\right) \qquad (1)$$
@@ -99,11 +99,11 @@ $$h_v=\mathrm{ReLU}\left(W_s x_v+W_n a_v+b\right) \qquad (2)$$
 
 $$z_v=W_o h_v+b_o,\qquad p_v=\mathrm{softmax}(z_v) \qquad (3)$$
 
-The parameters are \(W_s\in R^{h\times d}\), \(W_n\in R^{h\times a}\),
-\(b\in R^h\), \(W_o\in R^{C\times h}\), and \(b_o\in R^C\). The width
-\(a\) is \(d\) for the mean and GCN aggregators and `agg_hidden` for pool
+The parameters are $W_s\in R^{h\times d}$, $W_n\in R^{h\times a}$,
+$b\in R^h$, $W_o\in R^{C\times h}$, and $b_o\in R^C$. The width
+$a$ is $d$ for the mean and GCN aggregators and `agg_hidden` for pool
 and LSTM. The same weights are used at every node, which is what makes the
-model inductive and keeps the parameter count independent of \(n\).
+model inductive and keeps the parameter count independent of $n$.
 Equations (1)--(3) describe the mean, pool, and LSTM path; `gcn_agg`
 replaces (1)--(2) with (7)--(8), where the self feature is inside the
 aggregate.
@@ -113,7 +113,7 @@ and multiplying by one block matrix:
 
 $$W[x_v;a_v]+b=W_s x_v+W_n a_v+b \qquad (4)$$
 
-with \(W=[W_s\;W_n]\). The code keeps the two projections separate because
+with $W=[W_s\;W_n]$. The code keeps the two projections separate because
 the gradients are easier to read, but the equivalence explains why this is
 still the GraphSAGE "concat" variant.
 
@@ -123,7 +123,7 @@ Only labelled nodes contribute to the objective:
 
 $$L=-\frac{1}{|V_L|}\sum_{v\in V_L}\log p_{v,y_v} \qquad (5)$$
 
-For a batch \(B\subseteq V_L\), the code uses \(|B|\) in place of \(|V_L|\)
+For a batch $B\subseteq V_L$, the code uses $|B|$ in place of $|V_L|$
 and averages the per-node losses. Unlabelled nodes in the batch, if any,
 have zero gradient; `fit` never puts them in a batch.
 
@@ -133,9 +133,9 @@ The mean aggregator is
 
 $$a_v=\frac{1}{|N(v)|}\sum_{u\in N(v)}x_u \qquad (6)$$
 
-with \(a_v=0\) when \(N(v)=\emptyset\). An isolated node is therefore
+with $a_v=0$ when $N(v)=\emptyset$. An isolated node is therefore
 classified from its own features alone. The implementation averages the
-standardised features, not the raw ones, because \(x_v\) in equation (2) is
+standardised features, not the raw ones, because $x_v$ in equation (2) is
 also standardised.
 
 The GCN aggregator includes the self feature in the average and divides by
@@ -146,7 +146,7 @@ $$a_v=\frac{1}{1+|N(v)|}\left(x_v+\sum_{u\in N(v)}x_u\right) \qquad (7)$$
 $$h_v=\mathrm{ReLU}\left(W_g a_v+b_g\right) \qquad (8)$$
 
 This is the GraphSAGE GCN variant, not the symmetric propagation of the
-original GCN. The original uses \(D^{-1/2}(A+I)D^{-1/2}\), which weights a
+original GCN. The original uses $D^{-1/2}(A+I)D^{-1/2}$, which weights a
 high-degree neighbour less; equation (7) uses a row-normalised mean, which
 weights every neighbour equally. The difference matters on graphs with hubs,
 and it is the reason the variant is named `gcn_agg` rather than `gcn`.
@@ -157,13 +157,13 @@ coordinate-wise maximum:
 $$a_v=\max_{u\in N(v)}\mathrm{ReLU}\left(W_p x_u+b_p\right) \qquad (9)$$
 
 where the max is elementwise over the `agg_hidden` coordinates. For an empty
-neighbourhood, \(a_v=0\). The max makes the aggregator invariant to
+neighbourhood, $a_v=0$. The max makes the aggregator invariant to
 permutation and lets each coordinate select a different neighbour.
 
 The LSTM aggregator reads the neighbours in some order
-\((x_1,\dots,x_T)\), with \(T=|N(v)|\), and returns the final hidden state.
-With gates packed into \(W_x\in R^{4a\times d}\), \(U_h\in R^{4a\times a}\),
-and \(b\in R^{4a}\):
+$(x_1,\dots,x_T)$, with $T=|N(v)|$, and returns the final hidden state.
+With gates packed into $W_x\in R^{4a\times d}$, $U_h\in R^{4a\times a}$,
+and $b\in R^{4a}$:
 
 $$\begin{aligned}
 i_t&=\sigma(W_i x_t+U_i h_{t-1}+b_i)\\
@@ -174,7 +174,7 @@ c_t&=f_t\odot c_{t-1}+i_t\odot g_t\\
 h_t&=o_t\odot\tanh(c_t)
 \end{aligned} \qquad (10)$$
 
-and \(a_v=h_T\). The initial \(h_0\) and \(c_0\) are zero. The code shuffles
+and $a_v=h_T$. The initial $h_0$ and $c_0$ are zero. The code shuffles
 the neighbour list during training, so the LSTM sees a different order each
 epoch; at inference it uses the sorted adjacency, which is deterministic but
 not the random permutations seen in training. That mismatch is a real
@@ -182,11 +182,11 @@ limitation, discussed below.
 
 ### Backward pass
 
-Let \(\delta_v=\partial L/\partial z_v\). For a labelled node,
+Let $\delta_v=\partial L/\partial z_v$. For a labelled node,
 
 $$\delta_v=\frac{1}{|B|}\left(p_v-e_{y_v}\right) \qquad (11)$$
 
-and for an unlabelled node \(\delta_v=0\). The classifier and the hidden
+and for an unlabelled node $\delta_v=0$. The classifier and the hidden
 layer then follow the usual chain rule:
 
 $$\frac{\partial L}{\partial W_o}=\sum_v\delta_v h_v^\top,\qquad
@@ -204,16 +204,16 @@ $$\frac{\partial L}{\partial W_s}=\sum_v\delta_v^{\mathrm{pre}}x_v^\top,
 
 $$\frac{\partial L}{\partial a_v}=W_n^\top\delta_v^{\mathrm{pre}} \qquad (16)$$
 
-The ReLU derivative is zero at \(h_v=0\), matching the code's `h > 0.0`.
+The ReLU derivative is zero at $h_v=0$, matching the code's `h > 0.0`.
 For `gcn_agg`, equations (15) and (16) are replaced by a single projection
-of \(a_v\): the self feature is already inside \(a_v\), so only \(W_g\) and
-\(b_g\) receive gradients.
+of $a_v$: the self feature is already inside $a_v$, so only $W_g$ and
+$b_g$ receive gradients.
 
 The mean aggregator has no parameters, so its backward pass stops at
-\(\partial L/\partial a_v\); features are inputs, not parameters. The pool
+$\partial L/\partial a_v$; features are inputs, not parameters. The pool
 aggregator routes each coordinate's gradient to the neighbour that won the
-max. Let \(s_{u,j}=\mathrm{ReLU}((W_p x_u+b_p)_j)\) and
-\(u(v,j)=\arg\max_{w\in N(v)}s_{w,j}\). Then
+max. Let $s_{u,j}=\mathrm{ReLU}((W_p x_u+b_p)_j)$ and
+$u(v,j)=\arg\max_{w\in N(v)}s_{w,j}$. Then
 
 $$\frac{\partial L}{\partial W_p}
 =\sum_v\sum_{j=1}^{a}\mathbf{1}[s_{u(v,j),j}>0]
@@ -223,9 +223,9 @@ $$\frac{\partial L}{\partial W_p}
 A tie picks the first maximum, so the subgradient is one valid choice, not a
 unique one.
 
-For the LSTM, let \(dh_t=\partial L/\partial h_t\) and
-\(dc_t=\partial L/\partial c_t\). Starting from \(dh_T=\partial L/\partial
-a_v\) and \(dc_T=0\),
+For the LSTM, let $dh_t=\partial L/\partial h_t$ and
+$dc_t=\partial L/\partial c_t$. Starting from $dh_T=\partial L/\partial
+a_v$ and $dc_T=0$,
 
 $$do_t=dh_t\odot\tanh(c_t) \qquad (18)$$
 
@@ -270,7 +270,7 @@ $$\hat m_t=\frac{m_t}{1-\beta_1^t},\qquad
 $$\theta_t=\theta_{t-1}-\eta\frac{\hat m_t}{\sqrt{\hat v_t}+\epsilon}
 \qquad (26)$$
 
-with \(\beta_1=0.9\), \(\beta_2=0.999\), and \(\epsilon=10^{-8}\). Biases are
+with $\beta_1=0.9$, $\beta_2=0.999$, and $\epsilon=10^{-8}$. Biases are
 not decayed. The step counter is global across epochs and batches, so the
 bias correction is correct for mini-batch training as well.
 
@@ -278,9 +278,9 @@ bias correction is correct for mini-batch training as well.
 
 Nothing in equations (1)--(3) refers to a node id. The parameters are shared,
 the aggregator reads only features and edges, and the classifier is a linear
-map. For a new graph \(G'\) with the same feature dimension, compute
-\(a'_v\) from \(G'\), apply the same \(W_s,W_n,b,W_o,b_o\), and read the
-softmax. The number of nodes can differ; only \(d\) must match. The code's
+map. For a new graph $G'$ with the same feature dimension, compute
+$a'_v$ from $G'$, apply the same $W_s,W_n,b,W_o,b_o$, and read the
+softmax. The number of nodes can differ; only $d$ must match. The code's
 `predict_graph` does exactly this, reusing the training mean and standard
 deviation rather than recomputing them on the new graph.
 
@@ -333,8 +333,8 @@ weights.
             p["b"] = np.zeros(h)
 ```
 
-The He scale \(\sqrt{2/f}\) keeps the pre-activations of a ReLU layer of
-width \(f\) at unit variance. The pool and LSTM branches add their own
+The He scale $\sqrt{2/f}$ keeps the pre-activations of a ReLU layer of
+width $f$ at unit variance. The pool and LSTM branches add their own
 matrices; `gcn_agg` deliberately has no `W_self`, because its aggregate
 already contains the self feature.
 
@@ -369,8 +369,8 @@ LSTM variant.
             return a, None
 ```
 
-The denominator is \(1+\deg(v)\), and the numerator contains \(x_v\) once.
-An isolated node returns \(x_v\), not zero, because the self term is the only
+The denominator is $1+\deg(v)$, and the numerator contains $x_v$ once.
+An isolated node returns $x_v$, not zero, because the self term is the only
 term. The `if nb` branch is the difference between this and the mean
 aggregator, which returns zero for an empty neighbourhood.
 
@@ -421,7 +421,7 @@ so the tie-breaking rule is deterministic given the sorted neighbour list.
 
 The four gate blocks are stacked in the order input, forget, output, cell.
 The cache stores the gate activations and the previous state, not the raw
-pre-activation `z`; the backward pass needs \(i,f,o,g,\tanh(c_t)\) and can
+pre-activation `z`; the backward pass needs $i,f,o,g,\tanh(c_t)$ and can
 reconstruct the rest. Slicing is the only thing that separates the gates,
 so the block order must be identical in `_lstm_backward`.
 
@@ -519,9 +519,9 @@ gradients are sparse.
 
 `dh` at the top of the loop is the gradient arriving from the next time
 step, and `dc` is the cell-state gradient carried across steps. The two
-paths out of \(h_t\) are the direct output path (`do`) and the path through
-\(c_t\) (`dh * o * (1 - tc^2)`). After the gate gradients are formed, `dc` is
-multiplied by \(f_t\) to cross the cell-state addition. The final `dh` is the
+paths out of $h_t$ are the direct output path (`do`) and the path through
+$c_t$ (`dh * o * (1 - tc^2)`). After the gate gradients are formed, `dc` is
+multiplied by $f_t$ to cross the cell-state addition. The final `dh` is the
 gradient for the previous step's hidden state.
 
 ### Mini-batch training
@@ -540,7 +540,7 @@ gradient for the previous step's hidden state.
 ```
 
 Each epoch is a fresh permutation of the labelled nodes, split into batches.
-The sampler takes one hop, not the paper's recursive \(K\)-hop
+The sampler takes one hop, not the paper's recursive $K$-hop
 neighbourhood, so the cost per step is bounded by `batch_size` times the
 neighbour cap. The epoch loss is weighted by batch size, which makes it the
 mean over all labelled nodes even when the last batch is short.
@@ -563,47 +563,47 @@ feature width must match.
 
 ## Complexity
 
-Let \(n\) be nodes, \(m\) edges, \(d\) input features, \(h\) hidden width,
-\(a\) the aggregator width, \(C\) classes, \(L\) labelled nodes, \(B\) the
-batch size, and \(K\) the neighbour cap. The adjacency build is
-\(O(n+m)\), standardisation is \(O(nd)\), and the output layer is
-\(O(nCh)\) per pass.
+Let $n$ be nodes, $m$ edges, $d$ input features, $h$ hidden width,
+$a$ the aggregator width, $C$ classes, $L$ labelled nodes, $B$ the
+batch size, and $K$ the neighbour cap. The adjacency build is
+$O(n+m)$, standardisation is $O(nd)$, and the output layer is
+$O(nCh)$ per pass.
 
 | Variant | Time per epoch | Extra memory |
 |:--|:--|:--|
-| `mean` | \(O(ndh+md+nCh)\) | \(O(nh+nd)\) |
-| `gcn_agg` | \(O(ndh+md+nCh)\) | \(O(nh+nd)\) |
-| `pool` | \(O(mda+nha+ndh+nCh)\) | \(O(ma+nh)\) |
-| `lstm` | \(O(ma(d+a)+nha+ndh+nCh)\) | \(O(m(d+a)+nh)\) |
-| `mini_batch` | \(O(L(Kd+dh+Ch))\) | \(O(BKd+Bh)\) |
+| `mean` | $O(ndh+md+nCh)$ | $O(nh+nd)$ |
+| `gcn_agg` | $O(ndh+md+nCh)$ | $O(nh+nd)$ |
+| `pool` | $O(mda+nha+ndh+nCh)$ | $O(ma+nh)$ |
+| `lstm` | $O(ma(d+a)+nha+ndh+nCh)$ | $O(m(d+a)+nh)$ |
+| `mini_batch` | $O(L(Kd+dh+Ch))$ | $O(BKd+Bh)$ |
 
-The mean and GCN rows are dominated by \(ndh\) on sparse graphs and by
-\(md\) on dense ones. Pool adds a factor \(a\) on every edge because each
-neighbour is projected before the max. The LSTM adds \(a^2\) per edge for
+The mean and GCN rows are dominated by $ndh$ on sparse graphs and by
+$md$ on dense ones. Pool adds a factor $a$ on every edge because each
+neighbour is projected before the max. The LSTM adds $a^2$ per edge for
 the recurrent matrix; it is the most expensive variant and the only one
 whose cost grows with the square of the aggregator width.
 
 The memory column is the part that bites in practice. The full-batch pool
 and LSTM store one cache per edge for the backward pass, so pool memory is
-\(O(ma)\) and LSTM memory is \(O(m(d+a))\), not \(O(na)\). On a graph with a
+$O(ma)$ and LSTM memory is $O(m(d+a))$, not $O(na)$. On a graph with a
 heavy-tailed degree distribution, a handful of hubs can dominate both time
 and memory.
 `max_neighbors` caps the per-node list, and `mini_batch` caps the number of
 nodes in the cache, at the cost of sampling noise.
 
 Adam stores two moments per parameter, so its memory is twice the parameter
-count. The parameter count itself is independent of \(n\):
-\(O(dh+hC)\) for mean, plus \(O(da+ah)\) for pool, plus \(O(ad+a^2+ah)\) for
+count. The parameter count itself is independent of $n$:
+$O(dh+hC)$ for mean, plus $O(da+ah)$ for pool, plus $O(ad+a^2+ah)$ for
 LSTM.
 
 ## Failure modes
 
 **Hub explosion.** By default, the full-batch variants do not cap the degree.
-A node with \(10^4\) neighbours makes the mean aggregate cost \(10^4d\) and
-the LSTM aggregate cost \(10^4a(d+a)\); a few such nodes can dominate an
+A node with $10^4$ neighbours makes the mean aggregate cost $10^4d$ and
+the LSTM aggregate cost $10^4a(d+a)$; a few such nodes can dominate an
 epoch. The
 symptom is a long tail in per-node time and, for pool and LSTM, a cache that
-grows with \(m\).
+grows with $m$.
 `max_neighbors` fixes the cost but introduces sampling variance, and a cap
 that is too small can drop the very neighbours that determine the label.
 Plot the degree histogram before choosing a cap.

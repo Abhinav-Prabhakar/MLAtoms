@@ -111,6 +111,9 @@ disappears behind a red box.
 
 Rules:
 
+- **Dollar delimiters only**: `$…$` for inline math, `$$…$$` for display.
+  GitHub does not recognise `\(…\)` or `\[…\]`, so those render as literal
+  text; the linter rejects them.
 - **`\mathrm{name}` for multi-letter operators**, never `\operatorname`:
   `\mathrm{Var}`, `\mathrm{diag}`, `\mathrm{softmax}`, `\mathrm{rank}`.
 - **No definition or reference macros**: `\newcommand`, `\renewcommand`, `\def`,

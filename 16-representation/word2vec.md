@@ -42,18 +42,18 @@ predict which words are likely to be nearby.
 ```
 
 Two matrices are needed because a word plays two roles. As a centre it is an
-input vector \(v_w\); as a neighbour it is an output vector \(u_w\). Sharing one
-matrix would make a word's score against itself \(\|v_w\|^2\), which is large
+input vector $v_w$; as a neighbour it is an output vector $u_w$. Sharing one
+matrix would make a word's score against itself $\|v_w\|^2$, which is large
 and would be reinforced by every training pair. Keeping the roles separate
 breaks that symmetry. At the end, only the input matrix is used; the output
 matrix is a scaffold.
 
 The full softmax is the natural objective, and it is expensive: every update
-touches all \(m\) words. Negative sampling avoids the normalisation by asking
+touches all $m$ words. Negative sampling avoids the normalisation by asking
 a different question — is this pair real, or is it noise? — and training a
 binary classifier to tell the difference. Hierarchical softmax keeps a proper
 probability distribution but organises the vocabulary into a tree, so a word's
-probability is a product of \(O(\log m)\) binary decisions. Subsampling attacks
+probability is a product of $O(\log m)$ binary decisions. Subsampling attacks
 a different cost: frequent words such as "the" appear in almost every window
 and contribute little, so it drops them with a probability that rises with
 frequency.
@@ -67,14 +67,14 @@ frequency.
 - **`cbow`** — full softmax, centre predicted from the mean of its context
   vectors. It averages the context, so word order inside the window disappears.
   It is faster than skip-gram and a strong baseline on frequent words.
-- **`negative_sampling`** — skip-gram with \(K\) noise words per positive pair,
+- **`negative_sampling`** — skip-gram with $K$ noise words per positive pair,
   logistic loss, no subsampling. The standard SGNS objective without the
   preprocessing step.
 - **`hierarchical_softmax`** — skip-gram with a Huffman tree. Each internal node
   stores a vector; the probability of a word is the product of the binary
   decisions on its root-to-leaf path.
 - **`subsampling`** — skip-gram with full softmax after dropping frequent tokens
-  with probability \(1-P_{\text{keep}}(w)\). The subsampling variant isolates
+  with probability $1-P_{\text{keep}}(w)$. The subsampling variant isolates
   the preprocessing effect.
 - **`sg_negative`** — negative sampling plus subsampling, the full word2vec
   recipe from Mikolov et al. (2013b). This is the default.
@@ -88,10 +88,10 @@ shared.
 
 ### The skip-gram softmax
 
-Let \(m\) be the vocabulary size, \(d\) the embedding dimension, \(v_c\in R^d\)
-the input vector of centre word \(c\), and \(u_w\in R^d\) the output vector of
-word \(w\). The score of context word \(o\) given centre \(c\) is the bilinear
-form \(u_o^\top v_c\), and the softmax turns scores into a distribution:
+Let $m$ be the vocabulary size, $d$ the embedding dimension, $v_c\in R^d$
+the input vector of centre word $c$, and $u_w\in R^d$ the output vector of
+word $w$. The score of context word $o$ given centre $c$ is the bilinear
+form $u_o^\top v_c$, and the softmax turns scores into a distribution:
 
 $$
 p(o\mid c)
@@ -99,9 +99,9 @@ p(o\mid c)
 {\sum_{w=1}^{m}\exp(u_w^\top v_c)}.
 \qquad (1)$$
 
-For one observed pair the loss is \(-\log p(o\mid c)\). Writing
-\(p\in R^m\) for the softmax vector and \(e_o\) for the one-hot vector at
-\(o\), the gradients are
+For one observed pair the loss is $-\log p(o\mid c)$. Writing
+$p\in R^m$ for the softmax vector and $e_o$ for the one-hot vector at
+$o$, the gradients are
 
 $$
 \frac{\partial L}{\partial v_c}
@@ -121,8 +121,8 @@ the two lines in `_softmax_pair`.
 
 ### CBOW
 
-CBOW reverses the arrow. Given a context set \(C\), it averages the input
-vectors and predicts the centre \(o\):
+CBOW reverses the arrow. Given a context set $C$, it averages the input
+vectors and predicts the centre $o$:
 
 $$
 h = \frac{1}{|C|}\sum_{c\in C} v_c,
@@ -131,8 +131,8 @@ p(o\mid C) = \frac{\exp(u_o^\top h)}
 {\sum_{w=1}^{m}\exp(u_w^\top h)}.
 \qquad (4)$$
 
-The gradient with respect to \(h\) is again \(U^\top(p-e_o)\), and because
-\(h\) is a mean, each context vector receives \(1/|C|\) of that gradient.
+The gradient with respect to $h$ is again $U^\top(p-e_o)$, and because
+$h$ is a mean, each context vector receives $1/|C|$ of that gradient.
 Averaging is what makes CBOW order-blind inside the window: the sentence
 "dog bites man" and "man bites dog" produce the same context representation if
 the window is the whole sentence.
@@ -140,8 +140,8 @@ the window is the whole sentence.
 ### Negative sampling
 
 The softmax denominator is the expensive part. Negative sampling replaces the
-\(m\)-way classification with \(K+1\) binary decisions: the observed pair is
-positive, and \(K\) sampled words are negative. With \(\sigma(x)=1/(1+e^{-x})\),
+$m$-way classification with $K+1$ binary decisions: the observed pair is
+positive, and $K$ sampled words are negative. With $\sigma(x)=1/(1+e^{-x})$,
 the loss is
 
 $$
@@ -150,7 +150,7 @@ L
 - \sum_{k=1}^{K}\log\sigma(-u_{n_k}^\top v_c).
 \qquad (5)$$
 
-Let \(g_o=\sigma(u_o^\top v_c)-1\) and \(g_k=\sigma(u_{n_k}^\top v_c)\). The
+Let $g_o=\sigma(u_o^\top v_c)-1$ and $g_k=\sigma(u_{n_k}^\top v_c)$. The
 gradients are
 
 $$
@@ -162,11 +162,11 @@ $$
 \frac{\partial L}{\partial u_{n_k}} = g_k\,v_c.
 \qquad (6)$$
 
-The positive term wants \(u_o^\top v_c\) large; the negative terms want each
-\(u_{n_k}^\top v_c\) small. The logistic loss is a smooth surrogate for the
+The positive term wants $u_o^\top v_c$ large; the negative terms want each
+$u_{n_k}^\top v_c$ small. The logistic loss is a smooth surrogate for the
 softmax, and it never computes the partition function.
 
-Negatives are drawn from the unigram distribution raised to the \(3/4\) power:
+Negatives are drawn from the unigram distribution raised to the $3/4$ power:
 
 $$
 P_n(w)
@@ -183,10 +183,10 @@ target and its own negative in one update.
 ### Hierarchical softmax
 
 A full binary tree over the vocabulary defines a distribution without a sum
-over all words. Each internal node \(n\) has a vector \(u_n\), and each edge is
-a binary decision. For a word \(o\), let its root-to-leaf path be
-\((n_1,b_1),\dots,(n_L,b_L)\), where \(b_l\in\{0,1\}\) is the bit taken at
-node \(n_l\). Then
+over all words. Each internal node $n$ has a vector $u_n$, and each edge is
+a binary decision. For a word $o$, let its root-to-leaf path be
+$(n_1,b_1),\dots,(n_L,b_L)$, where $b_l\in\{0,1\}$ is the bit taken at
+node $n_l$. Then
 
 $$
 p(o\mid c)
@@ -195,7 +195,7 @@ p(o\mid c)
 \bigl(1-\sigma(u_{n_l}^\top v_c)\bigr)^{1-b_l}.
 \qquad (8)$$
 
-The loss is the sum of \(L\) binary cross-entropies:
+The loss is the sum of $L$ binary cross-entropies:
 
 $$
 L
@@ -219,32 +219,32 @@ $$
 \qquad (10)$$
 
 The distribution sums to one because the tree is a full binary tree and each
-internal node splits its probability mass into \(\sigma\) and \(1-\sigma\). The
+internal node splits its probability mass into $\sigma$ and $1-\sigma$. The
 demo checks that directly: it computes the probability of every leaf for one
-input vector and asserts that the sum is one to \(10^{-12}\).
+input vector and asserts that the sum is one to $10^{-12}$.
 
 The tree is built by Huffman's algorithm: repeatedly merge the two least
 frequent nodes. Frequent words therefore sit near the root and have short
 paths, so the average number of binary decisions is small. For a vocabulary
 with a very skewed frequency distribution the deepest path can still have
-\(m-1\) edges; Huffman minimises the weighted average, not the worst case.
+$m-1$ edges; Huffman minimises the weighted average, not the worst case.
 
 ### Subsampling
 
 Frequent words dominate the training pairs. The word2vec fix is to drop each
-token occurrence with probability \(1-P_{\text{keep}}(w)\), where
+token occurrence with probability $1-P_{\text{keep}}(w)$, where
 
 $$
 P_{\text{keep}}(w)
 = \left(\sqrt{\frac{f(w)}{t}} + 1\right)\frac{t}{f(w)},
 \qquad (11)$$
 
-clipped at one, and \(f(w)\) is the token frequency. For a word much rarer than
-the threshold \(t\), the expression exceeds one and the word is always kept; for
-a word much more frequent than \(t\), the keep probability falls roughly as
-\(\sqrt{t/f}\), so the most frequent words are dropped often. The threshold is
-corpus-dependent; the demo uses \(t=0.02\) because its corpus has only 120
-tokens and the default \(10^{-3}\) would delete almost everything.
+clipped at one, and $f(w)$ is the token frequency. For a word much rarer than
+the threshold $t$, the expression exceeds one and the word is always kept; for
+a word much more frequent than $t$, the keep probability falls roughly as
+$\sqrt{t/f}$, so the most frequent words are dropped often. The threshold is
+corpus-dependent; the demo uses $t=0.02$ because its corpus has only 120
+tokens and the default $10^{-3}$ would delete almost everything.
 
 ### SGD and the embedding table
 
@@ -255,7 +255,7 @@ $$
 \theta \leftarrow \theta - \eta\,\nabla_\theta L,
 \qquad (12)$$
 
-where \(\theta\) collects the input rows, the output rows, and (for
+where $\theta$ collects the input rows, the output rows, and (for
 hierarchical softmax) the internal-node rows. The implementation shuffles the
 pairs once per epoch with the seeded generator, uses a constant learning rate,
 and records the mean loss. There is no momentum, no weight decay, and no
@@ -487,7 +487,7 @@ gradient with respect to the output matrix:
 ```
 
 The only difference is the hidden vector: a single row for skip-gram, a mean of
-rows for CBOW. The `grad_out` is a full \(m\times d\) matrix, not just the row
+rows for CBOW. The `grad_out` is a full $m\times d$ matrix, not just the row
 at the observed word, because every output row appears in the softmax
 denominator and therefore receives a gradient. That dense allocation is fine
 for the demo and wasteful for a real vocabulary; a production implementation
@@ -522,15 +522,15 @@ gradients accumulate into the same `grad_h`, which is the key line:
         return loss, grad_h, grad_out
 ```
 
-`np.logaddexp(0, x)` computes \(\log(1+e^x)\) without overflow, which is the
+`np.logaddexp(0, x)` computes $\log(1+e^x)$ without overflow, which is the
 stable form of the softplus losses in (5). The positive update uses
-\(g=\sigma(s)-1\), which is negative; the negative updates use
-\(g=\sigma(s)\), which is positive. Both push the observed pair apart from the
+$g=\sigma(s)-1$, which is negative; the negative updates use
+$g=\sigma(s)$, which is positive. Both push the observed pair apart from the
 noise.
 
-The negative rows are sampled by `_draw_negatives`, which copies the \(3/4\)
+The negative rows are sampled by `_draw_negatives`, which copies the $3/4$
 distribution, zeroes the positive word, and renormalises. That copy costs
-\(O(m)\) per pair. Standard word2vec samples without this exclusion; the demo
+$O(m)$ per pair. Standard word2vec samples without this exclusion; the demo
 pays the cost because a positive word appearing as its own negative makes the
 gradient check ambiguous.
 
@@ -574,7 +574,7 @@ whole tree to produce a distribution:
 ```
 
 The factor `sig - bit` is equation (10) in one expression: for a 1-bit it is
-\(\sigma-1\), for a 0-bit it is \(\sigma\). The probability walk multiplies the
+$\sigma-1$, for a 0-bit it is $\sigma$. The probability walk multiplies the
 same factors without the logarithms, which makes it a direct check on the
 tree's normalisation.
 
@@ -669,11 +669,11 @@ The second half initialises the matrices and runs the epochs:
         return self
 ```
 
-The input matrix is uniform in \([-0.5/d, 0.5/d]\); the output matrix starts at
+The input matrix is uniform in $[-0.5/d, 0.5/d]$; the output matrix starts at
 zero. Zero output vectors are not a symmetry problem because the input vectors
 already differ, so the first softmax is not uniform across pairs. They do mean
 that the very first update leaves `w_in` unchanged (its gradient is
-\(U^\top(p-e_o)\) and \(U=0\)); after one output update the input starts
+$U^\top(p-e_o)$ and $U=0$); after one output update the input starts
 moving. The demo's gradient checks use a model trained for one epoch, so both
 matrices are non-zero.
 
@@ -725,8 +725,8 @@ one vector per word and its own entry is removed.
 ### What the demo checks
 
 The first block pins the two primitives. A uniform softmax over five words is
-\(0.2\), a word at the threshold is kept with probability one, and a word two
-hundred times above the threshold is kept with probability \(0.0757\):
+$0.2$, a word at the threshold is kept with probability one, and a word two
+hundred times above the threshold is kept with probability $0.0757$:
 
 ```text
 == softmax and subsampling ==
@@ -735,7 +735,7 @@ hundred times above the threshold is kept with probability \(0.0757\):
 
 The gradient block compares each analytic input gradient with a central
 finite difference on a model trained for one epoch. Four objectives, four
-errors around \(10^{-11}\):
+errors around $10^{-11}$:
 
 ```text
 == gradient checks ==
@@ -755,8 +755,8 @@ tree. The sum is one to machine precision:
 ```
 
 The training block is the end-to-end check. The full-softmax variants start
-near \(\ln 8 = 2.079\), the negative-sampling variants start near
-\((K+1)\ln 2 = 4.159\), and every variant ends lower:
+near $\ln 8 = 2.079$, the negative-sampling variants start near
+$(K+1)\ln 2 = 4.159$, and every variant ends lower:
 
 ```text
 == training loss ==
@@ -770,7 +770,7 @@ near \(\ln 8 = 2.079\), the negative-sampling variants start near
 
 CBOW reaches the lowest loss because it averages four context vectors into one
 prediction; the task is easier than predicting each context separately. The
-negative-sampling losses are larger because they include the \(K\) noise terms,
+negative-sampling losses are larger because they include the $K$ noise terms,
 not because the embeddings are worse.
 
 The geometry block is the qualitative check that matters. It computes the mean
@@ -784,7 +784,7 @@ The gap is large, and the nearest neighbour of `cat` is another animal:
 ```
 
 The subsampling block uses a controlled sequence of 40 tokens with counts
-\(24, 8, 8\) and threshold \(0.02\). The two rare words survive; the frequent
+$24, 8, 8$ and threshold $0.02$. The two rare words survive; the frequent
 word is dropped often enough that only ten tokens remain:
 
 ```text
@@ -808,40 +808,40 @@ and the script ends with `word2vec demo passed`.
 
 ## Complexity
 
-Let \(n\) be the number of tokens, \(m\) the vocabulary size, \(d\) the
-embedding dimension, \(W\) the window radius, \(K\) the number of negative
-samples, and \(L\) the depth of a word's Huffman path.
+Let $n$ be the number of tokens, $m$ the vocabulary size, $d$ the
+embedding dimension, $W$ the window radius, $K$ the number of negative
+samples, and $L$ the depth of a word's Huffman path.
 
 | Variant | Time per epoch | Memory |
 |:--|:--|:--|
-| `skipgram` | \(O(nWmd)\) | \(O(md + nW)\) |
-| `cbow` | \(O(nmd + nWd)\) | \(O(md + n)\) |
-| `negative_sampling` | \(O(nWKd)\) | \(O(md + nW)\) |
-| `hierarchical_softmax` | \(O(nWLd)\) | \(O(md + nW)\) |
-| `subsampling` | \(O(n' Wmd)\) | \(O(md + n'W)\) |
-| `sg_negative` | \(O(n'WKd)\) | \(O(md + n'W)\) |
+| `skipgram` | $O(nWmd)$ | $O(md + nW)$ |
+| `cbow` | $O(nmd + nWd)$ | $O(md + n)$ |
+| `negative_sampling` | $O(nWKd)$ | $O(md + nW)$ |
+| `hierarchical_softmax` | $O(nWLd)$ | $O(md + nW)$ |
+| `subsampling` | $O(n' Wmd)$ | $O(md + n'W)$ |
+| `sg_negative` | $O(n'WKd)$ | $O(md + n'W)$ |
 
 The full-softmax variants touch every output row on every pair, which is the
-\(m\) factor. Negative sampling replaces it with \(K+1\) rows, and hierarchical
-softmax with the path length \(L\), which is \(O(\log m)\) on average for a
-Huffman tree. CBOW's per-example cost has an extra \(Wd\) for averaging the
-context, but it has one example per token instead of \(2W\) pairs.
+$m$ factor. Negative sampling replaces it with $K+1$ rows, and hierarchical
+softmax with the path length $L$, which is $O(\log m)$ on average for a
+Huffman tree. CBOW's per-example cost has an extra $Wd$ for averaging the
+context, but it has one example per token instead of $2W$ pairs.
 
-Subsampling reduces \(n\) to \(n'\). The reduction depends on the threshold and
+Subsampling reduces $n$ to $n'$. The reduction depends on the threshold and
 the frequency distribution; on a corpus with a few very frequent words it can
 remove a large fraction of the tokens while keeping the vocabulary intact.
 
-The implementation allocates a dense \(m\times d\) gradient matrix in
-`_sgns_pair` and `_hs_pair` on every update. That adds an \(O(md)\) allocation
+The implementation allocates a dense $m\times d$ gradient matrix in
+`_sgns_pair` and `_hs_pair` on every update. That adds an $O(md)$ allocation
 per pair, which is invisible for the demo and unacceptable for a real
-vocabulary. A production version updates only the positive row, the \(K\)
-negative rows, or the \(L\) node rows in place. The asymptotic time above
+vocabulary. A production version updates only the positive row, the $K$
+negative rows, or the $L$ node rows in place. The asymptotic time above
 assumes that row-wise implementation; the code's constant factor is worse by
 design, because the dense form is easier to read.
 
-The pairwise data itself is \(O(nW)\): every token appears as a centre and up
-to \(2W\) contexts. For a corpus of \(10^9\) tokens and a window of five, that
-is \(10^{10}\) pairs, which is why real implementations stream the pairs instead
+The pairwise data itself is $O(nW)$: every token appears as a centre and up
+to $2W$ contexts. For a corpus of $10^9$ tokens and a window of five, that
+is $10^{10}$ pairs, which is why real implementations stream the pairs instead
 of materialising them.
 
 ## Failure modes
@@ -865,21 +865,21 @@ is to list the most frequent words and check whether they appear at the top of
 **The full softmax does not scale.** Time per epoch is linear in the vocabulary,
 so a million-word vocabulary makes one pass over a billion tokens impossible.
 Negative sampling and hierarchical softmax are the two standard escapes. The
-diagnostic is the cost of a single update: if it grows with \(m\), the objective
+diagnostic is the cost of a single update: if it grows with $m$, the objective
 is the bottleneck. A related trap is to keep the full softmax but shrink the
 vocabulary until the loss looks good; the embeddings then cover only the
 frequent words.
 
 **Negative sampling is not the softmax.** The logistic objective has a different
 gradient and a different notion of probability. The noise distribution, the
-number of negatives \(K\), and whether the positive word is excluded all change
-the result. A model trained with \(K=2\) is not a cheap approximation to a model
-trained with \(K=15\); it is a different model. Tune \(K\) on the downstream
+number of negatives $K$, and whether the positive word is excluded all change
+the result. A model trained with $K=2$ is not a cheap approximation to a model
+trained with $K=15$; it is a different model. Tune $K$ on the downstream
 task, and keep the sampling distribution fixed when comparing runs.
 
 **Hierarchical softmax has a long tail.** Huffman coding minimises the average
 path length, not the maximum. A vocabulary with one extremely frequent word and
-many rare ones can produce a path of length \(m-1\) for the rarest word, so the
+many rare ones can produce a path of length $m-1$ for the rarest word, so the
 worst-case update is as expensive as the full softmax. The diagnostic is the
 maximum path length, not the mean. For a flat frequency distribution the tree
 gives little benefit over negative sampling.
@@ -896,7 +896,7 @@ you which inductive bias it needs.
 saturate, and a saturated probability makes the logarithm or the gradient
 explode. The diagnostic is the loss curve: a sudden jump to `nan` or a loss
 that increases for several epochs means the step is too large. The demo uses a
-constant \(0.05\); a production run usually decays the rate and clips the
+constant $0.05$; a production run usually decays the rate and clips the
 gradient.
 
 **Cosine similarity has hubs.** In high dimensions, a few vectors can be close

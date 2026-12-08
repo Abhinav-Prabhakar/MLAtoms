@@ -38,7 +38,7 @@ with boundary markers, is:
 < w a l k i n g >
 ```
 
-With \(n_{\min}=3\) and \(n_{\max}=6\), its pieces include `<wa`, `<wal`,
+With $n_{\min}=3$ and $n_{\max}=6$, its pieces include `<wa`, `<wal`,
 `<walk`, `alk`, `alki`, `walkin`, `ing`, `ing>` and the full word `walking`.
 The vector is the sum of the bucket vectors for those pieces. `walked` shares
 `<wa`, `<wal`, `<walk`, `alk`, `alke` and `lke` with `walking` or `walker`,
@@ -46,10 +46,10 @@ even though the complete strings differ. That overlap is the whole mechanism:
 the unseen word is assembled from pieces the model has seen.
 
 The pieces are hashed into a fixed number of buckets rather than stored in a
-subword vocabulary. With \(B=2048\) buckets and 32-bit FNV-1a, the table has
-\(B \times d\) floats no matter how many distinct n-grams the corpus contains.
+subword vocabulary. With $B=2048$ buckets and 32-bit FNV-1a, the table has
+$B \times d$ floats no matter how many distinct n-grams the corpus contains.
 Collisions are accepted: two unrelated n-grams that land in the same bucket
-share a row and blur each other slightly. A larger \(B\) reduces collisions at
+share a row and blur each other slightly. A larger $B$ reduces collisions at
 the cost of memory; the original fastText uses two million buckets by default.
 The hash is deterministic, so the same corpus produces the same table on every
 machine.
@@ -84,14 +84,14 @@ very large, cheap feature space.
 
 **`skipgram_subword`** is the default for word vectors. Each training pair
 uses the centre word's subword sum as the input and the context word's row as
-the positive output, with \(K\) negative words. Because every context of every
+the positive output, with $K$ negative words. Because every context of every
 form contributes to the centre's pieces, a stem that appears in several
 inflections receives a consistent pull. On the demo corpus it recovers the
 lexical class of the held-out word: `walked` is closest to `walking`, `walker`
 and `walks`.
 
 **`cbow_subword`** is faster per token because one context window produces one
-prediction instead of \(2m\) predictions. It averages the subword sums of the
+prediction instead of $2m$ predictions. It averages the subword sums of the
 context words, then predicts the centre. On a corpus where the forms of a stem
 are freely interchangeable, this average is nearly the same at every position
 in a document; it carries the stem but almost no information about which
@@ -121,7 +121,7 @@ returning a plausible-looking but meaningless array.
 
 ### Subwords and hashing
 
-Write \(m(w)=\langle w\rangle\) for the word with boundary markers. The
+Write $m(w)=\langle w\rangle$ for the word with boundary markers. The
 subword set is the full word plus every character n-gram in the requested
 range:
 
@@ -139,7 +139,7 @@ $$
 v_w = \sum_{g \in G(w)} T[h(g)] \in R^d
 \qquad (2)$$
 
-where \(T\) has shape \(B \times d\) and \(h\) is the hash:
+where $T$ has shape $B \times d$ and $h$ is the hash:
 
 $$
 h(s) = \mathrm{FNV1a}(s) \bmod B
@@ -147,11 +147,11 @@ h(s) = \mathrm{FNV1a}(s) \bmod B
 
 FNV-1a is a byte-at-a-time multiply-and-xor hash. It is not cryptographic and
 does not need to be: it only has to spread strings evenly enough that
-collisions are rare at the chosen \(B\). The mask \(2^{32}-1\) keeps the
+collisions are rare at the chosen $B$. The mask $2^{32}-1$ keeps the
 arithmetic in 32 bits, which makes the mapping independent of Python's
 arbitrary-precision integers.
 
-If two grams \(g_1 \ne g_2\) collide, \(h(g_1)=h(g_2)\), both terms in
+If two grams $g_1 \ne g_2$ collide, $h(g_1)=h(g_2)$, both terms in
 Equation 2 use the same row. The collision is invisible to the optimiser; it
 simply receives the sum of two gradients. This is the standard hashing trick,
 and it is why the table size is a hyperparameter rather than a property of the
@@ -159,9 +159,9 @@ corpus.
 
 ### Skip-gram with negative sampling
 
-For a centre word \(w\) and a context word \(c\), the positive score is
-\(u_c^\top v_w\), where \(u_c\) is the output row for \(c\). With \(K\)
-negatives \(n_1,\dots,n_K\), the loss is
+For a centre word $w$ and a context word $c$, the positive score is
+$u_c^\top v_w$, where $u_c$ is the output row for $c$. With $K$
+negatives $n_1,\dots,n_K$, the loss is
 
 $$
 L(w,c) = -\log \sigma(u_c^\top v_w)
@@ -186,9 +186,9 @@ $$
 \end{cases}
 \qquad (6)$$
 
-The bucket rows are updated by scattering Equation 5 to every \(g \in G(w)\):
-each subword row gets the same gradient because \(v_w\) is their sum. If a
-bucket occurs twice in \(G(w)\) through a collision, the scatter adds the
+The bucket rows are updated by scattering Equation 5 to every $g \in G(w)$:
+each subword row gets the same gradient because $v_w$ is their sum. If a
+bucket occurs twice in $G(w)$ through a collision, the scatter adds the
 gradient twice, matching the forward pass. The code uses `np.add.at` for this
 reason; plain fancy-index assignment would overwrite instead of accumulate.
 
@@ -199,32 +199,32 @@ q(w) \propto f(w)^{0.75}, \qquad
 p_{\mathrm{neg}}(w) = \frac{q(w)}{\sum_{w' \ne c} q(w')}
 \qquad (7)$$
 
-where \(f(w)\) is the token count. The \(0.75\) exponent flattens the
+where $f(w)$ is the token count. The $0.75$ exponent flattens the
 distribution so that frequent words are sampled less often than their raw
 frequency would suggest, but still more often than rare words. Drawing without
 replacement is a small deviation from the original sampler, which draws
 independently and may repeat a negative; it makes the tiny demo less noisy and
-requires \(K < V\). The class refuses a larger \(K\).
+requires $K < V$. The class refuses a larger $K$.
 
 ### CBOW
 
-For a window of radius \(m\), let \(C\) be the context word ids around the
+For a window of radius $m$, let $C$ be the context word ids around the
 centre. CBOW averages their composed vectors:
 
 $$
 v_C = \frac{1}{2m} \sum_{j \in C} v_j
 \qquad (8)$$
 
-and uses the same negative-sampling loss with \(v_C\) in place of \(v_w\).
+and uses the same negative-sampling loss with $v_C$ in place of $v_w$.
 The gradient with respect to each context word's bucket rows is
-\((1/\lvert C\rvert)\) times the gradient with respect to \(v_C\), because the
+$(1/\lvert C\rvert)$ times the gradient with respect to $v_C$, because the
 average distributes the derivative equally. The code scatters that share to
 every context word's subwords. A context word that occurs twice in the window
 is counted twice in the average, as it should be.
 
 ### Supervised fastText
 
-For a document \(d=(w_1,\dots,w_T)\), the feature multiset is
+For a document $d=(w_1,\dots,w_T)$, the feature multiset is
 
 $$
 F(d) = \bigcup_{t=1}^{T} \left( \{\phi(w_t)\} \cup
@@ -232,7 +232,7 @@ F(d) = \bigcup_{t=1}^{T} \left( \{\phi(w_t)\} \cup
 \cup \bigcup_{t=1}^{T-1} \{\phi(w_t,w_{t+1})\}
 \qquad (9)$$
 
-where \(\phi\) prefixes the feature family and the last set is present only
+where $\phi$ prefixes the feature family and the last set is present only
 when `ngram=2`. The document vector is the mean of the hashed rows:
 
 $$
@@ -245,7 +245,7 @@ $$
 p(y \mid d) = \mathrm{softmax}(W^\top x_d + b)_y
 \qquad (11)$$
 
-with cross-entropy loss \(L=-\log p(y\mid d)\). For a one-hot target \(e_y\),
+with cross-entropy loss $L=-\log p(y\mid d)$. For a one-hot target $e_y$,
 
 $$
 \frac{\partial L}{\partial x_d} = W(p - e_y), \qquad
@@ -263,7 +263,7 @@ one. The same `np.add.at` scatter handles repeated features.
 
 ### Why an unseen word has a vector
 
-For a word \(w^\ast\) outside the vocabulary, nothing in Equation 2 refers to
+For a word $w^\ast$ outside the vocabulary, nothing in Equation 2 refers to
 a word id:
 
 $$
@@ -359,11 +359,11 @@ colliding with `("a", "bc")` before hashing. `strict=False` is correct because
         return loss, grad_hidden, grad_output
 ```
 
-`np.logaddexp(0, -x)` computes \(\log(1+e^{-x})\) without overflowing, and
-`np.logaddexp(0, x)` computes \(\log(1+e^{x})\). The positive term is a
+`np.logaddexp(0, -x)` computes $\log(1+e^{-x})$ without overflowing, and
+`np.logaddexp(0, x)` computes $\log(1+e^{x})$. The positive term is a
 negative log-sigmoid; the negative terms are log-sigmoids of the negated
 score. The output gradient is a dictionary rather than a dense matrix, so a
-step touches only the positive row and the \(K\) negative rows. On a
+step touches only the positive row and the $K$ negative rows. On a
 million-word vocabulary that difference is the difference between a practical
 model and an unusable one.
 
@@ -379,7 +379,7 @@ model and an unusable one.
 ```
 
 This is the skip-gram composition. `table[indices]` has shape
-\((\lvert G(w)\rvert,d)\); summing over the first axis gives the word vector.
+$(\lvert G(w)\rvert,d)$; summing over the first axis gives the word vector.
 The indices are returned so the caller can scatter the input gradient back to
 the same rows. `_cbow_terms` has the same shape of return value but averages
 over the context words before calling `_negative_terms`.
@@ -445,31 +445,31 @@ is no special OOV path to get wrong. `most_similar` scores the query against
 
 ## Complexity
 
-Let \(V\) be the vocabulary size, \(B\) the number of buckets, \(d\) the
-embedding dimension, \(L\) the number of tokens, \(W=2m\) the window width,
-\(K\) the number of negatives, \(T\) the number of epochs, \(G\) the average
-number of subwords per word, \(F\) the average number of features per document,
-\(N\) the number of documents, and \(C\) the number of classes.
+Let $V$ be the vocabulary size, $B$ the number of buckets, $d$ the
+embedding dimension, $L$ the number of tokens, $W=2m$ the window width,
+$K$ the number of negatives, $T$ the number of epochs, $G$ the average
+number of subwords per word, $F$ the average number of features per document,
+$N$ the number of documents, and $C$ the number of classes.
 
-- **Subword extraction:** \(O(\lvert w\rvert (n_{\max}-n_{\min}+1))\) per
+- **Subword extraction:** $O(\lvert w\rvert (n_{\max}-n_{\min}+1))$ per
   token, plus the bytes hashed. It is linear in the word length.
-- **Memory:** \(O(Bd + Vd)\) floats for the bucket table and the output
+- **Memory:** $O(Bd + Vd)$ floats for the bucket table and the output
   table, plus the corpus. The subword table does not grow with the number of
   distinct n-grams; that is the point of hashing.
-- **Skip-gram:** \(O(LW)\) pairs per epoch, each costing
-  \(O((G+K+1)d)\) for the sum, the negative terms and the scatter. Total
-  \(O(TLW(G+K)d)\).
-- **CBOW:** \(O(L)\) examples per epoch, each costing
-  \(O((WG+K+1)d)\) because every context word's subwords are composed.
-  Total \(O(TL(WG+K)d)\).
-- **Supervised:** \(O(N)\) documents per epoch, each costing
-  \(O((F+C)d)\). Total \(O(TN(F+C)d)\).
-- **Inference:** \(O(Gd)\) for one word vector, \(O(Vd)\) for a full
-  `most_similar` scan, \(O((F+C)d)\) for one document classification.
+- **Skip-gram:** $O(LW)$ pairs per epoch, each costing
+  $O((G+K+1)d)$ for the sum, the negative terms and the scatter. Total
+  $O(TLW(G+K)d)$.
+- **CBOW:** $O(L)$ examples per epoch, each costing
+  $O((WG+K+1)d)$ because every context word's subwords are composed.
+  Total $O(TL(WG+K)d)$.
+- **Supervised:** $O(N)$ documents per epoch, each costing
+  $O((F+C)d)$. Total $O(TN(F+C)d)$.
+- **Inference:** $O(Gd)$ for one word vector, $O(Vd)$ for a full
+  `most_similar` scan, $O((F+C)d)$ for one document classification.
 
-The hash table is the dominant memory term when \(B\) is large; the output
-table is the dominant term when \(V\) is large. The original fastText uses
-two million buckets by default, which is roughly 8 GB at \(d=100\) in float32.
+The hash table is the dominant memory term when $B$ is large; the output
+table is the dominant term when $V$ is large. The original fastText uses
+two million buckets by default, which is roughly 8 GB at $d=100$ in float32.
 This implementation stores float64 by default because it is a teaching
 implementation, not a production encoder.
 
@@ -480,13 +480,13 @@ query is also absent from training, the composed vector is a sum of rows that
 never received a gradient. The result is numerically valid and semantically
 arbitrary. *Diagnostic:* count how many of the query's bucket indices occur in
 the training feature set; if the count is zero, do not trust the neighbour
-list. A one-letter token with \(n_{\min}=3\) falls back to its whole-word
+list. A one-letter token with $n_{\min}=3$ falls back to its whole-word
 feature, which is often untrained.
 
-**Hash collisions blur unrelated words.** With \(B\) too small, `walking` and
+**Hash collisions blur unrelated words.** With $B$ too small, `walking` and
 `talking` may share enough buckets that their vectors converge. The model does
 not report an error; it simply becomes less discriminative. *Diagnostic:*
-train with \(B\) and \(4B\), and compare the nearest-neighbour lists on a
+train with $B$ and $4B$, and compare the nearest-neighbour lists on a
 held-out set. If they change materially, the smaller table is too small for
 the corpus.
 
@@ -505,7 +505,7 @@ the same split with `ngram=1` and compare; if the bigrams add nothing on held-
 out documents, they are memorising.
 
 **The negative sampler runs out of distinct words.** Drawing without
-replacement requires \(K < V\). A tiny vocabulary with the default \(K=5\)
+replacement requires $K < V$. A tiny vocabulary with the default $K=5$
 is refused at fit time rather than silently sampling with replacement.
 *Diagnostic:* the error message names the constraint; lower `negative` or use
 a larger corpus.
@@ -547,6 +547,6 @@ still matters; fastText composes whatever tokens it is given.
   Classification*, EACL 2017. The supervised fastText classifier.
 - Mikolov, Sutskever, Chen, Corrado and Dean, *Distributed Representations of
   Words and Phrases and their Compositionality*, NeurIPS 2013. Negative
-  sampling and the \(0.75\) noise distribution.
+  sampling and the $0.75$ noise distribution.
 - Grave, Bojanowski, Gupta, Joulin and Mikolov, *Learning Word Vectors for 157
   Languages*, LREC 2018. The practical recipe at scale.

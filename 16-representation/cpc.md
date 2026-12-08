@@ -38,8 +38,8 @@ which the true future can be **recognised** among distractors.
 
 The representation is split into an encoder and a context. The encoder maps
 each frame to a latent vector, and the context summarises the frames up to time
-\(t\). A predictor maps the context to a guess for the latent at time
-\(t+k\). If the guess is close to the true future latent \(z_{t+k}\) and far
+$t$. A predictor maps the context to a guess for the latent at time
+$t+k$. If the guess is close to the true future latent $z_{t+k}$ and far
 from the latents of other sequences, the context must contain the information
 that distinguishes the true continuation from the alternatives. That is the
 information the representation is asked to keep.
@@ -60,7 +60,7 @@ state exactly, and it keeps the gradient derivation short enough to check by
 hand.
 
 Why does the loss learn anything useful? The optimal critic for InfoNCE is
-proportional to the density ratio \(p(z_{t+k}\mid c_t)/p(z_{t+k})\). A critic
+proportional to the density ratio $p(z_{t+k}\mid c_t)/p(z_{t+k})$. A critic
 that ranks the true future above the marginal must have learned which parts of
 the future are predictable from the context. The loss is a lower bound on the
 mutual information between the context and the future, so maximising it pushes
@@ -84,8 +84,8 @@ critic, not of the optimiser.
 | `infonce_cpc` | unit latent | per-step heads | every frame | scale-free | ambiguous |
 | `autoregressive_cpc` | latent | recurrent head | batch | compact | compounding |
 
-- **`cpc`** — the reference objective. Each step \(k\) has its own linear head
-  \(W_k\), and the score is an unnormalised dot product. This is the most
+- **`cpc`** — the reference objective. Each step $k$ has its own linear head
+  $W_k$, and the score is an unnormalised dot product. This is the most
   literal form of the paper and the baseline the other variants are read
   against. It is also the most sensitive to the norm of the target: a large
   latent can win a comparison it does not deserve. In the demo it reaches mean
@@ -111,7 +111,7 @@ critic, not of the optimiser.
   untrained.
 
 - **`autoregressive_cpc`** — one shared predictor
-  \(p_k=\tanh(p_{k-1}R+cS+b)\) is applied repeatedly, with each prediction fed
+  $p_k=\tanh(p_{k-1}R+cS+b)$ is applied repeatedly, with each prediction fed
   back as the state for the next one. The model has fewer parameters than the
   per-step heads and represents the multi-step prediction as a trajectory
   rather than a set of independent guesses. The cost is compounding error: a
@@ -129,8 +129,8 @@ returns `(batch, length, latent)` and `predict` returns
 
 ### Encoder, context and prediction
 
-Let a batch of sequences be \(X\in R^{B\times T\times D}\), with \(B\)
-sequences of length \(T\) and feature dimension \(D\). The encoder is applied
+Let a batch of sequences be $X\in R^{B\times T\times D}$, with $B$
+sequences of length $T$ and feature dimension $D$. The encoder is applied
 to each frame independently:
 
 $$
@@ -138,36 +138,36 @@ z_{b,t}=x_{b,t}W_e+b_e,\qquad z_{b,t}\in R^H.
 \qquad (1)$$
 
 The context is a causal convolution with a separate kernel
-\(a_j\in R^H\) for each lag \(j=0,\dots,L-1\):
+$a_j\in R^H$ for each lag $j=0,\dots,L-1$:
 
 $$
 c_{b,t}=\sum_{j=0}^{L-1}a_j\odot z_{b,t-j},
 \qquad (2)$$
 
-where \(z_{b,s}=0\) for \(s<0\), and \(\odot\) is the elementwise product. The
+where $z_{b,s}=0$ for $s<0$, and $\odot$ is the elementwise product. The
 kernel is shared across sequences and time but not across latent dimensions.
 That is the smallest model that can represent a different oscillation in each
-dimension. The initial kernel is \(a_{L-1}=1\) and all other lags zero, so the
+dimension. The initial kernel is $a_{L-1}=1$ and all other lags zero, so the
 context starts as the current frame and learns to look further back.
 
-For each offset \(k=1,\dots,K\), a linear head predicts the latent at
-\(t+k\):
+For each offset $k=1,\dots,K$, a linear head predicts the latent at
+$t+k$:
 
 $$
 p_{b,t,k}=c_{b,t}W_k+b_k,\qquad W_k\in R^{H\times H}.
 \qquad (3)$$
 
-The prediction is made from the same context for every \(k\); the heads are
+The prediction is made from the same context for every $k$; the heads are
 independent. This is the base variant. The recurrent variant replaces (3) with
 a shared nonlinear map, derived below.
 
 ### The InfoNCE objective
 
-For a fixed step \(k\), let \(i=(b,t)\) index a context and let
-\(z_{i}^{+}=z_{b,t+k}\) be its positive target. The negatives are the targets
+For a fixed step $k$, let $i=(b,t)$ index a context and let
+$z_{i}^{+}=z_{b,t+k}$ be its positive target. The negatives are the targets
 of the other sequences at the same time,
-\(\{z_{b',t+k}\}_{b'\neq b}\). The logits are dot products
-\(s_{ij}=p_i^{\top}z_j\), and the loss is the mean negative log-softmax of the
+$\{z_{b',t+k}\}_{b'\neq b}$. The logits are dot products
+$s_{ij}=p_i^{\top}z_j$, and the loss is the mean negative log-softmax of the
 positive:
 
 $$
@@ -176,8 +176,8 @@ L_k=-\frac{1}{N}\sum_{i=1}^{N}\log
 {\sum_{j=1}^{N}\exp(p_i^{\top}z_j)}.
 \qquad (4)$$
 
-Here \(N=B T'\) is the number of contexts, with \(T'=T-K-(L-1)\). The total
-objective averages the \(K\) steps. The softmax denominator is the contrast:
+Here $N=B T'$ is the number of contexts, with $T'=T-K-(L-1)$. The total
+objective averages the $K$ steps. The softmax denominator is the contrast:
 the positive has to beat every negative, not just exceed a fixed threshold.
 Write the softmax probabilities as
 
@@ -200,23 +200,23 @@ in the base variant. The target branch is what makes the representation
 discriminative; removing it turns the objective into a prediction loss with a
 fixed target space.
 
-The usual motivation is the InfoNCE bound. With \(N\) candidates and an optimal
-critic, the loss for step \(k\) satisfies
+The usual motivation is the InfoNCE bound. With $N$ candidates and an optimal
+critic, the loss for step $k$ satisfies
 
 $$
 I(z_{t+k};c_t)\ge \log N-L_k.
 \qquad (7)$$
 
-A constant critic gives \(L_k=\log N\) and a bound of zero, which is correct
+A constant critic gives $L_k=\log N$ and a bound of zero, which is correct
 because a constant critic carries no information. A perfect critic gives
-\(L_k=0\) and a bound of \(\log N\), the number of candidates it can
-distinguish. The bound is loose for small \(N\), which is why large batches and
+$L_k=0$ and a bound of $\log N$, the number of candidates it can
+distinguish. The bound is loose for small $N$, which is why large batches and
 large negative pools are useful. The derivation of the exact constant is in the
 references; the code only needs the cross-entropy and its gradient.
 
 ### Gradients through the context
 
-The context feeds every prediction at time \(t\), so the gradient with respect
+The context feeds every prediction at time $t$, so the gradient with respect
 to a context vector is the sum of the head gradients. The kernel gradient is
 the correlation between the upstream context gradient and the lagged latent:
 
@@ -225,12 +225,12 @@ $$
 =\sum_{b,t}\frac{\partial L}{\partial c_{b,t}}\odot z_{b,t-j}.
 \qquad (8)$$
 
-The same product is scattered back to \(z_{b,t-j}\) with weight \(a_j\), and
+The same product is scattered back to $z_{b,t-j}$ with weight $a_j$, and
 the encoder then receives the sum of the context path and the target path. The
 implementation stores the padded latent sequence once and slices it for each
 lag; the backward pass mirrors those slices. The boundary is the only subtle
-part: a context at \(t<L-1\) would use zero padding, so training starts at
-\(t=L-1\) and never asks the model to predict from an incomplete context.
+part: a context at $t<L-1$ would use zero padding, so training starts at
+$t=L-1$ and never asks the model to predict from an incomplete context.
 
 ### The normalised critic
 
@@ -244,7 +244,7 @@ v_j=\frac{z_j}{\lVert z_j\rVert},\qquad
 s_{ij}=\frac{u_i^{\top}v_j}{\tau},
 \qquad (9)$$
 
-where \(\tau=\exp(\lambda)\) is a learned temperature. A smaller \(\tau\)
+where $\tau=\exp(\lambda)$ is a learned temperature. A smaller $\tau$
 sharpens the softmax and makes the ranking more decisive. The gradient through
 the normalisation is the projection onto the tangent plane:
 
@@ -253,19 +253,19 @@ $$
 =\frac{g_i-u_i(g_i^{\top}u_i)}{\lVert p_i\rVert},
 \qquad (10)$$
 
-where \(g_i=\partial L/\partial u_i\). The code implements this in
+where $g_i=\partial L/\partial u_i$. The code implements this in
 `_unnormalize`. The temperature gradient follows from
-\(\partial s_{ij}/\partial\lambda=-s_{ij}\):
+$\partial s_{ij}/\partial\lambda=-s_{ij}$:
 
 $$
 \frac{\partial L}{\partial\lambda}
 =-\sum_{i,j}\frac{\partial L}{\partial s_{ij}}s_{ij}.
 \qquad (11)$$
 
-The global-pool variant replaces the \(N=B\) candidates at one time with all
-\(B T\) frames in the batch. The positive is still the frame at \(t+k\), but
+The global-pool variant replaces the $N=B$ candidates at one time with all
+$B T$ frames in the batch. The positive is still the frame at $t+k$, but
 the negatives now include other times from the same sequence. That is a harder
-task and a tighter bound, at the cost of an \(O(B^2T^2)\) logits matrix per
+task and a tighter bound, at the cost of an $O(B^2T^2)$ logits matrix per
 step. The demo's 256-candidate pool is why its top-1 accuracy is lower than the
 batch-pool variants even though its top-5 accuracy is high.
 
@@ -287,18 +287,18 @@ $$
 \left(1-p_{t,k}^2\right),
 \qquad (13)$$
 
-with \(\delta_{K+1}=0\) and \(g_k=\partial L/\partial p_{t,k}\). The parameter
+with $\delta_{K+1}=0$ and $g_k=\partial L/\partial p_{t,k}$. The parameter
 gradients are
-\(\sum_k p_{t,k-1}^{\top}\delta_k\) for \(R\),
-\(\sum_k c_t^{\top}\delta_k\) for \(S\), and \(\sum_k\delta_k\) for \(b\).
-The context receives \(\sum_k\delta_kS^{\top}\) plus the gradient of the
-initial state \(p_{t,0}=c_t\). The code's `_recurrent_backward` is exactly this
+$\sum_k p_{t,k-1}^{\top}\delta_k$ for $R$,
+$\sum_k c_t^{\top}\delta_k$ for $S$, and $\sum_k\delta_k$ for $b$.
+The context receives $\sum_k\delta_kS^{\top}$ plus the gradient of the
+initial state $p_{t,0}=c_t$. The code's `_recurrent_backward` is exactly this
 recursion, written as a loop over `reversed(range(self.steps))`.
 
 ### Discrete targets
 
 VQ-CPC replaces the continuous target by its nearest codebook vector. Let the
-codebook be \(E=\{e_1,\dots,e_C\}\subset R^H\). The encoder output is assigned
+codebook be $E=\{e_1,\dots,e_C\}\subset R^H$. The encoder output is assigned
 to
 
 $$
@@ -307,7 +307,7 @@ q_t=\mathrm{arg\,min}_{c}\lVert z_t-e_c\rVert^2,
 \hat z_t=e_{q_t}.
 \qquad (14)$$
 
-The target branch of the loss sees \(\hat z_t\), and the encoder receives the
+The target branch of the loss sees $\hat z_t$, and the encoder receives the
 straight-through gradient
 
 $$
@@ -317,7 +317,7 @@ $$
 \qquad (15)$$
 
 where the second term is the commitment loss
-\(\beta\lVert z_t-\hat z_t\rVert^2\). The codebook itself is not updated by
+$\beta\lVert z_t-\hat z_t\rVert^2$. The codebook itself is not updated by
 backpropagation. It follows an exponential moving average of the frames
 assigned to each code:
 
@@ -337,7 +337,7 @@ farthest point.
 
 ### Measuring accuracy
 
-For step \(k\), the top-1 accuracy is the fraction of contexts whose true
+For step $k$, the top-1 accuracy is the fraction of contexts whose true
 future is the nearest candidate under the model's score:
 
 $$
@@ -347,8 +347,8 @@ p_{b,t,k}^{\top}z_{b',t+k}=b\right].
 \qquad (17)$$
 
 The normalised variant uses cosine similarity and the global pool, so its
-candidate set is larger and its chance level is \(1/(BT)\) rather than
-\(1/B\). The demo reports per-step accuracy, the mean, and the untrained and
+candidate set is larger and its chance level is $1/(BT)$ rather than
+$1/B$. The demo reports per-step accuracy, the mean, and the untrained and
 context-free baselines. It also reports top-5 for the global pool, because
 top-1 over 256 candidates understates how often the correct future is near the
 top.
@@ -537,8 +537,8 @@ The recurrent predictor needs a backward loop, not a single matrix product.
 direct loss gradient with the future one. The `1 - states[step + 1] ** 2` is the
 tanh derivative at the state produced by this step. `dR` uses the previous
 state, `dS` uses the context, and the final `dcontext += dstate` handles the
-initial condition \(p_0=c\). The loop runs backwards because the state at step
-\(k\) depends on the state at step \(k-1\).
+initial condition $p_0=c$. The loop runs backwards because the state at step
+$k$ depends on the state at step $k-1$.
 
 ### The global pool
 
@@ -587,7 +587,7 @@ The discrete branch is small.
 ```
 
 `_sqdist` computes squared Euclidean distances by the expansion
-\(\lVert z\rVert^2+\lVert e\rVert^2-2z^{\top}e\), which is cheaper than
+$\lVert z\rVert^2+\lVert e\rVert^2-2z^{\top}e$, which is cheaper than
 materialising the difference for every pair. The codebook update is an EMA over
 the assigned frames.
 
@@ -655,27 +655,27 @@ of every parameter array against central differences.
 
 ## Complexity
 
-Let \(B\) be the batch size, \(T\) the sequence length, \(D\) the input
-dimension, \(H\) the latent dimension, \(L\) the context length, \(K\) the
-number of prediction steps, and \(C\) the codebook size. One full-batch epoch
-costs \(O(BTDH)\) for the encoder, \(O(BTLH)\) for the context, and
-\(O(BTKH^2)\) for the heads. The batch InfoNCE adds \(O(B^2TKH)\) for the
+Let $B$ be the batch size, $T$ the sequence length, $D$ the input
+dimension, $H$ the latent dimension, $L$ the context length, $K$ the
+number of prediction steps, and $C$ the codebook size. One full-batch epoch
+costs $O(BTDH)$ for the encoder, $O(BTLH)$ for the context, and
+$O(BTKH^2)$ for the heads. The batch InfoNCE adds $O(B^2TKH)$ for the
 logits and their gradients. The total is
-\(O(BT(DH+LH+KH^2)+B^2TKH)\), which is linear in the batch for fixed \(H\)
+$O(BT(DH+LH+KH^2)+B^2TKH)$, which is linear in the batch for fixed $H$
 except for the contrastive term.
 
-The global-pool variant is the expensive branch: for each of \(K\) steps it
-compares \(BT\) contexts with \(BT\) candidates, so the logits cost
-\(O(KB^2T^2H)\). That is quadratic in both batch and length. The demo's
-\(B=16\), \(T=16\), \(H=8\), \(K=4\) gives about two million multiply-adds per
+The global-pool variant is the expensive branch: for each of $K$ steps it
+compares $BT$ contexts with $BT$ candidates, so the logits cost
+$O(KB^2T^2H)$. That is quadratic in both batch and length. The demo's
+$B=16$, $T=16$, $H=8$, $K=4$ gives about two million multiply-adds per
 epoch, which is small, but a production run would use a queue or a sampled
 negative pool rather than the full batch.
 
-The recurrent predictor costs \(O(BTKH^2)\) for the forward pass and the same
-for the backward pass, with \(O(BTH)\) memory for the cached states. VQ-CPC
-adds \(O(BTCH)\) for the nearest-code search and \(O(BT H+CH)\) for the EMA
-update. Memory for the base variant is \(O(BTH+B^2T)\) per step; the global
-variant needs \(O(B^2T^2)\) for its logits, which is the reason it is the first
+The recurrent predictor costs $O(BTKH^2)$ for the forward pass and the same
+for the backward pass, with $O(BTH)$ memory for the cached states. VQ-CPC
+adds $O(BTCH)$ for the nearest-code search and $O(BT H+CH)$ for the EMA
+update. Memory for the base variant is $O(BTH+B^2T)$ per step; the global
+variant needs $O(B^2T^2)$ for its logits, which is the reason it is the first
 thing to batch or sample when the sequences get long.
 
 The demo's operation counts are 16 training and 16 test sequences, length 16,
@@ -686,7 +686,7 @@ exact wall-clock time is machine-dependent and is not part of the contract.
 ## Failure modes
 
 1. **The dot product rewards norm, not direction.** An unnormalised critic
-   compares \(p^{\top}z\), so a large-norm target can beat a closer small-norm
+   compares $p^{\top}z$, so a large-norm target can beat a closer small-norm
    one. In an earlier version of the demo, amplitudes varied by \pm30% and the
    base accuracy fell from 0.99 to 0.43 even though the prediction error was
    tiny. Diagnose by comparing the dot-product ranking with a cosine ranking;
@@ -709,7 +709,7 @@ exact wall-clock time is machine-dependent and is not part of the contract.
 
 4. **VQ codebooks collapse.** If the codebook starts too small, a few codes
    absorb every frame, the target loses information, and the loss stalls near
-   \(\log B\). The demo initialises the codebook from encoded training frames;
+   $\log B$. The demo initialises the codebook from encoded training frames;
    monitor the number of used codes and the perplexity. A commitment term,
    EMA decay and periodic reseeding of empty codes are the usual remedies.
 
@@ -729,7 +729,7 @@ exact wall-clock time is machine-dependent and is not part of the contract.
 7. **The context is too short for the dynamics.** A three-frame kernel cannot
    see a slow oscillation, and a one-step predictor cannot learn a long
    dependency. The context length and the number of steps are the two capacity
-   knobs. Plot accuracy against \(k\): a sharp drop at the first step that the
+   knobs. Plot accuracy against $k$: a sharp drop at the first step that the
    context cannot see is the signature.
 
 8. **No stop-gradient can collapse the representation.** When the same encoder

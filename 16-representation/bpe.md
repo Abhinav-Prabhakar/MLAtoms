@@ -89,19 +89,19 @@ word-level variants split on whitespace and mark the end of each word with
 ### Setup
 
 Let the training corpus be a sequence of whitespace words with frequencies
-\(f(w)\), and let \(s(w)\) be the symbol sequence for word \(w\). For the
+$f(w)$, and let $s(w)$ be the symbol sequence for word $w$. For the
 word-level variants,
 
 $$
 s(w) = (w_1, w_2, \ldots, w_L, \mathrm{END}),
 \qquad (1)$$
 
-where each \(w_i\) is one character and \(\mathrm{END}\) is the atomic marker
+where each $w_i$ is one character and $\mathrm{END}$ is the atomic marker
 `</w>`. The marker keeps word boundaries in the vocabulary: the token
 `low</w>` is a complete word, while `low` is a prefix that can continue into
 `lower`.
 
-The count of an adjacent pair \((a,b)\) is the number of times it occurs,
+The count of an adjacent pair $(a,b)$ is the number of times it occurs,
 weighted by word frequency:
 
 $$
@@ -124,14 +124,14 @@ $$
 
 with ties broken by the lexicographically smallest pair so the result is
 reproducible. Every occurrence of that pair in every word is replaced by the
-new symbol \(ab\), and the merged token is added to the vocabulary. After
-\(M\) merges,
+new symbol $ab$, and the merged token is added to the vocabulary. After
+$M$ merges,
 
 $$
 \lvert V \rvert = \lvert V_0 \rvert + M,
 \qquad (4)$$
 
-where \(V_0\) contains every character, the end marker, and `<unk>`. The demo
+where $V_0$ contains every character, the end marker, and `<unk>`. The demo
 starts with ten symbols and reaches twenty after ten merges.
 
 The first merge is `w+e`, so `we` becomes a token. The second merge is `l+o`,
@@ -160,7 +160,7 @@ $$
 = \frac{c(a,b)}{c(a)\,c(b)},
 \qquad (6)$$
 
-where \(c(a)\) and \(c(b)\) are the weighted symbol counts. Dividing by the
+where $c(a)$ and $c(b)$ are the weighted symbol counts. Dividing by the
 parts' frequencies stops a merge from winning merely because both symbols are
 common. A pair of rare symbols that always occur together receives a high
 score, which is exactly the evidence that they form a unit.
@@ -171,7 +171,7 @@ $$
 \frac{2}{2\cdot 2} = 0.5,
 \qquad (7)$$
 
-while `w+e` scores \(4/(6\cdot 5)=0.133\). WordPiece therefore merges `st`
+while `w+e` scores $4/(6\cdot 5)=0.133$. WordPiece therefore merges `st`
 first, even though BPE merges `we` first. That single comparison is the
 cleanest demonstration of the difference between the two criteria.
 
@@ -183,7 +183,7 @@ Viterbi.
 
 ### Unigram
 
-The unigram model treats a segmentation \(t_1,\dots,t_K\) of a word as
+The unigram model treats a segmentation $t_1,\dots,t_K$ of a word as
 independent tokens:
 
 $$
@@ -198,25 +198,25 @@ candidate's count is its weighted occurrence count, and its probability is the
 count divided by the total.
 
 The best segmentation of a symbol sequence is found by dynamic programming.
-Let \(V[i]\) be the best log probability of the prefix of length \(i\). Then
+Let $V[i]$ be the best log probability of the prefix of length $i$. Then
 
 $$
 V[i] = \max_{t\,:\,t \text{ matches ending at } i}
 \left(V[i-\lvert t\rvert] + \log p(t)\right),
 \qquad (9)$$
 
-with \(V[0]=0\). The demo's `lowest` is segmented as `low` + `est</w>`, with
-total log probability \(-5.8655\). The character-by-character segmentation
-scores \(-17.6875\), so the learned pieces are doing real work.
+with $V[0]=0$. The demo's `lowest` is segmented as `low` + `est</w>`, with
+total log probability $-5.8655$. The character-by-character segmentation
+scores $-17.6875$, so the learned pieces are doing real work.
 
-Pruning removes tokens one at a time. For a vocabulary \(V\) and corpus
-likelihood \(\mathcal{L}(V)\), the cost of deleting token \(t\) is
+Pruning removes tokens one at a time. For a vocabulary $V$ and corpus
+likelihood $\mathcal{L}(V)$, the cost of deleting token $t$ is
 
 $$
 \Delta(t) = \mathcal{L}(V) - \mathcal{L}(V \setminus \{t\}),
 \qquad (10)$$
 
-and the token with the smallest \(\Delta(t)\) is deleted. Single symbols are
+and the token with the smallest $\Delta(t)$ is deleted. Single symbols are
 protected, because a vocabulary that cannot spell an unseen word has no
 fallback. The demo prunes to fifteen real tokens plus `<unk>`, for sixteen ids.
 
@@ -268,19 +268,19 @@ outside the model, only bytes that may be less familiar.
 ### Compression
 
 The practical quantity is tokens per word or characters per token. If a corpus
-has \(W\) words and encodes to \(T\) tokens, then
+has $W$ words and encodes to $T$ tokens, then
 
 $$
 C = \frac{T}{W}
 \qquad (13)$$
 
 is the average number of tokens per word. Lower is cheaper for the model's
-context window and for attention, but a very low \(C\) usually means a large
+context window and for attention, but a very low $C$ usually means a large
 vocabulary and many rare tokens. The demo's BPE model encodes `low` as one
 piece and `lowest` as two, while `lower` and `lowest` share the prefix token
 `lowe`; frequent words are cheap and related words share material.
 
-The merge table also gives an upper bound on encoding cost: at most \(M\)
+The merge table also gives an upper bound on encoding cost: at most $M$
 passes over the symbol sequence, each pass linear in its length. A production
 implementation replaces the replay with a priority queue over adjacent pairs
 and a rank per merge, which brings encoding close to linear in the number of
@@ -606,10 +606,10 @@ match at each position:
         return ids
 ```
 
-The BPE loop is \(O(M L)\) per word because every merge scans the whole word.
-The WordPiece loop is \(O(L^2)\) in the worst case because it tries every
+The BPE loop is $O(M L)$ per word because every merge scans the whole word.
+The WordPiece loop is $O(L^2)$ in the worst case because it tries every
 remaining length at every position; with a maximum piece length it becomes
-\(O(L P)\). Both are fine for a demo and both are replaced by trie- or
+$O(L P)$. Both are fine for a demo and both are replaced by trie- or
 rank-based encoders in production.
 
 The end marker is part of the symbol list in both cases, so a token such as
@@ -728,30 +728,30 @@ and the script ends with `bpe demo passed`.
 
 ## Complexity
 
-Let \(T\) be the number of symbols in the training corpus, \(M\) the number of
-merges, \(V\) the final vocabulary size, \(L\) the length of a word in symbols,
-and \(P\) the maximum piece length.
+Let $T$ be the number of symbols in the training corpus, $M$ the number of
+merges, $V$ the final vocabulary size, $L$ the length of a word in symbols,
+and $P$ the maximum piece length.
 
 | Variant | Training | Encoding a word | Memory |
 |:--|:--|:--|:--|
-| `bpe` | \(O(MT)\) | \(O(ML)\) | \(O(V + T)\) |
-| `wordpiece` | \(O(M(T+V))\) | \(O(L^2)\) | \(O(V + T)\) |
-| `unigram` | \(O(V^2 T P)\) | \(O(LP)\) | \(O(V + T)\) |
-| `sentencepiece` | \(O(MT)\) | \(O(ML)\) | \(O(V + T)\) |
-| `byte_level` | \(O(MT)\) | \(O(ML)\) | \(O(V + T)\) |
-| `merges` | \(O(MT)\) | \(O(ML)\) | \(O(V + T)\) |
+| `bpe` | $O(MT)$ | $O(ML)$ | $O(V + T)$ |
+| `wordpiece` | $O(M(T+V))$ | $O(L^2)$ | $O(V + T)$ |
+| `unigram` | $O(V^2 T P)$ | $O(LP)$ | $O(V + T)$ |
+| `sentencepiece` | $O(MT)$ | $O(ML)$ | $O(V + T)$ |
+| `byte_level` | $O(MT)$ | $O(ML)$ | $O(V + T)$ |
+| `merges` | $O(MT)$ | $O(ML)$ | $O(V + T)$ |
 
-The BPE loops rescan the corpus after every merge, which is the \(O(MT)\) term.
-WordPiece adds the symbol counts, hence the extra \(V\). Unigram's seed is
-linear in the corpus times \(P\), but pruning is expensive: each deletion tries
-every candidate and runs Viterbi over the corpus, giving the quadratic-in-\(V\)
+The BPE loops rescan the corpus after every merge, which is the $O(MT)$ term.
+WordPiece adds the symbol counts, hence the extra $V$. Unigram's seed is
+linear in the corpus times $P$, but pruning is expensive: each deletion tries
+every candidate and runs Viterbi over the corpus, giving the quadratic-in-$V$
 term. The demo is small enough that this is invisible; a production unigram
 trainer uses suffix arrays, expected counts and a much cheaper pruning step.
 
-Encoding cost is listed per word. BPE replays every merge, so it is \(O(ML)\).
+Encoding cost is listed per word. BPE replays every merge, so it is $O(ML)$.
 WordPiece's greedy longest match scans every remaining length at each position,
-so it is \(O(L^2)\); a bounded piece length would make it \(O(LP)\). Unigram's
-Viterbi is \(O(LP)\). A byte-level model has larger \(L\) for the same
+so it is $O(L^2)$; a bounded piece length would make it $O(LP)$. Unigram's
+Viterbi is $O(LP)$. A byte-level model has larger $L$ for the same
 text because each non-ASCII character is several bytes, but its merges reduce
 the output sequence.
 
@@ -761,8 +761,8 @@ larger than a packed integer array. That is acceptable for the demo and wrong
 for a corpus of billions of tokens; the atom is about the algorithms, not the
 storage format.
 
-The `merges` variant has no fixed \(V\), but its loop still stops after at most
-\(T\) merges because every merge reduces the symbol count by at least one.
+The `merges` variant has no fixed $V$, but its loop still stops after at most
+$T$ merges because every merge reduces the symbol count by at least one.
 In practice it stops much earlier, when no pair repeats.
 
 ## Failure modes
@@ -790,7 +790,7 @@ produce very different vocabularies. The diagnostic is to compare two runs with
 different vocabulary sizes on the same downstream task; if the ranking flips,
 the tokenizer is part of the variance.
 
-**WordPiece's ratio favours rare pairs.** The denominator \(c(a)c(b)\) can make
+**WordPiece's ratio favours rare pairs.** The denominator $c(a)c(b)$ can make
 a pair of rare symbols look important even when it occurs only twice. On a
 small corpus this produces unstable merges: a pair that co-occurs once can win
 and create a token that is never selected again. The diagnostic is the

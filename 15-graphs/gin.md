@@ -49,14 +49,14 @@ neighbour's state, and the only real choice is the aggregator.
 Sum, mean, and max are all permutation-invariant, so all three are legal
 aggregators. They differ in what they forget. Max forgets how many neighbours
 share the largest value. Mean forgets how many neighbours there are at all:
-one neighbour with feature \(a\) and five neighbours with feature \(a\) give
+one neighbour with feature $a$ and five neighbours with feature $a$ give
 the same mean. Sum remembers both the value and the count. For a task where
 the answer depends on the size of a neighbourhood — how many leaves a star
 has, how many atoms of a given type a molecule contains — sum is the only one
 of the three that can work.
 
 The update has a second job: it must not confuse the node's own state with a
-neighbour's state. Multiplying the centre by \(1+\epsilon\) gives the model a
+neighbour's state. Multiplying the centre by $1+\epsilon$ gives the model a
 learnable weight for the centre relative to the sum of the neighbours. The
 original GIN uses a fixed scalar; here it is a parameter, initialised at zero.
 
@@ -68,10 +68,10 @@ a star with two leaves from a star with four.
 ## Variants
 
 - **`gin`** — sum aggregation over the open neighbourhood,
-  \(\phi(z)=W_2\,\mathrm{ReLU}(W_1z+b_1)+b_2\), one learnable
-  \(\epsilon^{(l)}\) per layer, and a sum readout.
+  $\phi(z)=W_2\,\mathrm{ReLU}(W_1z+b_1)+b_2$, one learnable
+  $\epsilon^{(l)}$ per layer, and a sum readout.
 - **`sum_agg`** — the same sum aggregation with a single linear update
-  \(h'=\mathrm{ReLU}(W_s h + W_n\,\mathrm{sum})\). No epsilon, no second
+  $h'=\mathrm{ReLU}(W_s h + W_n\,\mathrm{sum})$. No epsilon, no second
   linear layer. It isolates how much of the result comes from the sum alone.
 - **`mean_agg`** — mean aggregation and a mean readout. Every node of a star
   gets the same embedding regardless of the number of leaves, so the model
@@ -83,15 +83,15 @@ a star with two leaves from a star with four.
   real data.
 
 All four share the same graph contract: a graph is a `(n, edges, features)`
-triple, edges are integer pairs in \([0,n)\), self-loops and duplicate edges
+triple, edges are integer pairs in $[0,n)$, self-loops and duplicate edges
 are rejected, and every graph in a dataset has the same feature width.
 
 ## Derivation
 
 ### The layer
 
-Write \(h_v^{(l)}\in R^{d_l}\) for the state of node \(v\) at layer \(l\),
-with \(d_0\) the input feature width. One GIN layer is
+Write $h_v^{(l)}\in R^{d_l}$ for the state of node $v$ at layer $l$,
+with $d_0$ the input feature width. One GIN layer is
 
 $$
 h_v^{(l+1)}
@@ -99,7 +99,7 @@ h_v^{(l+1)}
 + \sum_{u\in\mathcal{N}(v)} h_u^{(l)}\right)
 \qquad (1)$$
 
-where \(\mathcal{N}(v)\) is the open neighbourhood and \(\phi^{(l)}\) is a
+where $\mathcal{N}(v)$ is the open neighbourhood and $\phi^{(l)}$ is a
 two-layer perceptron applied to every node independently:
 
 $$
@@ -107,7 +107,7 @@ $$
 = W_2^{(l)}\,\mathrm{ReLU}\!\left(W_1^{(l)}z+b_1^{(l)}\right)+b_2^{(l)}.
 \qquad (2)$$
 
-The inner sum is the aggregation; \((1+\epsilon)h_v\) is the self term. It is
+The inner sum is the aggregation; $(1+\epsilon)h_v$ is the self term. It is
 convenient to name the pre-MLP vector
 
 $$
@@ -117,10 +117,10 @@ s_v^{(l)}
 \qquad (3)$$
 
 The input projection is a linear map
-\(h_v^{(0)}=W_{\mathrm{in}}x_v+b_{\mathrm{in}}\) from the feature width to the
+$h_v^{(0)}=W_{\mathrm{in}}x_v+b_{\mathrm{in}}$ from the feature width to the
 hidden width.
 
-The sum is over the open neighbourhood, so an isolated node has \(s_v=(1+\epsilon)h_v\).
+The sum is over the open neighbourhood, so an isolated node has $s_v=(1+\epsilon)h_v$.
 That is not a special case in the code: the neighbour list is empty and the
 aggregation returns a zero vector.
 
@@ -131,7 +131,7 @@ and a permutation-invariant aggregator is a function on multisets. An
 aggregator is **injective** if two different multisets never receive the same
 output.
 
-The mean is not injective. For any values \(a,b\),
+The mean is not injective. For any values $a,b$,
 
 $$
 \mathrm{mean}\{a,a,b\}
@@ -148,10 +148,10 @@ $$
 \qquad (5)$$
 
 This is the whole argument in one line, and it is what the star-counting demo
-measures. A star with \(k\) leaves gives the centre \(k\) copies of the leaf
-feature; the mean sees one copy, the sum sees \(k\).
+measures. A star with $k$ leaves gives the centre $k$ copies of the leaf
+feature; the mean sees one copy, the sum sees $k$.
 
-The sum is not injective on arbitrary real vectors: \(\{1,3\}\) and \(\{2,2\}\)
+The sum is not injective on arbitrary real vectors: $\{1,3\}$ and $\{2,2\}$
 both sum to four. The GIN theorem is an existence statement. If the node
 features come from a countable universe, there is an injective map into a
 sufficiently wide vector space, and a multilayer perceptron can approximate
@@ -162,7 +162,7 @@ practice and is taken up again under failure modes.
 ### The 1-WL ceiling
 
 One-dimensional Weisfeiler–Leman colour refinement starts with a colour
-\(c_v^{(0)}\) for every node, usually the node label or the degree. At each
+$c_v^{(0)}$ for every node, usually the node label or the degree. At each
 round every node hashes its own colour together with the multiset of its
 neighbours' colours:
 
@@ -190,7 +190,7 @@ H_{G_1}^{(t)}=H_{G_2}^{(t)}
 \text{ for all } t.
 \qquad (8)$$
 
-The GIN layer is a differentiable copy of (6). Suppose after layer \(l\) the
+The GIN layer is a differentiable copy of (6). Suppose after layer $l$ the
 node states separate exactly the WL colours:
 
 $$
@@ -200,7 +200,7 @@ c_v^{(l)}=c_u^{(l)}.
 \qquad (9)$$
 
 Then the multiset of neighbour states is determined by the multiset of
-neighbour colours. If the sum separates distinct multisets and \(\phi\) is
+neighbour colours. If the sum separates distinct multisets and $\phi$ is
 injective, the new state separates exactly the pairs
 
 $$
@@ -220,7 +220,7 @@ $$
 \qquad (11)$$
 
 The theorem has two practical consequences. A GIN cannot distinguish two
-\(k\)-regular graphs that share the same node features, because 1-WL
+$k$-regular graphs that share the same node features, because 1-WL
 assigns
 every node the same colour from the first round. It also cannot count triangles,
 because the triangle count is not a function of the rooted subtree that 1-WL
@@ -229,16 +229,16 @@ disjoint triangles.
 
 ### Epsilon
 
-The scalar \(\epsilon^{(l)}\) weights the centre relative to the sum. With
-\(\epsilon=0\) the centre and every neighbour have coefficient one; with
-\(\epsilon>0\) the centre dominates; with \(\epsilon\to-1\) the centre
+The scalar $\epsilon^{(l)}$ weights the centre relative to the sum. With
+$\epsilon=0$ the centre and every neighbour have coefficient one; with
+$\epsilon>0$ the centre dominates; with $\epsilon\to-1$ the centre
 disappears and the layer becomes a pure neighbourhood average (up to scale).
-The original paper uses a fixed \(\epsilon\), shows that the choice does not
+The original paper uses a fixed $\epsilon$, shows that the choice does not
 change the 1-WL power for graph-level tasks, and reports slightly better fits
 with a learnable value. The implementation follows that: one scalar per
 layer, initialised at zero, updated by Adam when `learn_epsilon` is true.
 
-The gradient is short because \(s_v\) is linear in \(\epsilon\):
+The gradient is short because $s_v$ is linear in $\epsilon$:
 
 $$
 \frac{\partial \mathcal{L}}{\partial \epsilon^{(l)}}
@@ -251,7 +251,7 @@ h_v^{(l)}
 
 ### Readout, classifier, and loss
 
-After \(L\) layers, the node states are pooled into a graph vector. The sum
+After $L$ layers, the node states are pooled into a graph vector. The sum
 readout is
 
 $$
@@ -265,13 +265,13 @@ h_G=\frac{1}{n}\sum_{v\in V} h_v^{(L)}.
 \qquad (14)$$
 
 A linear softmax head maps the graph vector to class logits
-\(z=W_{\mathrm{out}}h_G+b_{\mathrm{out}}\), with
+$z=W_{\mathrm{out}}h_G+b_{\mathrm{out}}$, with
 
 $$
 p_k=\frac{\exp(z_k)}{\sum_{j=1}^{K}\exp(z_j)}.
 \qquad (15)$$
 
-For a dataset of \(G\) graphs with labels \(y_g\), the loss is the mean
+For a dataset of $G$ graphs with labels $y_g$, the loss is the mean
 cross-entropy
 
 $$
@@ -281,8 +281,8 @@ $$
 
 ### Backward pass
 
-Write \(a_{1,v}=W_1s_v+b_1\) for the pre-activation of the first linear
-layer and \(d_v=\partial\mathcal{L}/\partial a_{1,v}\) for its gradient
+Write $a_{1,v}=W_1s_v+b_1$ for the pre-activation of the first linear
+layer and $d_v=\partial\mathcal{L}/\partial a_{1,v}$ for its gradient
 after the ReLU. The parameter gradients are the usual matrix products summed
 over nodes:
 
@@ -297,7 +297,7 @@ $$
 
 The gradient that flows back to the previous layer has two parts: the direct
 path through the centre and the scattered path through every neighbour that
-summed \(h_v\):
+summed $h_v$:
 
 $$
 \frac{\partial \mathcal{L}}{\partial h_v^{(l)}}
@@ -306,14 +306,14 @@ $$
 \frac{\partial \mathcal{L}}{\partial s_u^{(l)}}.
 \qquad (18)$$
 
-In code, the second term is a loop over the edges: for every node \(v\), add
-\(\partial\mathcal{L}/\partial s_v\) to the gradient of each neighbour. The
+In code, the second term is a loop over the edges: for every node $v$, add
+$\partial\mathcal{L}/\partial s_v$ to the gradient of each neighbour. The
 loop visits each undirected edge once from each end, which is exactly the
-sum over \(u\in\mathcal{N}(v)\).
+sum over $u\in\mathcal{N}(v)$.
 
 The linear variants follow the same pattern. With
-\(a_v=W_sh_v+W_n\,\mathrm{agg}_v+b\) and
-\(\mathrm{agg}_v=\frac{1}{n_v}\sum_{u\in\mathcal{N}(v)}h_u\),
+$a_v=W_sh_v+W_n\,\mathrm{agg}_v+b$ and
+$\mathrm{agg}_v=\frac{1}{n_v}\sum_{u\in\mathcal{N}(v)}h_u$,
 
 $$
 \frac{\partial \mathcal{L}}{\partial h_v}
@@ -322,9 +322,9 @@ $$
 \frac{1}{n_u}W_n^{\top}\frac{\partial \mathcal{L}}{\partial a_u}.
 \qquad (19)$$
 
-The factor \(1/n_u\) is present only for the mean variant. The code groups the
-scatter by the source node: for node \(v\), it adds
-\(W_n^{\top}\partial\mathcal{L}/\partial a_v\) divided by \(n_v\) to every
+The factor $1/n_u$ is present only for the mean variant. The code groups the
+scatter by the source node: for node $v$, it adds
+$W_n^{\top}\partial\mathcal{L}/\partial a_v$ divided by $n_v$ to every
 neighbour, which is the same set of terms.
 
 ### Adam
@@ -346,8 +346,8 @@ $$
 \qquad (21)$$
 
 The biases and the epsilon scalars are not decayed. The defaults are
-\(\beta_1=0.9\), \(\beta_2=0.999\), \(\delta=10^{-8}\), learning rate
-\(0.05\), and weight decay \(5\times10^{-4}\).
+$\beta_1=0.9$, $\beta_2=0.999$, $\delta=10^{-8}$, learning rate
+$0.05$, and weight decay $5\times10^{-4}$.
 
 ## Code walkthrough
 
@@ -388,8 +388,8 @@ def _check_graph(graph) -> tuple:
     return n, e, x
 ```
 
-Duplicate detection uses a set of sorted endpoint pairs, so \((0,1)\) and
-\((1,0)\) count as the same edge. Rejecting rather than merging is deliberate:
+Duplicate detection uses a set of sorted endpoint pairs, so $(0,1)$ and
+$(1,0)$ count as the same edge. Rejecting rather than merging is deliberate:
 a multigraph with parallel edges is a different object, and silently summing
 the duplicates would change the degree. `_check_graphs` applies the same
 contract to a list and adds the requirement that every graph share a feature
@@ -409,7 +409,7 @@ def _nbrs(n: int, edges: np.ndarray) -> list:
 ```
 
 No self-loops means the node itself never appears, which is the GIN
-convention: the self term is the separate \((1+\epsilon)h_v\), not a diagonal
+convention: the self term is the separate $(1+\epsilon)h_v$, not a diagonal
 entry in the adjacency.
 
 ### Sum and mean aggregation
@@ -467,7 +467,7 @@ the number of classes:
         self.params["b_out"] = np.zeros(self.n_classes)
 ```
 
-The scale is He-style: standard deviation \(1/\sqrt{\text{fan-in}}\). The
+The scale is He-style: standard deviation $1/\sqrt{\text{fan-in}}$. The
 biases start at zero. `epsilon` is stored as a zero-dimensional array so that
 `fit` can update it in place with the same code path as a matrix. When
 `learn_epsilon` is false the key is absent, and the forward pass falls back to
@@ -572,9 +572,9 @@ in addition to the features; this is redundant for 1-WL, since the first
 neighbour multiset already reveals the count, but it makes the first round
 informative even when the feature vectors are constant.
 
-The price of storing the full history is size. A signature at depth \(L\)
-contains the whole unrolled subtree of radius \(L\), which can grow
-exponentially with \(L\) on a regular graph. The compressed WL algorithm
+The price of storing the full history is size. A signature at depth $L$
+contains the whole unrolled subtree of radius $L$, which can grow
+exponentially with $L$ on a regular graph. The compressed WL algorithm
 replaces each signature by an integer label and runs in linear time per
 round. The atom uses the history because the demo needs to compare exact
 signatures and because two layers on small graphs are cheap.
@@ -629,7 +629,7 @@ zero-dimensional array, so its gradient is accumulated with `+=` on a scalar
 target.
 
 The scatter loop is deliberately explicit. `dcombined[v]` is the gradient of
-node \(v\)'s combined vector; every neighbour \(u\) received that vector in
+node $v$'s combined vector; every neighbour $u$ received that vector in
 its sum, so the same gradient is added to `dh_prev[u]`. With a symmetric
 neighbour list, each edge is visited from both endpoints.
 
@@ -657,7 +657,7 @@ block:
 
 The ReLU derivative is applied once, to the pre-activation, before any of the
 weight gradients are formed. The mean branch divides each source gradient by
-the source's degree before scattering, which is the \(1/n_u\) factor in (19).
+the source's degree before scattering, which is the $1/n_u$ factor in (19).
 
 ### Training
 
@@ -736,9 +736,9 @@ its mean is one:
 ```
 
 The second block pins the full GIN update to a closed form. With one hidden
-unit, all weights equal to one, zero biases, and \(\epsilon=0\), the layer
-computes \(h_v'=(1+\deg(v))\cdot 1\). Summing over the star gives
-\((1+k)+2k=3k+1\):
+unit, all weights equal to one, zero biases, and $\epsilon=0$, the layer
+computes $h_v'=(1+\deg(v))\cdot 1$. Summing over the star gives
+$(1+k)+2k=3k+1$:
 
 ```text
 == GIN update closed form ==
@@ -748,7 +748,7 @@ computes \(h_v'=(1+\deg(v))\cdot 1\). Summing over the star gives
 
 The third block removes the MLP and keeps only the linear aggregation. With
 `W_s = 0` and `W_n = 1`, the pooled value is the sum of the neighbour counts:
-the centre sees \(k\) and each leaf sees one, so the total is \(2k\). The mean
+the centre sees $k$ and each leaf sees one, so the total is $2k$. The mean
 variant divides each node's aggregate by its degree first and then averages
 the node states, so every node sees one and the pooled value is one:
 
@@ -772,7 +772,7 @@ differ:
 ```
 
 The fifth block checks every analytic gradient against a central difference
-with step \(10^{-6}\). The graphs are a four-node path with two-dimensional
+with step $10^{-6}$. The graphs are a four-node path with two-dimensional
 features, a triangle, and a four-leaf star; the labels are two classes. The
 loop perturbs each parameter entry, evaluates the loss on both sides, and
 restores the original value. It covers every tensor, including the epsilon
@@ -834,50 +834,50 @@ and the script ends with `gin demo passed`.
 
 ## Complexity
 
-Let \(n\) be the number of nodes, \(m\) the number of undirected edges, \(d\)
-the input feature width, \(h\) the hidden width, \(L\) the number of layers,
-\(K\) the number of classes, and \(G\) the number of graphs.
+Let $n$ be the number of nodes, $m$ the number of undirected edges, $d$
+the input feature width, $h$ the hidden width, $L$ the number of layers,
+$K$ the number of classes, and $G$ the number of graphs.
 
 | Stage | Time per graph | Memory |
 |:--|:--|:--|
-| Input projection | \(O(ndh)\) | \(O(nh)\) |
-| Aggregation, one layer | \(O(mh)\) | \(O(nh)\) |
-| MLP update, one layer | \(O(nh^2)\) | \(O(nh)\) |
-| Readout | \(O(nh)\) | \(O(h)\) |
-| Classifier | \(O(Kh)\) | \(O(K)\) |
-| Backward, one layer | \(O(nh^2+mh)\) | \(O(nh)\) |
-| WL signature, one layer | \(O(\sum_v \lvert S_L(v)\rvert)\) | \(O(n)\) colours |
+| Input projection | $O(ndh)$ | $O(nh)$ |
+| Aggregation, one layer | $O(mh)$ | $O(nh)$ |
+| MLP update, one layer | $O(nh^2)$ | $O(nh)$ |
+| Readout | $O(nh)$ | $O(h)$ |
+| Classifier | $O(Kh)$ | $O(K)$ |
+| Backward, one layer | $O(nh^2+mh)$ | $O(nh)$ |
+| WL signature, one layer | $O(\sum_v \lvert S_L(v)\rvert)$ | $O(n)$ colours |
 
-The forward cost per graph is \(O(ndh+L(nh^2+mh)+nh+Kh)\). The backward pass
-has the same leading term, so one epoch over \(G\) graphs costs
-\(O(G\,(ndh+L(nh^2+mh)))\). The aggregation is linear in the edges because
+The forward cost per graph is $O(ndh+L(nh^2+mh)+nh+Kh)$. The backward pass
+has the same leading term, so one epoch over $G$ graphs costs
+$O(G\,(ndh+L(nh^2+mh)))$. The aggregation is linear in the edges because
 each edge contributes one vector addition; the quadratic term comes from the
-\(h\times h\) matrices and is independent of the graph structure.
+$h\times h$ matrices and is independent of the graph structure.
 
 The memory column is the peak for the stage. Training stores the caches for
 every layer: previous state, aggregate, combined vector, pre-activation, and
-ReLU output, so the per-graph activation memory is \(O(Lnh)\). The parameters
-are \(O(Lh^2+dh+Kh)\), independent of the graph size.
+ReLU output, so the per-graph activation memory is $O(Lnh)$. The parameters
+are $O(Lh^2+dh+Kh)$, independent of the graph size.
 
 The WL row is different in kind. The implementation stores the unrolled
-subtree \(S_L(v)\) at every node, whose size is bounded by the number of nodes within
-distance \(L\), and can be exponential in \(L\) on a regular tree. The
+subtree $S_L(v)$ at every node, whose size is bounded by the number of nodes within
+distance $L$, and can be exponential in $L$ on a regular tree. The
 compressed algorithm, which replaces each signature by an integer and hashes
-the multiset, is \(O((n+m)L)\). At the two layers used here the constant is
+the multiset, is $O((n+m)L)$. At the two layers used here the constant is
 small, but a production WL baseline should use the compressed form. Because
 the vocabulary is shared across the dataset, the histogram width is the
 number of distinct colours in the training set plus one unknown bucket, not a
-function of \(n\).
+function of $n$.
 
 ## Failure modes
 
-**The 1-WL ceiling is real.** Any two \(k\)-regular graphs with the same number
+**The 1-WL ceiling is real.** Any two $k$-regular graphs with the same number
 of nodes and the same initial colours receive the same 1-WL histogram, so GIN
 cannot separate them. The
 six-cycle and the two triangles are the smallest example in the demo. More
 generally, GIN cannot count triangles, cannot detect a chordless four-cycle,
 and cannot distinguish strongly regular graphs with the same parameters. The
-fix is to change the architecture, not the training: \(k\)-WL, substructure
+fix is to change the architecture, not the training: $k$-WL, substructure
 counts, distance encodings, or random node features. A useful diagnostic is to
 train `wl_test` on the same split; if a GNN does not beat it, the extra
 machinery is not using structure beyond 1-WL.
@@ -902,9 +902,9 @@ rank of the node embeddings, or compare against `wl_test`. The gap between
 the two is a direct measure of how much the learned model has lost.
 
 **Epsilon at minus one removes the centre.** The constructor accepts any
-finite epsilon, including \(-1\), which zeroes the self term. That is a legal
+finite epsilon, including $-1$, which zeroes the self term. That is a legal
 linear layer but a poor default; keep the initial value at zero and let the
-gradient move it, or constrain it away from \(-1\) in application code.
+gradient move it, or constrain it away from $-1$ in application code.
 
 **Duplicate edges are rejected, not merged.** A multigraph with parallel edges
 is a different object from a simple graph, and summing the duplicates would
@@ -913,7 +913,7 @@ the model.
 
 **Feature rounding in the WL baseline.** `_wl_signatures` rounds continuous
 features to eight decimals before hashing. Two nodes whose features differ by
-less than \(10^{-8}\) are treated as equal. For one-hot or integer features
+less than $10^{-8}$ are treated as equal. For one-hot or integer features
 this is exact; for continuous features it is a resolution choice, and a very
 fine distinction can disappear. The GIN variants do not round, so they can
 separate what `wl_test` cannot.
@@ -978,7 +978,7 @@ task needs.
 5. Morris, C., Ritzert, M., Fey, M., Hamilton, W., Lenssen, J., Rattan, G.,
    and Grohe, M. *Weisfeiler and Leman Go Neural: Higher-order Graph Neural
    Networks.* AAAI Conference on Artificial Intelligence, 2019. The
-   \(k\)-WL hierarchy and the limits of 1-WL message passing.
+   $k$-WL hierarchy and the limits of 1-WL message passing.
 6. Kipf, T. and Welling, M. *Semi-Supervised Classification with Graph
    Convolutional Networks.* ICLR, 2017. The mean-aggregation contrast case.
 7. Shervashidze, N., Schweitzer, P., van Leeuwen, E., Mehlhorn, K., and

@@ -104,7 +104,7 @@ and item factors, with no mean or bias.
 
 ### Preferences and confidence
 
-Let \(r_{ui}\ge 0\) be the interaction strength and let
+Let $r_{ui}\ge 0$ be the interaction strength and let
 
 $$
 p_{ui}=\mathbf{1}\left[r_{ui}>0\right]
@@ -117,11 +117,11 @@ c_{ui}=1+\alpha r_{ui},
 \qquad (2)$$
 
 so an unobserved pair has confidence one and an observed pair has confidence
-at least \(1+\alpha\). The constant one is what makes the model well defined
+at least $1+\alpha$. The constant one is what makes the model well defined
 when almost every entry is missing: without it, an unobserved pair would carry
 no weight and the objective would have no negative term.
 
-For `weighted_als` the strength in (2) is replaced by \(w_{ui}\), and for
+For `weighted_als` the strength in (2) is replaced by $w_{ui}$, and for
 `bm25_weight` it is the BM25 weight derived below. The preference is always
 binary; only the confidence changes.
 
@@ -133,7 +133,7 @@ $$
 \hat p_{ui}=x_u^{\top}y_i,
 \qquad (3)$$
 
-where \(x_u,y_i\in R^k\). The objective is the confidence-weighted squared
+where $x_u,y_i\in R^k$. The objective is the confidence-weighted squared
 error plus a ridge penalty:
 
 $$
@@ -149,8 +149,8 @@ lower confidence so they do not overwhelm the positives.
 
 ### The ALS update
 
-Fix the item factors \(Y\) and let \(C_u=\mathrm{diag}(c_{u1},\dots,c_{uI})\).
-The terms involving user \(u\) are
+Fix the item factors $Y$ and let $C_u=\mathrm{diag}(c_{u1},\dots,c_{uI})$.
+The terms involving user $u$ are
 
 $$
 L_u=\left(p_u-Yx_u\right)^{\top}C_u\left(p_u-Yx_u\right)
@@ -163,14 +163,14 @@ $$
 \left(Y^{\top}C_uY+\lambda I\right)x_u=Y^{\top}C_up_u.
 \qquad (6)$$
 
-The matrix is \(k\times k\) and positive definite because \(\lambda>0\), so
+The matrix is $k\times k$ and positive definite because $\lambda>0$, so
 one `np.linalg.solve` per user is enough. The item update is the mirror image:
 
 $$
 \left(X^{\top}C_iX+\lambda I\right)y_i=X^{\top}C_ip_i,
 \qquad (7)$$
 
-where \(C_i\) is the diagonal of confidences for item \(i\) and \(p_i\) is its
+where $C_i$ is the diagonal of confidences for item $i$ and $p_i$ is its
 column of preferences.
 
 A useful rearrangement is
@@ -180,11 +180,11 @@ Y^{\top}C_uY=Y^{\top}Y
 +\alpha\,Y^{\top}\mathrm{diag}(r_u)Y,
 \qquad (8)$$
 
-which lets an implementation precompute \(Y^{\top}Y\) once per sweep and add a
+which lets an implementation precompute $Y^{\top}Y$ once per sweep and add a
 per-user correction, instead of forming a new weighted product for every user.
-This file uses the direct form \(Y^{\top}(c_u\odot Y)\) because the demo is
+This file uses the direct form $Y^{\top}(c_u\odot Y)$ because the demo is
 small and the direct form is easier to read; at production scale, (8) is the
-difference between a dense \(O(Ik^2)\) product per user and a sparse update
+difference between a dense $O(Ik^2)$ product per user and a sparse update
 over the user's observed items.
 
 Each block solve is exact, so the objective in (4) decreases on every user
@@ -194,15 +194,15 @@ the monotone decrease is visible even when the ranking changes.
 ### BM25 weighting
 
 BM25 borrows two ideas from text retrieval. The inverse document frequency of
-item \(i\) is
+item $i$ is
 
 $$
 \mathrm{idf}_i=\log\left(1+\frac{U}{1+n_i}\right),
 \qquad (9)$$
 
-where \(n_i\) is the number of users who touched item \(i\). An item touched by
+where $n_i$ is the number of users who touched item $i$. An item touched by
 every user has a small idf; a rare item has a large one. The weight for user
-\(u\) and item \(i\) is
+$u$ and item $i$ is
 
 $$
 w_{ui}=\mathrm{idf}_i\,
@@ -210,21 +210,21 @@ w_{ui}=\mathrm{idf}_i\,
 {k_1\left(1-b+b\,\lvert I_u\rvert/\bar\ell\right)+r_{ui}},
 \qquad (10)$$
 
-where \(\lvert I_u\rvert\) is the user's history length, \(\bar\ell\) is the
-average history length, \(k_1\) controls term-frequency saturation and
-\(b\in(0,1]\) controls length normalisation. The numerator grows with the
+where $\lvert I_u\rvert$ is the user's history length, $\bar\ell$ is the
+average history length, $k_1$ controls term-frequency saturation and
+$b\in(0,1]$ controls length normalisation. The numerator grows with the
 count but saturates: doubling a count from one to two matters much more than
 doubling it from a hundred to two hundred. The denominator grows with the
 user's history length, so a power user's individual interactions count less.
 
-The transformed matrix keeps the support of \(R\): a zero stays zero. That is
+The transformed matrix keeps the support of $R$: a zero stays zero. That is
 important because the preference must remain binary. The weights are then
-plugged into (2) in place of \(r_{ui}\), and the rest of the algorithm is
+plugged into (2) in place of $r_{ui}$, and the rest of the algorithm is
 unchanged.
 
 ### Scoring and ranking
 
-The score of item \(i\) for user \(u\) is the dot product
+The score of item $i$ for user $u$ is the dot product
 
 $$
 s_{ui}=x_u^{\top}y_i.
@@ -260,8 +260,8 @@ The helper is a single vectorised expression.
     values = idf[None, :] * (k1 + 1.0) * R / denominator
 ```
 
-`lengths` is \(\lvert I_u\rvert\), `frequency` is \(n_i\), and `average` is
-\(\bar\ell\). The `1.0 +` inside the logarithm keeps the idf positive even
+`lengths` is $\lvert I_u\rvert$, `frequency` is $n_i$, and `average` is
+$\bar\ell$. The `1.0 +` inside the logarithm keeps the idf positive even
 when every user touched the item. The denominator broadcasts the user length
 down the rows and adds the count elementwise. The final `np.where` masks the
 missing entries back to zero, so the support is preserved.
@@ -294,9 +294,9 @@ Each user is a weighted ridge regression.
                 self.user_factors_[user] = np.linalg.solve(left, right)
 ```
 
-`weighted_items` is \(C_uY\), formed by scaling each item row by its
-confidence. `left` is \(Y^{\top}C_uY+\lambda I\), and `right` is
-\(Y^{\top}C_up_u\). The `identity` matrix is built once before the sweep, so
+`weighted_items` is $C_uY$, formed by scaling each item row by its
+confidence. `left` is $Y^{\top}C_uY+\lambda I$, and `right` is
+$Y^{\top}C_up_u$. The `identity` matrix is built once before the sweep, so
 the only per-user allocation is the small normal-equation matrix. `np.linalg.solve`
 is preferred over an explicit inverse: it is faster and numerically better
 conditioned.
@@ -331,10 +331,10 @@ The loss is recomputed after each full sweep.
         return error + penalty
 ```
 
-The residual is the full \(U\times I\) matrix, including the unobserved pairs.
+The residual is the full $U\times I$ matrix, including the unobserved pairs.
 Multiplying by the confidence matrix weights each squared error before the sum.
-The penalty is the same ridge term as (4). This is an \(O(UI)\) computation per
-sweep, which is negligible next to the \(O(UIk^2)\) solves for a small \(k\),
+The penalty is the same ridge term as (4). This is an $O(UI)$ computation per
+sweep, which is negligible next to the $O(UIk^2)$ solves for a small $k$,
 but it would be the dominant cost if the matrix were huge and the factors tiny.
 
 ### Ranking
@@ -388,21 +388,21 @@ direction of the idf term, independent of the demo's larger counts.
 
 ## Complexity
 
-Let \(U\) be users, \(I\) items, \(k\) factors and \(E\) sweeps. One user sweep
-costs \(O(UIk^2+Uk^3)\): building \(Y^{\top}C_uY\) for every user is
-\(O(UIk^2)\) in the dense form, and each of the \(U\) solves is \(O(k^3)\).
-One item sweep is the mirror, \(O(UIk^2+Ik^3)\). A full epoch is therefore
-\(O(UIk^2+(U+I)k^3)\), which is linear in the number of pairs and cubic only
+Let $U$ be users, $I$ items, $k$ factors and $E$ sweeps. One user sweep
+costs $O(UIk^2+Uk^3)$: building $Y^{\top}C_uY$ for every user is
+$O(UIk^2)$ in the dense form, and each of the $U$ solves is $O(k^3)$.
+One item sweep is the mirror, $O(UIk^2+Ik^3)$. A full epoch is therefore
+$O(UIk^2+(U+I)k^3)$, which is linear in the number of pairs and cubic only
 in the factor count.
 
-The memory is \(O(UI)\) for the preference and confidence matrices and
-\(O((U+I)k)\) for the factors. The dense confidence matrix is the practical
+The memory is $O(UI)$ for the preference and confidence matrices and
+$O((U+I)k)$ for the factors. The dense confidence matrix is the practical
 limit: at a million users and a million items it is a terabyte. Production
 implementations keep `R` sparse, use the rearrangement in (8), and never
 materialise the full confidence matrix; the confidence of an unobserved pair is
 known to be one, so only the observed entries need storage.
 
-BM25 adds \(O(UI)\) time and memory for the weighted matrix. Soft-impute and
+BM25 adds $O(UI)$ time and memory for the weighted matrix. Soft-impute and
 the explicit MF solvers in the previous atom are not directly comparable: they
 optimise a different objective on a different data assumption. Among the three
 variants here, `implicit_als` and `weighted_als` have the same cost;
@@ -440,7 +440,7 @@ time is machine-dependent and is not part of the contract.
    remedy; a hard cap on the history length or a per-user weight is a blunter
    alternative.
 
-5. **The confidence matrix does not fit in memory.** The dense \(U\times I\)
+5. **The confidence matrix does not fit in memory.** The dense $U\times I$
    matrix is the first thing to break at scale. Use a sparse representation,
    exploit the fact that unobserved confidence is one, and compute the normal
    equations from the observed entries only.

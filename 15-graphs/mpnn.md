@@ -94,7 +94,7 @@ shared projection `W_x` maps the input features to width `hidden` before any
 variant-specific work, so the classifier always sees the same width.
 
 `edge_features` has shape `(len(edges), f_e)` and is optional for the first
-three variants. Row \(i\) belongs to `edges[i]`, and the same vector is used in
+three variants. Row $i$ belongs to `edges[i]`, and the same vector is used in
 both directions. A self-loop has no row, so its edge vector is zero.
 `message_passing` rejects edge features: its message is the neighbour vector
 itself, and accepting an argument it would ignore hides a mistake. Passing
@@ -118,9 +118,9 @@ on which endpoint is the centre.
 
 ## Derivation
 
-Let \(n\) be the number of nodes, \(m\) the number of undirected edges, \(d\)
-the input width, \(h\) the layer width, \(m_h\) the width of the internal
-MLPs, \(f_e\) the edge feature width, and \(C\) the number of classes. The
+Let $n$ be the number of nodes, $m$ the number of undirected edges, $d$
+the input width, $h$ the layer width, $m_h$ the width of the internal
+MLPs, $f_e$ the edge feature width, and $C$ the number of classes. The
 closed neighbourhood is
 
 $$N(v)=\{v\}\cup\{u:(v,u)\in E\} \qquad (1)$$
@@ -149,7 +149,7 @@ $$m_{vu}=W_{m2}\mathrm{ReLU}\left(W_{m1}u_{vu}+b_{m1}\right)+b_{m2}
 
 $$a_v=\sum_{u\in N(v)}m_{vu} \qquad (8)$$
 
-The GRU takes \(a_v\) as its input and \(h_v^0\) as its state:
+The GRU takes $a_v$ as its input and $h_v^0$ as its state:
 
 $$r_v=\sigma\left(W_{ir}a_v+b_{ir}+W_{hr}h_v^0+b_{hr}\right) \qquad (9)$$
 
@@ -160,14 +160,14 @@ $$\tilde h_v=\tanh\left(W_{in}a_v+b_{in}
 
 $$h_v'=(1-z_v)\odot\tilde h_v+z_v\odot h_v^0 \qquad (12)$$
 
-The reset gate \(r_v\) decides how much of the old state enters the
-candidate; the update gate \(z_v\) interpolates between the candidate and the
-old state. A saturated \(z_v=1\) copies the old state and a saturated
-\(z_v=0\) writes the candidate, which is exactly what the demo checks.
+The reset gate $r_v$ decides how much of the old state enters the
+candidate; the update gate $z_v$ interpolates between the candidate and the
+old state. A saturated $z_v=1$ copies the old state and a saturated
+$z_v=0$ writes the candidate, which is exactly what the demo checks.
 
 ### Edge-conditioned convolution
 
-`edge_conv` maps the edge feature to an \(h\times h\) matrix with a small
+`edge_conv` maps the edge feature to an $h\times h$ matrix with a small
 filter network, then applies that matrix to the neighbour:
 
 $$F_{vu}=\mathrm{reshape}_{h\times h}\left(
@@ -177,9 +177,9 @@ W_{f2}\mathrm{ReLU}\left(W_{f1}e_{vu}+b_{f1}\right)+b_{f2}\right)
 $$h_v'=\mathrm{ReLU}\left(W_{self}h_v^0+b_{self}
 +\sum_{u\in N(v)\setminus\{v\}}F_{vu}h_u^0\right) \qquad (14)$$
 
-The self term has its own matrix \(W_{self}\) and is excluded from the
-filtered sum. When \(f_e=0\), the filter net sees a constant input and
-produces the same \(F\) for every edge; the layer degenerates to a shared
+The self term has its own matrix $W_{self}$ and is excluded from the
+filtered sum. When $f_e=0$, the filter net sees a constant input and
+produces the same $F$ for every edge; the layer degenerates to a shared
 linear neighbour transform plus a separate self transform.
 
 ### Interaction networks
@@ -195,7 +195,7 @@ $$a_v=\sum_{u\in N(v)}e_{vu}' \qquad (16)$$
 $$h_v'=W_{v2}\mathrm{ReLU}\left(
 W_{v1}\left[h_v^0;a_v\right]+b_{v1}\right)+b_{v2} \qquad (17)$$
 
-The self edge uses \(e_{vv}=0\), so the node's own state still enters the
+The self edge uses $e_{vv}=0$, so the node's own state still enters the
 edge MLP and the pooled vector. The difference from `mpnn` is what is pooled:
 `mpnn` pools transformed neighbour states, while the interaction network
 pools edge states that have their own dynamics.
@@ -215,8 +215,8 @@ and the update is
 
 $$h_v'=\mathrm{ReLU}\left(W_s h_v^0+W_n a_v+b\right) \qquad (19)$$
 
-The max in (18) is componentwise. On a regular graph of closed degree \(D\),
-sum with \(W_n/D\) equals mean with \(W_n\); the demo checks that identity
+The max in (18) is componentwise. On a regular graph of closed degree $D$,
+sum with $W_n/D$ equals mean with $W_n$; the demo checks that identity
 exactly.
 
 ### Classifier and loss
@@ -227,16 +227,16 @@ $$z_v=W_o h_v'+b_o,\qquad p_v=\mathrm{softmax}(z_v) \qquad (20)$$
 
 $$L=-\frac{1}{|B|}\sum_{v\in B}\log p_{v,y_v} \qquad (21)$$
 
-where \(B\) is the set of labelled nodes. Nothing in the layer depends on
-\(C\); the classifier is the only place where the class count appears.
+where $B$ is the set of labelled nodes. Nothing in the layer depends on
+$C$; the classifier is the only place where the class count appears.
 
 ### Backward pass
 
-Let \(\delta_v=\partial L/\partial z_v\). For a labelled node,
+Let $\delta_v=\partial L/\partial z_v$. For a labelled node,
 
 $$\delta_v=\frac{1}{|B|}\left(p_v-e_{y_v}\right) \qquad (22)$$
 
-and for an unlabelled node \(\delta_v=0\). The classifier gradients and the
+and for an unlabelled node $\delta_v=0$. The classifier gradients and the
 gradient that enters the layer are
 
 $$\frac{\partial L}{\partial W_o}=\sum_v\delta_v\left(h_v'\right)^\top,
@@ -245,7 +245,7 @@ $$\frac{\partial L}{\partial W_o}=\sum_v\delta_v\left(h_v'\right)^\top,
 
 $$\frac{\partial L}{\partial h_v'}=W_o^\top\delta_v \qquad (24)$$
 
-For `message_passing`, write \(d_v\) for the pre-activation gradient:
+For `message_passing`, write $d_v$ for the pre-activation gradient:
 
 $$d_v=\frac{\partial L}{\partial h_v'}\odot
 1\left[W_s h_v^0+W_n a_v+b>0\right] \qquad (25)$$
@@ -254,7 +254,7 @@ $$\frac{\partial L}{\partial W_s}=\sum_v d_v\left(h_v^0\right)^\top,\quad
 \frac{\partial L}{\partial W_n}=\sum_v d_v a_v^\top,\quad
 \frac{\partial L}{\partial b}=\sum_v d_v \qquad (26)$$
 
-The aggregation sends \(W_n^\top d_v\) back to the neighbours:
+The aggregation sends $W_n^\top d_v$ back to the neighbours:
 
 $$\frac{\partial L}{\partial h_u^0}+=
 \begin{cases}
@@ -263,11 +263,11 @@ W_n^\top d_v, & \text{sum},\\
 \text{one coordinate per }u, & \text{max}.
 \end{cases} \qquad (27)$$
 
-For max, let \(g=W_n^\top d_v\). Coordinate \(j\) sends \(g_j\) to the
-neighbour that attains the maximum in coordinate \(j\). Ties route to the
+For max, let $g=W_n^\top d_v$. Coordinate $j$ sends $g_j$ to the
+neighbour that attains the maximum in coordinate $j$. Ties route to the
 first maximiser, which is the behaviour of `argmax` in the forward pass.
 
-For `mpnn`, the GRU backward starts from \(d_v=\partial L/\partial h_v'\):
+For `mpnn`, the GRU backward starts from $d_v=\partial L/\partial h_v'$:
 
 $$dz_v=d_v\odot\left(h_v^0-\tilde h_v\right),\qquad
 d\tilde h_v=d_v\odot\left(1-z_v\right),\qquad
@@ -284,9 +284,9 @@ dr_v^{pre}=dr_v\odot r_v\odot\left(1-r_v\right) \qquad (31)$$
 
 $$dz_v^{pre}=dz_v\odot z_v\odot\left(1-z_v\right) \qquad (32)$$
 
-Then \(da_v\) collects \(W_{ir}^\top dr_v^{pre}+W_{iz}^\top dz_v^{pre}
-+W_{in}^\top d\tilde a_v\), and \(dh_v^0\) collects the matching
-\(W_{h\ast}^\top\) terms plus \(dh_v^{direct}\). The message MLP then runs
+Then $da_v$ collects $W_{ir}^\top dr_v^{pre}+W_{iz}^\top dz_v^{pre}
++W_{in}^\top d\tilde a_v$, and $dh_v^0$ collects the matching
+$W_{h\ast}^\top$ terms plus $dh_v^{direct}$. The message MLP then runs
 the same chain rule once per neighbour:
 
 $$dm_{vu}=da_v,\qquad
@@ -302,7 +302,7 @@ $$\frac{\partial L}{\partial h_v^0}+=\sum_{u\in N(v)}du_{vu}[:h],\qquad
 The centre appears in every message it sends, so its gradient gets the sum
 over the neighbourhood; each neighbour gets its own row.
 
-For `edge_conv`, let \(d_v\) be the pre-activation gradient of (14). The
+For `edge_conv`, let $d_v$ be the pre-activation gradient of (14). The
 filter matrix is used in both directions, so its gradient is the sum over
 both uses:
 
@@ -322,7 +322,7 @@ $$dW_{f1}=\sum_{(v,u)}da_{vu}e_{vu}^\top,\qquad
 db_{f1}=\sum_{(v,u)}da_{vu} \qquad (39)$$
 
 For `interaction_network`, write
-\(a_v^{pre}=W_{v1}[h_v^0;a_v]+b_{v1}\). The node MLP runs first:
+$a_v^{pre}=W_{v1}[h_v^0;a_v]+b_{v1}$. The node MLP runs first:
 
 $$da_v^{pre}=\left(W_{v2}^\top d_v\right)\odot1\left[a_v^{pre}>0\right],
 \qquad
@@ -331,7 +331,7 @@ dW_{v1}=\sum_v da_v^{pre}\left[h_v^0;a_v\right]^\top \qquad (40)$$
 $$d\left[h_v^0;a_v\right]=W_{v1}^\top da_v^{pre},\qquad
 de_{vu}'=da_v \qquad (41)$$
 
-Write \(a_{vu}^{e,pre}=W_{e1}[h_v^0;h_u^0;e_{vu}]+b_{e1}\). Then the edge
+Write $a_{vu}^{e,pre}=W_{e1}[h_v^0;h_u^0;e_{vu}]+b_{e1}$. Then the edge
 MLP runs once per neighbour:
 
 $$da_{vu}^{e,pre}=\left(W_{e2}^\top de_{vu}'\right)
@@ -721,7 +721,7 @@ The linear layer is easy; the aggregation is the part with three cases:
 ```
 
 Sum sends the same `g` to every neighbour. Mean divides by the closed degree.
-Max routes coordinate \(j\) of `g` to the neighbour that won coordinate \(j\)
+Max routes coordinate $j$ of `g` to the neighbour that won coordinate $j$
 in the forward pass. `np.add.at` is used for the max case because two
 coordinates can select the same neighbour, and ordinary fancy indexing would
 overwrite one of the contributions instead of adding them.
@@ -756,7 +756,7 @@ equals `epochs`. Weight decay is added to every matrix whose name starts with
 ```
 
 The bias correction uses `self.steps`, which is incremented before the update,
-so the first step divides by \(1-0.9^1\), not by zero. The loss history is
+so the first step divides by $1-0.9^1$, not by zero. The loss history is
 kept for the demo and for plotting.
 
 ### What the demo checks
@@ -815,8 +815,8 @@ The GRU block saturates the update gate in both directions:
     print(f"  z=0, r=0 writes zero: {_fmt(got)}")
 ```
 
-With `b_iz = 40`, \(z\) is numerically 1 and the layer copies the old state.
-With `b_iz = -40` and `b_ir = -40`, \(z\) and \(r\) are numerically 0, the
+With `b_iz = 40`, $z$ is numerically 1 and the layer copies the old state.
+With `b_iz = -40` and `b_ir = -40`, $z$ and $r$ are numerically 0, the
 candidate is `tanh(0) = 0`, and the layer writes zero. Both checks are exact
 to floating-point tolerance, and they pin the direction of the gate: a sign
 error would swap the two cases.
@@ -910,25 +910,25 @@ nodes it never saw.
 
 ## Complexity
 
-Let \(n\) be nodes, \(m\) undirected edges, \(d\) input features, \(h\) the
-layer width, \(m_h\) the internal MLP width, \(f_e\) the edge feature width,
-and \(E\) epochs. The shared projection costs \(O(ndh)\) per epoch, and the
-classifier costs \(O(nCh)\).
+Let $n$ be nodes, $m$ undirected edges, $d$ input features, $h$ the
+layer width, $m_h$ the internal MLP width, $f_e$ the edge feature width,
+and $E$ epochs. The shared projection costs $O(ndh)$ per epoch, and the
+classifier costs $O(nCh)$.
 
 | Variant | Time per epoch | Memory |
 |:--|:--|:--|
-| `mpnn` | \(O(ndh+m(2h+f_e)m_h+nh^2)\) | \(O(m(2h+f_e)+nh)\) |
-| `edge_conv` | \(O(ndh+m(f_e+h^2)m_h+mh^2)\) | \(O(mh^2+nh)\) |
-| `interaction_network` | \(O(ndh+m(2h+f_e)m_h+nhm_h)\) | \(O(m(2h+f_e)+nh)\) |
-| `message_passing` | \(O(ndh+nh^2+mh)\) | \(O(nh+m)\) |
+| `mpnn` | $O(ndh+m(2h+f_e)m_h+nh^2)$ | $O(m(2h+f_e)+nh)$ |
+| `edge_conv` | $O(ndh+m(f_e+h^2)m_h+mh^2)$ | $O(mh^2+nh)$ |
+| `interaction_network` | $O(ndh+m(2h+f_e)m_h+nhm_h)$ | $O(m(2h+f_e)+nh)$ |
+| `message_passing` | $O(ndh+nh^2+mh)$ | $O(nh+m)$ |
 
-For `mpnn`, the message MLP costs \(O((2h+f_e)m_h)\) per directed edge, the
-sum costs \(O(mh)\), and the GRU costs \(O(nh^2)\). For `edge_conv`, the
-filter net costs \(O((f_e+h^2)m_h)\) per undirected edge and the matrix
-application costs \(O(mh^2)\); the \(mh^2\) memory for the filters is the
+For `mpnn`, the message MLP costs $O((2h+f_e)m_h)$ per directed edge, the
+sum costs $O(mh)$, and the GRU costs $O(nh^2)$. For `edge_conv`, the
+filter net costs $O((f_e+h^2)m_h)$ per undirected edge and the matrix
+application costs $O(mh^2)$; the $mh^2$ memory for the filters is the
 reason this variant is rarely used with a wide hidden layer. For
-`interaction_network`, the edge MLP costs \(O((2h+f_e)m_h)\) per directed
-edge and the node MLP costs \(O(2hm_h)\) per node. `message_passing` has no
+`interaction_network`, the edge MLP costs $O((2h+f_e)m_h)$ per directed
+edge and the node MLP costs $O(2hm_h)$ per node. `message_passing` has no
 MLP and is linear in the number of edges.
 
 The backward pass has the same asymptotic cost with a larger constant. It
@@ -958,7 +958,7 @@ chosen by `argmax`, not to both. The diagnostic is identical neighbour
 features and unstable gradients across runs. Use sum, or replace the hard max
 with a softmax-weighted pool.
 
-**GRU saturation.** Large pre-activations push \(z\) or \(r\) to 0 or 1, where
+**GRU saturation.** Large pre-activations push $z$ or $r$ to 0 or 1, where
 the sigmoid derivative is nearly zero. The layer then stops updating and the
 loss plateaus. The diagnostic is a gate histogram concentrated at the ends.
 Use a smaller initialisation, layer normalisation, or a learning-rate warmup.
@@ -970,10 +970,10 @@ large drop when edge features are shuffled or ablated. Remove the leaky
 feature, add noise, or make sure it is available at inference.
 
 **The edge-conditioned filter is quadratic in width.** `edge_conv` produces
-\(h^2\) numbers per edge. With \(h=64\) and a million edges, the filter cache
+$h^2$ numbers per edge. With $h=64$ and a million edges, the filter cache
 is about 33 GB before any activations. The diagnostic is memory that grows with
-\(mh^2\) and a forward pass dominated by the filter net. Use a low-rank or
-diagonal filter, a smaller \(h\), or a different variant.
+$mh^2$ and a forward pass dominated by the filter net. Use a low-rank or
+diagonal filter, a smaller $h$, or a different variant.
 
 **Standardisation leakage.** The constructor computes `mu` and `sigma` on
 every node, including the held-out nodes. In the transductive demo this is

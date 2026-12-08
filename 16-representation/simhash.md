@@ -88,7 +88,7 @@ Hamming agreement and -0.024 cosine.
   of bits, plus the signatures.
 
 - **`hamming`** — the same projection as `random_hyperplane`, but `similarity`
-  returns \\(1-h/k\\). That is the native score of a Hamming index and the
+  returns $1-h/k$. That is the native score of a Hamming index and the
   quantity a bit-counting implementation can compute without trigonometry. It
   is monotone with the cosine estimate but not equal to it, so use it for
   ranking and calibrate thresholds on data.
@@ -101,18 +101,18 @@ underlying bit representation.
 
 ### Random hyperplanes
 
-Let \\(u,v\in R^d\\) be non-zero vectors and let
+Let $u,v\in R^d$ be non-zero vectors and let
 
 $$
 \cos\theta=\frac{u^\top v}{\lVert u\rVert\,\lVert v\rVert}
 \qquad (1)$$
 
-define the angle \\(\theta\in[0,\pi]\\) between them. Draw a random hyperplane
-through the origin with normal \\(r\sim N(0,I_d)\\). The sign of \\(r^\top u\\)
-says which side of the hyperplane \\(u\\) lies on. The two vectors are separated
+define the angle $\theta\in[0,\pi]$ between them. Draw a random hyperplane
+through the origin with normal $r\sim N(0,I_d)$. The sign of $r^\top u$
+says which side of the hyperplane $u$ lies on. The two vectors are separated
 exactly when the hyperplane normal falls between the two directions in the
-plane they span. Because \\(r\\) is rotationally symmetric, that direction is
-uniform, and the arc between \\(u\\) and \\(v\\) has angular length \\(\theta\\).
+plane they span. Because $r$ is rotationally symmetric, that direction is
+uniform, and the arc between $u$ and $v$ has angular length $\theta$.
 Hence
 
 $$
@@ -120,14 +120,14 @@ $$
 =\frac{\theta}{\pi}.
 \qquad (2)$$
 
-The argument is unchanged by the lengths of \\(u\\) and \\(v\\): only their
+The argument is unchanged by the lengths of $u$ and $v$: only their
 directions matter. That is why the code normalises dense rows before
 projecting. It is also why SimHash estimates cosine, not Euclidean distance.
 
 ### From bits to angle
 
-Use \\(k\\) independent hyperplanes and let \\(b_i(x)\\) be the sign of the
-\\(i\\)-th projection. The Hamming distance and the angle estimate are
+Use $k$ independent hyperplanes and let $b_i(x)$ be the sign of the
+$i$-th projection. The Hamming distance and the angle estimate are
 
 $$
 h=\sum_{i=1}^{k}\mathbf{1}[b_i(u)\ne b_i(v)],
@@ -135,9 +135,9 @@ h=\sum_{i=1}^{k}\mathbf{1}[b_i(u)\ne b_i(v)],
 \hat{\theta}=\frac{\pi h}{k}.
 \qquad (3)$$
 
-Each indicator is Bernoulli with probability \\(p=\theta/\pi\\), so
-\\(h\sim\mathrm{Binomial}(k,p)\\) and \\(\hat{\theta}\\) is unbiased for
-\\(\theta\\). The cosine estimate is
+Each indicator is Bernoulli with probability $p=\theta/\pi$, so
+$h\sim\mathrm{Binomial}(k,p)$ and $\hat{\theta}$ is unbiased for
+$\theta$. The cosine estimate is
 
 $$
 \hat{c}=\cos\hat{\theta}
@@ -145,15 +145,15 @@ $$
 \qquad (4)$$
 
 This is the formula behind every cosine number in the demo. It is also the
-formula to distrust when \\(k\\) is small: the cosine is a nonlinear function
-of the angle, so a symmetric error in \\(h\\) becomes an asymmetric error in
-\\(\hat{c}\\), and the estimate is biased near the endpoints even though
-\\(\hat{\theta}\\) is not.
+formula to distrust when $k$ is small: the cosine is a nonlinear function
+of the angle, so a symmetric error in $h$ becomes an asymmetric error in
+$\hat{c}$, and the estimate is biased near the endpoints even though
+$\hat{\theta}$ is not.
 
 ### Error
 
 The delta method gives the variance of the cosine estimate. With
-\\(p=\theta/\pi\\),
+$p=\theta/\pi$,
 
 $$
 \mathrm{Var}(\hat{c})\approx
@@ -161,10 +161,10 @@ $$
 \qquad p=\frac{\theta}{\pi}.
 \qquad (5)$$
 
-The factor \\(\sin^2\theta\\) vanishes at \\(\theta=0\\) and \\(\theta=\pi\\):
+The factor $\sin^2\theta$ vanishes at $\theta=0$ and $\theta=\pi$:
 identical and opposite vectors are easy. The hardest case is orthogonality,
-where \\(p=1/2\\) and the standard deviation is \\(\pi/(2\sqrt{k})\\). At
-\\(k=64\\) that is 0.196; at \\(k=256\\) it is 0.098; at \\(k=1024\\) it is
+where $p=1/2$ and the standard deviation is $\pi/(2\sqrt{k})$. At
+$k=64$ that is 0.196; at $k=256$ it is 0.098; at $k=1024$ it is
 0.049. The demo's dense error of 0.071 at 256 bits is consistent with this
 worst-case scale.
 
@@ -175,8 +175,8 @@ $$
 \le 2e^{-2k\epsilon^2}.
 \qquad (6)$$
 
-For a 95% guarantee that \\(h/k\\) is within 0.05 of \\(p\\), \\(k\\) around 740
-is enough. Because the angle is pi times this fraction, 0.05 on \\(h/k\\) is
+For a 95% guarantee that $h/k$ is within 0.05 of $p$, $k$ around 740
+is enough. Because the angle is pi times this fraction, 0.05 on $h/k$ is
 0.157 radians; a 0.05-radian angle bound needs about 7,300 bits, and a
 0.1-radian bound about 1,820. These are the same constants as MinHash, because
 both estimators average independent Bernoulli variables. The difference is
@@ -185,8 +185,8 @@ in the other.
 
 ### SimHash for weighted documents
 
-A document is a sparse weighted vector over features. Write \\(w_{x,f}\\) for
-the weight of feature \\(f\\) in document \\(x\\), and \\(e_f\\) for its basis
+A document is a sparse weighted vector over features. Write $w_{x,f}$ for
+the weight of feature $f$ in document $x$, and $e_f$ for its basis
 vector. Then
 
 $$
@@ -198,7 +198,7 @@ v(x)=\sum_{f}w_{x,f} e_f,
 \qquad (7)$$
 
 A random hyperplane in this space assigns an independent Gaussian coordinate
-\\(g_{jf}\\) to every feature \\(f\\) and bit \\(j\\). The \\(j\\)-th bit is
+$g_{jf}$ to every feature $f$ and bit $j$. The $j$-th bit is
 
 $$
 b_j(x)=\mathbf{1}\left[\sum_{f\in x}w_f g_{jf}\ge0\right],
@@ -211,10 +211,10 @@ $$
 S(x)=(b_1(x),\dots,b_k(x))\in\{0,1\}^k.
 \qquad (9)$$
 
-This is exactly the dense construction applied to the sparse vector \\(v(x)\\),
+This is exactly the dense construction applied to the sparse vector $v(x)$,
 but the hyperplane matrix is generated lazily, one feature at a time. The
 vocabulary never has to be enumerated, and a feature that never appears costs
-nothing. The price is a cache of one \\(k\\)-vector per feature seen so far.
+nothing. The price is a cache of one $k$-vector per feature seen so far.
 
 The code breaks a tie at zero by setting the bit to one. With continuous
 Gaussian weights the probability of an exact zero is zero, so the convention
@@ -234,13 +234,13 @@ s_H(x,y)=1-\frac{h(S(x),S(y))}{k},
 \qquad (10)$$
 
 The expectation is linear in the angle, while cosine is not. At
-\\(\theta=\pi/2\\), the expected Hamming agreement is 0.5 and the expected
-cosine is 0. At \\(\theta=\pi\\), the agreement is 0 and the cosine is -1.
-Ranking is preserved because both scores decrease with \\(\theta\\), but a
+$\theta=\pi/2$, the expected Hamming agreement is 0.5 and the expected
+cosine is 0. At $\theta=\pi$, the agreement is 0 and the cosine is -1.
+Ranking is preserved because both scores decrease with $\theta$, but a
 threshold of 0.8 on agreement corresponds to an angle of 0.2 pi and a cosine
 of about 0.81, not to a cosine of 0.8.
 
-If a Hamming radius \\(t\\) is used as a candidate rule, the number of
+If a Hamming radius $t$ is used as a candidate rule, the number of
 candidates follows a binomial tail:
 
 $$
@@ -248,10 +248,10 @@ $$
 \sum_{i=0}^{t}\binom{k}{i}p^i(1-p)^{k-i}.
 \qquad (11)$$
 
-For example, at \\(k=64\\) and \\(p=1/2\\), a radius of 39 bits captures about
+For example, at $k=64$ and $p=1/2$, a radius of 39 bits captures about
 97% of orthogonal pairs, because the binomial is concentrated around 32 with
 standard deviation 4. A radius of 24 bits captures only 3%. The radius has to
-be read against \\(k\\) and \\(p\\), not against an absolute bit count.
+be read against $k$ and $p$, not against an absolute bit count.
 
 The orthogonal case is worth stating separately because it is the fixed point
 of the score:
@@ -265,7 +265,7 @@ $$
 \qquad (12)$$
 
 The last equality follows from the symmetry of the binomial distribution
-around \\(k/2\\): replacing \\(h\\) by \\(k-h\\) negates the cosine estimate,
+around $k/2$: replacing $h$ by $k-h$ negates the cosine estimate,
 and both outcomes have the same probability.
 
 ### Storage and cost
@@ -294,7 +294,7 @@ O(nk)\ \text{bit comparisons},
 O(n^2k)\ \text{for all pairs},
 \qquad (14)$$
 
-and the sort adds \\(O(n\log n)\\). That is linear in the corpus size, not
+and the sort adds $O(n\log n)$. That is linear in the corpus size, not
 sublinear, but the constant is tiny. A million 64-bit signatures fit in 8
 megabytes, and a scan touches each word once. Multi-index hashing and
 permutation indexes are the usual next step when linear scanning is too slow.
@@ -378,7 +378,7 @@ dimension would fail deep inside the matrix multiplication.
         return float(np.clip(np.cos(angle), -1.0, 1.0))
 ```
 
-The clip guards against a floating-point cosine a hair outside \\([-1,1]\\)
+The clip guards against a floating-point cosine a hair outside $[-1,1]$
 when the distance is zero or equal to `bits`. The `hamming` branch is not an
 approximation of the other branch; it is a different score, and the variant
 name is the only thing that selects it. That is deliberate: the same
@@ -513,19 +513,19 @@ off-by-one mistakes in the distance.
 
 ## Complexity
 
-Let \\(n\\) be the number of vectors, \\(d\\) the input dimension, \\(k\\) the
-number of bits, and \\(F\\) the number of distinct features. A dense signature
-costs \\(O(nkd)\\) time and \\(O(dk+nk)\\) memory: the hyperplane matrix and the
-signatures. A sparse document signature costs \\(O(k\cdot\mathrm{nnz})\\) time
-for the weighted sums plus \\(O(Fk)\\) memory for the feature cache, where
-\\(\mathrm{nnz}\\) is the total number of feature occurrences. It never forms
-a \\(V\times k\\) matrix for a vocabulary of size \\(V\\), which is the reason
+Let $n$ be the number of vectors, $d$ the input dimension, $k$ the
+number of bits, and $F$ the number of distinct features. A dense signature
+costs $O(nkd)$ time and $O(dk+nk)$ memory: the hyperplane matrix and the
+signatures. A sparse document signature costs $O(k\cdot\mathrm{nnz})$ time
+for the weighted sums plus $O(Fk)$ memory for the feature cache, where
+$\mathrm{nnz}$ is the total number of feature occurrences. It never forms
+a $V\times k$ matrix for a vocabulary of size $V$, which is the reason
 to use the lazy path when the vocabulary is large and sparse.
 
-A Hamming comparison is \\(O(k)\\) bit operations, or \\(O(k/64)\\) machine
-words in a compiled implementation. All-pairs comparison is \\(O(n^2k)\\).
-`nearest` is \\(O(nk)\\) per query plus the sort, so a full retrieval pass is
-\\(O(n^2k)\\), the same order as all-pairs but with a much smaller constant
+A Hamming comparison is $O(k)$ bit operations, or $O(k/64)$ machine
+words in a compiled implementation. All-pairs comparison is $O(n^2k)$.
+`nearest` is $O(nk)$ per query plus the sort, so a full retrieval pass is
+$O(n^2k)$, the same order as all-pairs but with a much smaller constant
 than dense cosine. The demo's 120 vectors at 256 bits involve 14,280
 directed comparisons; the 60-document corpus has 1,770 unordered pairs.
 
@@ -543,9 +543,9 @@ machine.
    0.8. Calibrate thresholds on the score you actually compute.
 
 2. **Too few bits.** The worst-case standard deviation of the cosine estimate
-   is \\(\pi/(2\sqrt{k})\\): 0.196 at 64 bits, 0.098 at 256 and 0.049 at 1024.
+   is $\pi/(2\sqrt{k})$: 0.196 at 64 bits, 0.098 at 256 and 0.049 at 1024.
    A 64-bit fingerprint is excellent for near-duplicate detection and poor for
-   fine-grained ranking. Choose \\(k\\) from the angular gap you need to
+   fine-grained ranking. Choose $k$ from the angular gap you need to
    resolve.
 
 3. **Feature weights do the real work.** SimHash hashes the vector it is given;
@@ -570,10 +570,10 @@ machine.
    vectors, or Jaccard over sets, a different sketch is appropriate. Normalising
    the rows changes the objective silently.
 
-7. **High-dimensional dense inputs.** The hyperplane matrix is \\(d\times k\\)
-   floats. At \\(d=4096\\) and \\(k=1024\\) that is 32 megabytes in double
+7. **High-dimensional dense inputs.** The hyperplane matrix is $d\times k$
+   floats. At $d=4096$ and $k=1024$ that is 32 megabytes in double
    precision, before signatures. For very high dimensions, use a sparse
-   feature path, a smaller \\(k\\), or a different projection family.
+   feature path, a smaller $k$, or a different projection family.
 
 8. **Exhaustive retrieval.** `nearest` scans every signature. It is fast for
    thousands to millions of short fingerprints, but it is still linear. For

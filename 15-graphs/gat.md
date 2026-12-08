@@ -25,9 +25,9 @@ equals `gat`.
 
 ## Intuition
 
-Attention is a soft adjacency matrix. In a GCN the weight on edge \((v,u)\)
-is \(1/\sqrt{d_vd_u}\), a function of degrees only. In a GAT the weight is
-\(\alpha_{vu}\), a function of the two feature vectors. A node can therefore
+Attention is a soft adjacency matrix. In a GCN the weight on edge $(v,u)$
+is $1/\sqrt{d_vd_u}$, a function of degrees only. In a GAT the weight is
+$\alpha_{vu}$, a function of the two feature vectors. A node can therefore
 listen to one neighbour for one task and ignore it for another, and the same
 weights are reused at every node, so the model stays inductive.
 
@@ -45,12 +45,12 @@ x_u ──W──► p_u ─┘
 ```
 
 The score is the main place where the variants differ. GAT uses
-\(\mathrm{LeakyReLU}(a_l\cdot p_v+a_r\cdot p_u)\). That is a sum of one term
+$\mathrm{LeakyReLU}(a_l\cdot p_v+a_r\cdot p_u)$. That is a sum of one term
 that depends only on the centre and one that depends only on the neighbour.
 If both terms are on the positive side of the kink, the ranking of two
 neighbours is independent of the centre: the centre contributes the same
 constant to both scores. GATv2 applies a linear map to the pair, then a
-nonlinearity, then a dot product with \(a\). The nonlinearity sees
+nonlinearity, then a dot product with $a$. The nonlinearity sees
 the sum, so the ranking can change with the query. The demo constructs two
 queries where GAT keeps the same winner and GATv2 switches.
 
@@ -58,15 +58,15 @@ Multi-head attention repeats the whole score-softmax-sum block with
 independent parameters. The heads see the same graph and the same features
 but learn different similarity functions. In a hidden layer the paper
 concatenates the head outputs; in the final layer it averages them, which
-keeps the classifier width at \(h\) instead of \(Kh\). This atom has one
+keeps the classifier width at $h$ instead of $Kh$. This atom has one
 layer, so `multi_head` uses the final-layer rule and averages. The other
 variants are single-head by construction.
 
 Two extensions change the score rather than the head count.
-`edge_features` adds \(a_e\cdot r_{vu}\), where \(r_{vu}\) is a feature
+`edge_features` adds $a_e\cdot r_{vu}$, where $r_{vu}$ is a feature
 vector attached to the undirected edge; the self-loop uses a zero vector.
-`sparse` keeps the top-k scores in each row and sets the rest to \(-\infty\)
-before the softmax. With \(k\) at least the maximum degree, the mask does
+`sparse` keeps the top-k scores in each row and sets the rest to $-\infty$
+before the softmax. With $k$ at least the maximum degree, the mask does
 nothing and `sparse` is exactly `gat`.
 
 ## Variants
@@ -75,7 +75,7 @@ nothing and `sparse` is exactly `gat`.
 |:--|:--|:--:|:--|
 | `gat` | additive | 1 | Default; strong baseline. |
 | `gatv2` | pair nonlinearity | 1 | Ranking depends on query. |
-| `multi_head` | `gat` per head | \(K\) | One pattern is not enough. |
+| `multi_head` | `gat` per head | $K$ | One pattern is not enough. |
 | `edge_features` | `gat` + edge term | 1 | Edges carry types or weights. |
 | `sparse` | `gat`, top-k kept | 1 | Hubs dominate. |
 
@@ -86,7 +86,7 @@ contract, and silently ignoring the argument would hide a mistake. The
 That is the paper's final-layer rule; concatenation belongs to hidden layers,
 where another projection follows.
 
-`edge_features` expects an array of shape `(len(edges), f_e)`. Row \(i\)
+`edge_features` expects an array of shape `(len(edges), f_e)`. Row $i$
 belongs to `edges[i]`, and the same vector is used in both directions. A
 self-loop has no row, so its edge vector is zero and the edge term contributes
 nothing; the additive term still lets the node attend to itself. Passing edge
@@ -94,7 +94,7 @@ features to any other variant raises, and so does omitting them for
 `edge_features`.
 
 `sparse` defaults to `top_k=2`. The mask is applied per node and per head
-after the score and before the softmax. A node with degree at most \(k\)
+after the score and before the softmax. A node with degree at most $k$
 keeps every neighbour, so the variant degrades gracefully to `gat`. The
 top-k operation is piecewise constant: the selected set can jump when two
 scores cross, and the gradient treats the set as fixed. That is the price of
@@ -102,10 +102,10 @@ hard sparsity; the failure-modes section returns to it.
 
 ## Derivation
 
-Let \(N(v)=\{v\}\cup\{u:(v,u)\in E\}\) be the closed neighbourhood. The
-graph is undirected, so every edge appears in both rows. There are \(K\)
-heads of width \(h\), \(d\) input features, and \(C\) classes. For head
-\(k\),
+Let $N(v)=\{v\}\cup\{u:(v,u)\in E\}$ be the closed neighbourhood. The
+graph is undirected, so every edge appears in both rows. There are $K$
+heads of width $h$, $d$ input features, and $C$ classes. For head
+$k$,
 
 $$N(v)=\{v\}\cup\{u:(v,u)\in E\} \qquad (1)$$
 
@@ -125,9 +125,9 @@ $$z_v=W_o h_v+b_o,\qquad p_v=\mathrm{softmax}(z_v) \qquad (7)$$
 
 $$L=-\frac{1}{|B|}\sum_{v\in B}\log p_{v,y_v} \qquad (8)$$
 
-Equation (6) is the `multi_head` readout. For a single-head variant \(K=1\)
+Equation (6) is the `multi_head` readout. For a single-head variant $K=1$
 and the mean is the identity, so the same line covers `gat`, `gatv2`,
-`edge_features`, and `sparse`. The classifier sees width \(h\) in every
+`edge_features`, and `sparse`. The classifier sees width $h$ in every
 case; only the number of attention patterns changes.
 
 GATv2 replaces (2)--(3) with a score that applies the nonlinearity before
@@ -144,23 +144,23 @@ makes the score depend on the pair rather than on each endpoint alone.
 $$e_{vu}=\mathrm{LeakyReLU}\left(a_l\cdot p_v+a_r\cdot p_u
 +a_e\cdot r_{vu}\right) \qquad (10)$$
 
-where \(r_{vu}\) is the edge vector and \(r_{vv}=0\). The self-loop still
+where $r_{vu}$ is the edge vector and $r_{vv}=0$. The self-loop still
 competes in the softmax; it simply has no edge evidence. For `sparse`, let
-\(S_v\) be the \(k\) largest scores in row \(v\). Then
+$S_v$ be the $k$ largest scores in row $v$. Then
 
 $$S_v=\mathrm{top}_k\left(\{e_{vu}:u\in N(v)\}\right),\qquad
 \alpha_{vu}=0\ \text{if}\ u\notin S_v \qquad (11)$$
 
-and the softmax in (4) runs over \(S_v\). If \(k\ge|N(v)|\), the mask is the
+and the softmax in (4) runs over $S_v$. If $k\ge|N(v)|$, the mask is the
 identity and the variant is `gat`.
 
 ### Backward pass
 
-Let \(\delta_v=\partial L/\partial z_v\). For a labelled node,
+Let $\delta_v=\partial L/\partial z_v$. For a labelled node,
 
 $$\delta_v=\frac{1}{|B|}\left(p_v-e_{y_v}\right) \qquad (12)$$
 
-and for an unlabelled node \(\delta_v=0\). The classifier and the layer then
+and for an unlabelled node $\delta_v=0$. The classifier and the layer then
 follow the usual chain rule:
 
 $$\frac{\partial L}{\partial W_o}=\sum_v\delta_v h_v^\top,\qquad
@@ -169,7 +169,7 @@ $$\frac{\partial L}{\partial W_o}=\sum_v\delta_v h_v^\top,\qquad
 $$\frac{\partial L}{\partial h_v}=W_o^\top\delta_v \qquad (14)$$
 
 For `multi_head`, the ELU sees the mean of the head outputs. Write
-\(\bar o_v=\frac{1}{K}\sum_k o_v^k\). Then
+$\bar o_v=\frac{1}{K}\sum_k o_v^k$. Then
 
 $$\frac{\partial L}{\partial o_v^k}=
 \begin{cases}
@@ -178,8 +178,8 @@ $$\frac{\partial L}{\partial o_v^k}=
 \frac{\partial L}{\partial h_v}\odot\mathrm{ELU}'(o_v^1), & \text{single head}.
 \end{cases} \qquad (15)$$
 
-The attention and value paths start from \(do_v^k=\partial L/\partial
-o_v^k\):
+The attention and value paths start from $do_v^k=\partial L/\partial
+o_v^k$:
 
 $$\frac{\partial L}{\partial\alpha_{vu}^k}
 =do_v^k\cdot p_u^k \qquad (16)$$
@@ -196,7 +196,7 @@ must decrease the others. A naive implementation that skips the subtraction
 still trains, but the attention drifts and the gradients no longer match
 finite differences.
 
-Write \(dq_{vu}^k\) for the score gradient after the LeakyReLU. For the
+Write $dq_{vu}^k$ for the score gradient after the LeakyReLU. For the
 additive score (3),
 
 $$\begin{aligned}
@@ -210,9 +210,9 @@ $$\begin{aligned}
 &=dq_{vu}^k\,a_r^k
 \end{aligned} \qquad (18)$$
 
-For GATv2, let \(q_{vu}^k=p_{l,v}^k+p_{r,u}^k\),
-\(r_{vu}^k=\mathrm{LeakyReLU}(q_{vu}^k)\), and
-\(de_{vu}^k=\partial L/\partial e_{vu}^k\). Then
+For GATv2, let $q_{vu}^k=p_{l,v}^k+p_{r,u}^k$,
+$r_{vu}^k=\mathrm{LeakyReLU}(q_{vu}^k)$, and
+$de_{vu}^k=\partial L/\partial e_{vu}^k$. Then
 
 $$\begin{aligned}
 \frac{\partial L}{\partial a^k}
@@ -239,11 +239,11 @@ $$\frac{\partial L}{\partial W_k}
 \frac{\partial L}{\partial b_k}
 =\sum_{n=1}^{N}\frac{\partial L}{\partial p_n^k} \qquad (21)$$
 
-For GATv2, (21) applies separately to \(W_l\) and \(W_r\); the bias belongs
+For GATv2, (21) applies separately to $W_l$ and $W_r$; the bias belongs
 to the left projection only, so its gradient is the sum of
-\(\partial L/\partial p_{l,v}^k\). The edge term in (10) adds
-\(\partial L/\partial a_e=\sum dq_{vu}r_{vu}\) and no parameter gradient
-for \(r\), because edge features are inputs.
+$\partial L/\partial p_{l,v}^k$. The edge term in (10) adds
+$\partial L/\partial a_e=\sum dq_{vu}r_{vu}$ and no parameter gradient
+for $r$, because edge features are inputs.
 
 ## Code walkthrough
 
@@ -343,12 +343,12 @@ by `_edge_vector`.
         return p
 ```
 
-The projection is He-initialised with variance \(2/d\), the bias starts at
-zero, and the attention vector starts small (\(0.1\)). A small \(a\) keeps
+The projection is He-initialised with variance $2/d$, the bias starts at
+zero, and the attention vector starts small ($0.1$). A small $a$ keeps
 the initial scores near zero, so the first softmax is close to uniform; a
-large \(a\) would make the layer commit to arbitrary neighbours before it has
-seen a gradient. `out_dim` is \(h\) for `multi_head` and \(Kh\) for the
-others, with \(K=1\) in the single-head variants, which is why the classifier
+large $a$ would make the layer commit to arbitrary neighbours before it has
+seen a gradient. `out_dim` is $h$ for `multi_head` and $Kh$ for the
+others, with $K=1$ in the single-head variants, which is why the classifier
 shape changes with the variant.
 
 ### Projections
@@ -428,9 +428,9 @@ constant to every neighbour and the ranking is fixed.
                 s = masked
 ```
 
-`argpartition` finds the \(k\) largest scores per head without sorting the
+`argpartition` finds the $k$ largest scores per head without sorting the
 whole row. `put_along_axis` copies only those scores into a matrix of
-\(-\infty\); `exp(-\infty)` is zero, so the softmax ignores the rest. The
+$-\infty$; `exp(-\infty)` is zero, so the softmax ignores the rest. The
 `top_k < deg` guard avoids the work when every neighbour fits.
 
 The mask is applied before the softmax, not after. Masking after would leave
@@ -453,7 +453,7 @@ the kept weights summing to less than one; masking before renormalises them.
 
 The row maximum is subtracted before `exp`; without it, a large score
 overflows and the row becomes `nan`. `alpha @ P[nb]` is the weighted sum.
-`multi_head` averages the head outputs, so `h_pre[i]` has width \(h\); the
+`multi_head` averages the head outputs, so `h_pre[i]` has width $h$; the
 single-head variants ravel the `(1, h)` output to the same width. The cache
 stores `q`, `alpha`, `nb`, and `e` because the backward pass needs all four.
 
@@ -471,7 +471,7 @@ stores `q`, `alpha`, `nb`, and `e` because the backward pass needs all four.
 `H` is the post-ELU output, which the classifier weight gradient needs. `dh`
 multiplies by `_elu_grad(h_pre)`, the derivative at the pre-activation, not
 at the output. Using the post-ELU `H` where the derivative belongs is a
-common bug; the derivative is \(1\) for positive inputs and \(\exp(x)\)
+common bug; the derivative is $1$ for positive inputs and $\exp(x)$
 for negative ones, not the output itself.
 
 ### Softmax and value backward
@@ -488,7 +488,7 @@ for negative ones, not the output itself.
 ```
 
 `do` is the gradient with respect to each head's output. For `multi_head`,
-the same vector is divided by \(K\) and tiled; for a single head it is
+the same vector is divided by $K$ and tiled; for a single head it is
 reshaped. `dalpha` is the gradient before the softmax, and `ds` applies the
 softmax Jacobian. The line `dP[...] += alpha * do` in the next block is the
 value path from equation (20); it is independent of the score and easy to
@@ -574,7 +574,7 @@ The loop is full-batch: every labelled node is in every update, so `steps`
 equals `epochs`. Weight decay is added to the gradient of every matrix whose
 name starts with `W`; the attention vectors `a` and the biases are not
 decayed. Adam's bias correction uses `self.steps`, which starts at zero and
-is incremented before the update, so the first step divides by \(1-0.9^1\),
+is incremented before the update, so the first step divides by $1-0.9^1$,
 not by zero.
 
 ### Inspecting attention
@@ -591,7 +591,7 @@ not by zero.
 `attention_weights` runs the forward pass and scatters each row's `alpha`
 into a dense `(heads, len(nodes), n)` array. Non-neighbours stay zero. Every
 row sums to one because the softmax runs over the closed neighbourhood. This
-is the array to plot or to check for collapse; a row with \(1/\deg(v)\)
+is the array to plot or to check for collapse; a row with $1/\deg(v)$
 everywhere means the layer is ignoring the features.
 
 ### What the demo checks
@@ -606,11 +606,11 @@ everywhere means the layer is ignoring the features.
     assert np.allclose(got, expected)
 ```
 
-The closed-form block sets \(W=I\), \(b=0\), \(a_l=(1,0)\), \(a_r=(0,1)\),
+The closed-form block sets $W=I$, $b=0$, $a_l=(1,0)$, $a_r=(0,1)$,
 and compares the attention row for node 1 with a hand-computed softmax. The
-expected scores are \(0\), \(1\), and \(-1\); the LeakyReLU turns the last
-one into \(-0.2\). The `edge_features` block repeats the check with edge
-values \(2\) and \(-1\) and \(a_e=0.5\).
+expected scores are $0$, $1$, and $-1$; the LeakyReLU turns the last
+one into $-0.2$. The `edge_features` block repeats the check with edge
+values $2$ and $-1$ and $a_e=0.5$.
 
 ```python
     for query, static_winner, dynamic_winner in [
@@ -645,66 +645,66 @@ checks that logits and attention permute with it.
 
 ## Complexity
 
-Let \(n\) be nodes, \(m\) undirected edges, \(d\) input features, \(h\) the
-head width, \(K\) the number of heads, \(C\) classes, \(f_e\) the edge
-feature width, and \(E\) epochs. The closed neighbourhood has \(n+2m\)
+Let $n$ be nodes, $m$ undirected edges, $d$ input features, $h$ the
+head width, $K$ the number of heads, $C$ classes, $f_e$ the edge
+feature width, and $E$ epochs. The closed neighbourhood has $n+2m$
 entries: one self term per node and two directions per edge.
 
-Per epoch, the projections cost \(O(Kndh)\), the scores and values cost
-\(O(K(n+m)h)\), the softmax costs \(O(K(n+m))\), and the classifier costs
-\(O(nCh)\). The `multi_head` readout averages to width \(h\), so the
-classifier does not pay a factor of \(K\). `edge_features` adds
-\(O(Kmf_e)\). The total is
+Per epoch, the projections cost $O(Kndh)$, the scores and values cost
+$O(K(n+m)h)$, the softmax costs $O(K(n+m))$, and the classifier costs
+$O(nCh)$. The `multi_head` readout averages to width $h$, so the
+classifier does not pay a factor of $K$. `edge_features` adds
+$O(Kmf_e)$. The total is
 
 $$O\left(Kndh+K(n+m)h+nCh+Kmf_e\right) \qquad (22)$$
 
-per epoch, times \(E\) for training. For `sparse`, add \(O(Km)\) on
+per epoch, times $E$ for training. For `sparse`, add $O(Km)$ on
 average for the top-k mask. The backward pass has the same asymptotic cost
 with a larger constant; it stores the projections and the attention rows, so
-memory is \(O(K(nh+m))\) plus the Adam state.
+memory is $O(K(nh+m))$ plus the Adam state.
 
 | Variant | Time per epoch | Extra memory |
 |:--|:--|:--|
-| `gat` | \(O(ndh+mh+nCh)\) | \(O(nh+m)\) |
-| `gatv2` | \(O(ndh+mh+nCh)\) | \(O(nh+m)\) |
-| `multi_head` | \(O(Kndh+Kmh+nCh)\) | \(O(K(nh+m))\) |
-| `edge_features` | \(O(ndh+mh+nCh+mf_e)\) | \(O(nh+m)\) |
-| `sparse` | \(O(ndh+mh+nCh+m)\) | \(O(nh+m)\) |
+| `gat` | $O(ndh+mh+nCh)$ | $O(nh+m)$ |
+| `gatv2` | $O(ndh+mh+nCh)$ | $O(nh+m)$ |
+| `multi_head` | $O(Kndh+Kmh+nCh)$ | $O(K(nh+m))$ |
+| `edge_features` | $O(ndh+mh+nCh+mf_e)$ | $O(nh+m)$ |
+| `sparse` | $O(ndh+mh+nCh+m)$ | $O(nh+m)$ |
 
-`sparse` uses `argpartition`, which is \(O(\deg)\) on average and
-\(O(\deg^2)\) per node in the worst case; a heap-based top-k is
-\(O(\deg\log k)\). The table uses the average. The dense attention matrix returned by
-`attention_weights` is \(O(Kn^2)\), but the training loop never materialises
+`sparse` uses `argpartition`, which is $O(\deg)$ on average and
+$O(\deg^2)$ per node in the worst case; a heap-based top-k is
+$O(\deg\log k)$. The table uses the average. The dense attention matrix returned by
+`attention_weights` is $O(Kn^2)$, but the training loop never materialises
 it.
 
 The dominant term depends on the graph. On a sparse graph with
-\(m=O(n)\), the projections \(Kndh\) dominate when \(d\) or \(h\) is large.
-On a dense graph with \(m=O(n^2)\), the score and value terms dominate and
-the layer is quadratic. A single high-degree hub with degree \(D\) adds
-\(O(KDh)\) to every epoch, which is why full-batch GAT is rarely used on
+$m=O(n)$, the projections $Kndh$ dominate when $d$ or $h$ is large.
+On a dense graph with $m=O(n^2)$, the score and value terms dominate and
+the layer is quadratic. A single high-degree hub with degree $D$ adds
+$O(KDh)$ to every epoch, which is why full-batch GAT is rarely used on
 power-law graphs without neighbour sampling.
 
 ## Failure modes
 
 **Attention collapse.** If the features are constant, uninformative, or
 washed out by standardisation, every score is nearly equal and each row
-becomes \(1/\deg(v)\). The layer is then a degree-normalised average, and
+becomes $1/\deg(v)$. The layer is then a degree-normalised average, and
 extra heads do not help because they all see the same features. The
 diagnostic is the row entropy of `attention_weights`: it sits near
-\(\log\deg(v)\), and the maximum weight is near \(1/\deg(v)\). Fix the
+$\log\deg(v)$, and the maximum weight is near $1/\deg(v)$. Fix the
 features or the initialisation before adding capacity.
 
 **Top-k churn.** `sparse` selects a set, not a weight. When two scores
 cross, the selected set jumps and the loss can jump with it; the gradient
 treats the mask as fixed, so it is biased around the boundary. The
-diagnostic is a row that always has exactly \(k\) nonzeros but whose
+diagnostic is a row that always has exactly $k$ nonzeros but whose
 nonzeros change identity between epochs, often with a spike in the loss.
-Use a larger \(k\), a soft top-k, or no sparsity if the graph is small.
+Use a larger $k$, a soft top-k, or no sparsity if the graph is small.
 
-**Hub blow-up.** Full-batch attention costs \(O(\deg(v)h)\) per node per
-head. A power-law graph with a few \(10^4\)-degree hubs spends most of its
-time on those rows and stores \(O(mh)\) attention caches. The diagnostic is a
-heavy-tailed per-node time profile and a dense \(O(Kn^2)\) matrix if
+**Hub blow-up.** Full-batch attention costs $O(\deg(v)h)$ per node per
+head. A power-law graph with a few $10^4$-degree hubs spends most of its
+time on those rows and stores $O(mh)$ attention caches. The diagnostic is a
+heavy-tailed per-node time profile and a dense $O(Kn^2)$ matrix if
 `attention_weights` is called. Sample neighbours (the GraphSAGE answer) or
 switch to a sparse implementation.
 

@@ -120,24 +120,24 @@ only positive similarities.
 
 ### The support matrix
 
-Let \(X\in R^{U\times I}\) be the user-by-item matrix, with \(x_{ui}>0\) when
-user \(u\) interacted with item \(i\) and \(x_{ui}=0\) when the entry is
+Let $X\in R^{U\times I}$ be the user-by-item matrix, with $x_{ui}>0$ when
+user $u$ interacted with item $i$ and $x_{ui}=0$ when the entry is
 missing. The support matrix is the indicator of an interaction:
 
 $$
 b_{ui}=\mathbf{1}\left[x_{ui}>0\right].
 \qquad (1)$$
 
-The co-occurrence count of items \(i\) and \(j\) is the dot product of their
+The co-occurrence count of items $i$ and $j$ is the dot product of their
 support columns:
 
 $$
 C_{ij}=\sum_{u=1}^{U} b_{ui}b_{uj},
 \qquad (2)$$
 
-and the item frequency is \(n_i=\sum_u b_{ui}\). The diagonal \(C_{ii}=n_i\)
+and the item frequency is $n_i=\sum_u b_{ui}$. The diagonal $C_{ii}=n_i$
 is set to zero because an item is not its own neighbour. The whole matrix is
-one product \(C=B^{\top}B\), which is the reason item-item CF is cheap to fit:
+one product $C=B^{\top}B$, which is the reason item-item CF is cheap to fit:
 a single matrix multiply over a sparse or dense support matrix.
 
 ### Cosine and Jaccard
@@ -149,7 +149,7 @@ s_{ij}^{\cos}=\frac{C_{ij}}{\sqrt{n_i n_j}}.
 \qquad (3)$$
 
 The denominator is the cosine of the two support vectors, so the score is the
-cosine of the angle between the item columns. It is bounded in \([0,1]\) for
+cosine of the angle between the item columns. It is bounded in $[0,1]$ for
 non-negative data and equals one when the two items appear in exactly the same
 histories. Jaccard divides by the size of the union instead:
 
@@ -157,45 +157,45 @@ $$
 s_{ij}^{\mathrm{jac}}=\frac{C_{ij}}{n_i+n_j-C_{ij}}.
 \qquad (4)$$
 
-The inclusion-exclusion in the denominator is what makes the range \([0,1]\)
+The inclusion-exclusion in the denominator is what makes the range $[0,1]$
 and what makes Jaccard stricter for items of unequal frequency. Both scores
-are monotone in \(C_{ij}\) for fixed margins, so they rank pairs similarly;
+are monotone in $C_{ij}$ for fixed margins, so they rank pairs similarly;
 they differ when the margins differ.
 
 ### Shrinkage
 
-A cosine estimated from \(n=C_{ij}\) shared users has variance that grows as
-\(n\) shrinks. The significance weight
+A cosine estimated from $n=C_{ij}$ shared users has variance that grows as
+$n$ shrinks. The significance weight
 
 $$
 w(n)=\frac{n}{n+\lambda}
 \qquad (5)$$
 
-leaves large-\(n\) pairs near one and sends small-\(n\) pairs towards zero,
-with the half-way point at \(n=\lambda\). The shrunk similarity is
+leaves large-$n$ pairs near one and sends small-$n$ pairs towards zero,
+with the half-way point at $n=\lambda$. The shrunk similarity is
 
 $$
 s_{ij}^{\mathrm{shr}}=s_{ij}^{\cos}\,w(C_{ij}).
 \qquad (6)$$
 
 Equation (6) is not a probability; it is a damped score. The parameter
-\(\lambda\) has the interpretation of a pseudo-count of shared users: a pair
-needs about \(\lambda\) shared users before its raw cosine is trusted at half
-weight. In the demo \(\lambda=2\) halves a pair with two co-raters and keeps
+$\lambda$ has the interpretation of a pseudo-count of shared users: a pair
+needs about $\lambda$ shared users before its raw cosine is trusted at half
+weight. In the demo $\lambda=2$ halves a pair with two co-raters and keeps
 three quarters of a pair with six.
 
 ### Adjusted cosine
 
 Adjusted cosine removes the user's global offset before correlating. Let
-\(I_u=\{i:x_{ui}>0\}\) be the items user \(u\) rated, and
+$I_u=\{i:x_{ui}>0\}$ be the items user $u$ rated, and
 
 $$
 \mu_u=\frac{1}{\lvert I_u\rvert}\sum_{k\in I_u} x_{uk}
 \qquad (7)$$
 
-the user's mean rating. The centred rating is \(a_{ui}=x_{ui}-\mu_u\) for
-observed entries and zero otherwise. For a pair \(i,j\), let
-\(U_{ij}=\{u:b_{ui}=b_{uj}=1\}\) be the co-raters. Then
+the user's mean rating. The centred rating is $a_{ui}=x_{ui}-\mu_u$ for
+observed entries and zero otherwise. For a pair $i,j$, let
+$U_{ij}=\{u:b_{ui}=b_{uj}=1\}$ be the co-raters. Then
 
 $$
 s_{ij}^{\mathrm{adj}}=
@@ -204,7 +204,7 @@ s_{ij}^{\mathrm{adj}}=
  \sqrt{\sum_{u\in U_{ij}} a_{uj}^{2}}}.
 \qquad (8)$$
 
-The restriction to \(U_{ij}\) matters. If the denominator summed over every
+The restriction to $U_{ij}$ matters. If the denominator summed over every
 rater of each item separately, two items with disjoint audiences but the same
 centred pattern would get similarity one, which is not a co-rating signal.
 Restricting both numerator and denominator to the users who rated both items
@@ -222,9 +222,9 @@ opposite tastes.
 
 ### Scoring a history
 
-Let \(H_u\) be the items in the user's history and \(v_{ui}\) the value of
-history item \(i\) (a rating, or one for implicit feedback). The score of a
-candidate \(j\) is the similarity-weighted average
+Let $H_u$ be the items in the user's history and $v_{ui}$ the value of
+history item $i$ (a rating, or one for implicit feedback). The score of a
+candidate $j$ is the similarity-weighted average
 
 $$
 \hat x_{uj}=
@@ -272,8 +272,8 @@ Every variant starts from the same three lines.
         np.fill_diagonal(cooccurrence, 0.0)
 ```
 
-`binary` is the support matrix \(B\). `counts` is the per-item frequency
-\(n_i\), and `cooccurrence` is \(B^{\top}B\). Zeroing the diagonal before any
+`binary` is the support matrix $B$. `counts` is the per-item frequency
+$n_i$, and `cooccurrence` is $B^{\top}B$. Zeroing the diagonal before any
 normalisation is important: if the diagonal stays, `similar_items` can return
 the item itself and the cosine denominator includes the item's own count
 twice. The diagonal is zeroed again after the branch for the same reason, but
@@ -291,9 +291,9 @@ The cosine branch is a guarded elementwise division.
                 where=scale > 0.0)
 ```
 
-`np.outer(counts, counts)` is the matrix of \(n_i n_j\), and the square root is
+`np.outer(counts, counts)` is the matrix of $n_i n_j$, and the square root is
 the denominator of (3). The `where` mask is not optional: an item with no
-interactions has \(n_i=0\), and `0/0` would produce `nan` that propagates
+interactions has $n_i=0$, and `0/0` would produce `nan` that propagates
 through every later sum. `out=np.zeros_like` makes those entries zero, which is
 the correct similarity for a cold item.
 
@@ -342,7 +342,7 @@ zero; dividing by the observed count gives the user mean. The `where` guard
 handles a user with no interactions, which cannot occur after `fit` validation
 but keeps the helper total. `np.where` writes the centred value only on
 observed cells, so a missing entry stays zero instead of becoming
-\(-\mu_u\).
+$-\mu_u$.
 
 The pair loop restricts both sides to the co-raters.
 
@@ -355,7 +355,7 @@ The pair loop restricts both sides to the co-raters.
                 scale = np.linalg.norm(a) * np.linalg.norm(b)
 ```
 
-`both` is the boolean co-rater mask \(U_{ij}\). Slicing with it gives the two
+`both` is the boolean co-rater mask $U_{ij}$. Slicing with it gives the two
 centred vectors over exactly the shared users, which is the numerator and the
 denominators of (8). The `scale > 0` guard skips pairs whose centred vectors
 are both zero, such as two items that every co-rater rated identically. The
@@ -409,8 +409,8 @@ The similarity assertions are hand-computed from the small matrix.
 ```
 
 The fraction is the exact adjusted cosine of items 0 and 1: the numerator is
-\(-25/36\) and the two squared norms are \(17/36\) and \(41/36\), so the
-denominator is \(\sqrt{697}/36\). An exact fraction catches a centring bug that
+$-25/36$ and the two squared norms are $17/36$ and $41/36$, so the
+denominator is $\sqrt{697}/36$. An exact fraction catches a centring bug that
 a tolerance-based comparison with a loose constant would hide. The other two
 assertions pin the sign: item 2 is positively correlated with item 0 and
 negatively with item 1, which is the taste direction the demo is built around.
@@ -432,21 +432,21 @@ and the reason the `where` masks matter.
 
 ## Complexity
 
-Let \(U\) be the number of users and \(I\) the number of items. Building the
-support matrix and the co-occurrence matrix costs \(O(UI^2)\) time and
-\(O(I^2)\) memory for the similarity matrix, plus \(O(UI)\) for the input.
-Cosine, Jaccard and shrinkage add \(O(I^2)\) elementwise work, which is
-dominated by the product. Adjusted cosine also costs \(O(UI^2)\) in the worst
-case because each of the \(I^2/2\) pairs scans \(U\) users; the Python loop adds
-a constant factor that matters only for small \(I\), where the clarity is
+Let $U$ be the number of users and $I$ the number of items. Building the
+support matrix and the co-occurrence matrix costs $O(UI^2)$ time and
+$O(I^2)$ memory for the similarity matrix, plus $O(UI)$ for the input.
+Cosine, Jaccard and shrinkage add $O(I^2)$ elementwise work, which is
+dominated by the product. Adjusted cosine also costs $O(UI^2)$ in the worst
+case because each of the $I^2/2$ pairs scans $U$ users; the Python loop adds
+a constant factor that matters only for small $I$, where the clarity is
 worth it.
 
-A query costs \(O(hI)\) for a history of length \(h\): gather the \(h\) rows,
-weight them, and sum. Ranking costs \(O(I\log I)\) for the full sort, or
-\(O(I)\) expected for a top-\(k\) partition followed by a sort of the
-shortlist. `similar_items` costs \(O(I\log I)\) for the same reason. Memory at
-serving time is the \(I^2\) matrix, which is the real constraint: at \(10^6\)
-items a dense float matrix is \(4\times10^{12}\) bytes, so production systems
+A query costs $O(hI)$ for a history of length $h$: gather the $h$ rows,
+weight them, and sum. Ranking costs $O(I\log I)$ for the full sort, or
+$O(I)$ expected for a top-$k$ partition followed by a sort of the
+shortlist. `similar_items` costs $O(I\log I)$ for the same reason. Memory at
+serving time is the $I^2$ matrix, which is the real constraint: at $10^6$
+items a dense float matrix is $4\times10^{12}$ bytes, so production systems
 keep only the top neighbours per item or use a sparse representation.
 
 The demo's counts are 6 users, 5 items, 14 interactions, density 0.467, five

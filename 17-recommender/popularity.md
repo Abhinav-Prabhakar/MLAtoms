@@ -107,15 +107,15 @@ best score first, ties by ascending id.
 
 ### The global score
 
-Let the log be a set of events \(e=(i_e,v_e,t_e)\), where \(i_e\) is the item,
-\(v_e>0\) the value and \(t_e\ge 0\) the time. The global score is the sum of
+Let the log be a set of events $e=(i_e,v_e,t_e)$, where $i_e$ is the item,
+$v_e>0$ the value and $t_e\ge 0$ the time. The global score is the sum of
 values per item:
 
 $$
 S_i=\sum_{e:\,i_e=i} v_e.
 \qquad (1)$$
 
-With binary events \(v_e=1\) this is the interaction count. The score is a
+With binary events $v_e=1$ this is the interaction count. The score is a
 sufficient statistic for the item's share of all events, and it is unbiased for
 the total engagement if the log is a complete sample of interactions. It is not
 unbiased for the next user's preference: the users who generated the log are
@@ -123,7 +123,7 @@ not a random sample of future users.
 
 ### Recency and decay
 
-Let \(T=\max_e t_e\) be the latest timestamp and \(W\) the window. The recent
+Let $T=\max_e t_e$ be the latest timestamp and $W$ the window. The recent
 score is
 
 $$
@@ -138,7 +138,7 @@ S_i^{(H)}=\sum_{e:\,i_e=i} v_e\,
 2^{-(T-t_e)/H},
 \qquad (3)$$
 
-where \(H\) is the half-life. The weight has the defining property
+where $H$ is the half-life. The weight has the defining property
 
 $$
 w(t+H)=\frac{w(t)}{2},\qquad
@@ -146,7 +146,7 @@ w(t+2H)=\frac{w(t)}{4},
 \qquad (4)$$
 
 so the parameter is interpretable without a logarithm. If an exponential form
-is more convenient, \(2^{-\Delta/H}=\exp(-\lambda\Delta)\) with
+is more convenient, $2^{-\Delta/H}=\exp(-\lambda\Delta)$ with
 
 $$
 \lambda=\frac{\ln 2}{H}.
@@ -160,7 +160,7 @@ smoother than a window and why an old but massive item can still appear.
 
 ### Bayesian smoothing
 
-Let \(\bar v_i\) be the mean value of item \(i\), \(n_i\) its event count, and
+Let $\bar v_i$ be the mean value of item $i$, $n_i$ its event count, and
 
 $$
 \mu=\frac{1}{\lvert E\rvert}\sum_{e\in E} v_e
@@ -172,26 +172,26 @@ $$
 S_i=\frac{\sum_{e:\,i_e=i} v_e + m\mu}{n_i+m},
 \qquad (7)$$
 
-where \(m\ge 0\) is the prior count. Equation (7) is a convex combination of
+where $m\ge 0$ is the prior count. Equation (7) is a convex combination of
 the item mean and the global mean:
 
 $$
 S_i=\frac{n_i}{n_i+m}\,\bar v_i+\frac{m}{n_i+m}\,\mu.
 \qquad (8)$$
 
-At \(m=0\) the score is the raw mean. As \(m\to\infty\) every score tends to
-\(\mu\). The weight on the item's own mean is \(n_i/(n_i+m)\), so an item needs
-roughly \(m\) events before its own average dominates the prior. This is the
-posterior mean of a normal-normal model. If \(y_i\sim N(\theta_i,\sigma^2/n_i)\)
-and \(\theta_i\sim N(\mu,\tau^2)\), the posterior mean is (7) with
+At $m=0$ the score is the raw mean. As $m\to\infty$ every score tends to
+$\mu$. The weight on the item's own mean is $n_i/(n_i+m)$, so an item needs
+roughly $m$ events before its own average dominates the prior. This is the
+posterior mean of a normal-normal model. If $y_i\sim N(\theta_i,\sigma^2/n_i)$
+and $\theta_i\sim N(\mu,\tau^2)$, the posterior mean is (7) with
 
 $$
 m=\frac{\sigma^2}{\tau^2}.
 \qquad (9)$$
 
-A noisy value distribution (large \(\sigma^2\)) or a tight prior across items
-(small \(\tau^2\)) both increase \(m\) and increase shrinkage. In practice \(m\)
-is tuned on a validation split; the demo uses \(m=5\) because it makes the
+A noisy value distribution (large $\sigma^2$) or a tight prior across items
+(small $\tau^2$) both increase $m$ and increase shrinkage. In practice $m$
+is tuned on a validation split; the demo uses $m=5$ because it makes the
 single-event item visibly move without erasing the signal.
 
 ### Ranking and ties
@@ -369,17 +369,17 @@ error or a missing `m` fails one of the two.
 
 ## Complexity
 
-Let \(n\) be the number of events and \(I\) the number of items. `fit` is
-\(O(n+I)\): one pass over the events for the masks and sums, and one pass over
-the items to write the score vector. Memory is \(O(I)\) for the scores, the
-counts and the seen mask, plus \(O(n)\) for the validated event matrix that the
+Let $n$ be the number of events and $I$ the number of items. `fit` is
+$O(n+I)$: one pass over the events for the masks and sums, and one pass over
+the items to write the score vector. Memory is $O(I)$ for the scores, the
+counts and the seen mask, plus $O(n)$ for the validated event matrix that the
 caller already owns.
 
-`recommend` is \(O(I\log I)\) for the full sort, which dominates when the
-catalogue is large. A top-\(k\) selection can be done in \(O(I)\) expected
-time with `np.argpartition`, followed by an \(O(k\log k)\) sort of the
-candidates; the current code chooses the simpler full sort because \(I\) is
-small in the demo. If `k` is much smaller than \(I\), partition first and sort
+`recommend` is $O(I\log I)$ for the full sort, which dominates when the
+catalogue is large. A top-$k$ selection can be done in $O(I)$ expected
+time with `np.argpartition`, followed by an $O(k\log k)$ sort of the
+candidates; the current code chooses the simpler full sort because $I$ is
+small in the demo. If `k` is much smaller than $I$, partition first and sort
 only the shortlist.
 
 The demo's counts are 31 events, 6 items, 100 time units, a window of 10, a
@@ -411,10 +411,10 @@ not part of the contract.
    seconds) makes every weight either one or zero. Verify the unit of the
    timestamp column before tuning, and plot the weight of a known event.
 
-5. **Bayesian smoothing is not scale-free.** The pseudo-count \(m\) is in units
+5. **Bayesian smoothing is not scale-free.** The pseudo-count $m$ is in units
    of events, but its effect depends on the spread of values. A prior of 5 is
    aggressive for a 1–5 rating and negligible for a play count in the
-   thousands. Standardise the values or choose \(m\) per value scale.
+   thousands. Standardise the values or choose $m$ per value scale.
 
 6. **Heavy users and bots dominate the sum.** One account with a million
    events can pin an item to the top. Deduplicate by user and item, cap the

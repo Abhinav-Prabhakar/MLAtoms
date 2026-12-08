@@ -9,8 +9,8 @@ and scales linearly in the number of walks.
 
 The interesting part is that the sampled procedure has an exact matrix
 counterpart. A random walk is a Markov chain with transition matrix
-\(P=D^{-1}A\), so the probability of reaching \(j\) from \(i\) in \(r\) steps
-is \((P^r)_{ij}\). Skip-gram with negative sampling is implicitly factorising
+$P=D^{-1}A$, so the probability of reaching $j$ from $i$ in $r$ steps
+is $(P^r)_{ij}$. Skip-gram with negative sampling is implicitly factorising
 a log of the average of those powers, a result called NetMF. That gives two
 deterministic variants: factorise the average walk matrix directly, or
 factorise the log-volume-normalised matrix that the sampled objective
@@ -27,8 +27,8 @@ calls.
 ## Intuition
 
 A random walk is a local exploration. After one step the walk is at a
-neighbour, after two steps at a neighbour of a neighbour, and after \(T\)
-steps it can be anywhere reachable within \(T\) hops. Sliding a window over
+neighbour, after two steps at a neighbour of a neighbour, and after $T$
+steps it can be anywhere reachable within $T$ hops. Sliding a window over
 the walk therefore collects pairs of nodes that are close in the graph. Two
 nodes in the same dense community appear in each other's windows far more
 often than two nodes separated by a bridge, so a model that predicts windows
@@ -44,28 +44,28 @@ centre 3, window 1: contexts {2, 4}
 pairs: (2,1) (2,3) (3,2) (3,4) ...
 ```
 
-Skip-gram gives every node two vectors: a centre vector \(h_v\) and a context
-vector \(w_v\). The score of a pair is their dot product, and the probability
-of context \(u\) given centre \(v\) is a softmax over all nodes. The softmax
+Skip-gram gives every node two vectors: a centre vector $h_v$ and a context
+vector $w_v$. The score of a pair is their dot product, and the probability
+of context $u$ given centre $v$ is a softmax over all nodes. The softmax
 denominator is expensive, so negative sampling replaces it with a binary
-decision: the observed pair should score high, and \(K\) random nodes drawn
+decision: the observed pair should score high, and $K$ random nodes drawn
 from a noise distribution should score low. The noise distribution is
-\(\deg^{3/4}\), borrowed from word2vec's unigram\(^{3/4}\) trick; the exponent
+$\deg^{3/4}$, borrowed from word2vec's unigram$^{3/4}$ trick; the exponent
 flattens the distribution so that hubs do not dominate the negatives.
 
-The matrix view comes from counting. In a walk of length \(T\), the expected
-number of times that \(j\) appears in the window of \(i\) is proportional to
-the probability that a walk from \(i\) reaches \(j\) within \(T\) steps, which
-is the sum of \((P^r)_{ij}\) for \(r=1,\dots,T\). Skip-gram is therefore
+The matrix view comes from counting. In a walk of length $T$, the expected
+number of times that $j$ appears in the window of $i$ is proportional to
+the probability that a walk from $i$ reaches $j$ within $T$ steps, which
+is the sum of $(P^r)_{ij}$ for $r=1,\dots,T$. Skip-gram is therefore
 fitting a low-rank model to a matrix of log co-occurrence rates. Levy and
 Goldberg showed this for word2vec, and Qiu et al. extended it to graphs as
 NetMF. The raw walk matrix is the co-occurrence rate before the log; the
 NetMF matrix is the rate after the log and the degree correction.
 
 Why factorise with an SVD rather than train with SGD? The SVD is
-deterministic, has no learning rate, and gives the exact best rank-\(k\)
+deterministic, has no learning rate, and gives the exact best rank-$k$
 approximation in Frobenius norm. The price is that it needs the whole
-\(n\times n\) matrix, so it is a small-graph tool. The sampled variant never
+$n\times n$ matrix, so it is a small-graph tool. The sampled variant never
 forms the matrix and is the one that scales to millions of nodes. The atom
 keeps both so the relationship is visible rather than asserted.
 
@@ -87,19 +87,19 @@ softmax; negative sampling is the variant with the clean matrix form in (13),
 and it is what node2vec and most later implementations use.
 
 `truncated_walk` builds
-\(M^{(T)}=\frac{1}{T}\sum_{r=1}^{T}P^r\) and returns the truncated SVD
-\(U_k S_k^{1/2}\). `matrix_factorization` builds the NetMF matrix
-\(\log\left(\frac{\mathrm{vol}(G)}{K}M^{(T)}D^{-1}\right)\) and factorises
+$M^{(T)}=\frac{1}{T}\sum_{r=1}^{T}P^r$ and returns the truncated SVD
+$U_k S_k^{1/2}$. `matrix_factorization` builds the NetMF matrix
+$\log\left(\frac{\mathrm{vol}(G)}{K}M^{(T)}D^{-1}\right)$ and factorises
 that instead. Both set `steps = 1`: they are direct linear-algebra
 computations, not iterative fits.
 
 The graph contract is strict. Edges are undirected, self-loops are rejected,
 duplicates are rejected, and every node must have at least one edge, because
 a walk that starts at an isolated node cannot move. `dim` must be at most
-\(n\), since a rank-\(k\) factorisation with \(k>n\) carries no extra
+$n$, since a rank-$k$ factorisation with $k>n$ carries no extra
 information. `walk_length` must be at least two for `deepwalk`; a one-node
 walk produces no pairs and the training set would be empty. The matrix
-variants accept `walk_length = 1`, where the walk matrix is just \(P\).
+variants accept `walk_length = 1`, where the walk matrix is just $P$.
 
 `negative` is the number of negative samples per positive pair, not a count
 of negative edges. `window` is the radius on each side, so a window of three
@@ -109,49 +109,49 @@ the initial embedding table, which is overwritten by the SVD.
 
 ## Derivation
 
-Let \(G=(V,E)\) be an undirected graph with \(n=|V|\) nodes and \(m=|E|\)
-edges. Let \(A\) be the adjacency matrix, \(D=\mathrm{diag}(\deg(1),\dots,
-\deg(n))\) the degree matrix, and \(P=D^{-1}A\) the random-walk transition
-matrix. Let \(T\) be the walk length, \(w\) the window radius, \(K\) the
-number of negative samples, \(d\) the embedding width, and
-\(\mathrm{vol}(G)=\sum_i\deg(i)=2m\).
+Let $G=(V,E)$ be an undirected graph with $n=|V|$ nodes and $m=|E|$
+edges. Let $A$ be the adjacency matrix, $D=\mathrm{diag}(\deg(1),\dots,
+\deg(n))$ the degree matrix, and $P=D^{-1}A$ the random-walk transition
+matrix. Let $T$ be the walk length, $w$ the window radius, $K$ the
+number of negative samples, $d$ the embedding width, and
+$\mathrm{vol}(G)=\sum_i\deg(i)=2m$.
 
 ### The walk
 
-A walk of length \(T\) is a sequence \(v_1,\dots,v_T\) with
+A walk of length $T$ is a sequence $v_1,\dots,v_T$ with
 
 $$P(v_{t+1}=j\mid v_t=i)=P_{ij}=\frac{A_{ij}}{\deg(i)} \qquad (1)$$
 
-The \(r\)-step transition probability is the \((i,j)\) entry of \(P^r\):
+The $r$-step transition probability is the $(i,j)$ entry of $P^r$:
 
 $$(P^r)_{ij}=P(v_{t+r}=j\mid v_t=i) \qquad (2)$$
 
-Because every row of \(P\) sums to one, every row of \(P^r\) sums to one, and
-so does every row of the average \(M^{(T)}\).
+Because every row of $P$ sums to one, every row of $P^r$ sums to one, and
+so does every row of the average $M^{(T)}$.
 
 ### Skip-gram
 
-For a walk and a position \(t\), the context is the set of positions within
-radius \(w\), excluding \(t\) itself. The objective is the average log
+For a walk and a position $t$, the context is the set of positions within
+radius $w$, excluding $t$ itself. The objective is the average log
 probability of the observed contexts:
 
 $$\max\ \frac{1}{N}\sum_{\text{walks}}\sum_t
 \sum_{j\in[t-w,\,t+w],\,j\ne t}
 \log p(v_j\mid v_t) \qquad (3)$$
 
-where \(N\) is the number of (centre, context) pairs and
+where $N$ is the number of (centre, context) pairs and
 
 $$p(u\mid v)=\frac{\exp\left(w_u^\top h_v\right)}
 {\sum_{u'\in V}\exp\left(w_{u'}^\top h_v\right)} \qquad (4)$$
 
-The centre table \(H\in R^{n\times d}\) and the context table
-\(W\in R^{n\times d}\) are the parameters. The softmax in (4) touches every
-node for every pair, which is \(O(n)\) per pair.
+The centre table $H\in R^{n\times d}$ and the context table
+$W\in R^{n\times d}$ are the parameters. The softmax in (4) touches every
+node for every pair, which is $O(n)$ per pair.
 
 ### Negative sampling
 
 Negative sampling replaces (4) with a binary objective. For a positive pair
-\((v,u)\) and \(K\) negatives \(u_1,\dots,u_K\) drawn independently from
+$(v,u)$ and $K$ negatives $u_1,\dots,u_K$ drawn independently from
 
 $$P_n(u)=\frac{\deg(u)^{3/4}}{\sum_{u'}\deg(u')^{3/4}} \qquad (5)$$
 
@@ -160,7 +160,7 @@ the per-pair loss is
 $$\ell_{vu}=-\log\sigma\left(w_u^\top h_v\right)
 -\sum_{k=1}^{K}\log\sigma\left(-w_{u_k}^\top h_v\right) \qquad (6)$$
 
-with \(\sigma(x)=1/(1+e^{-x})\). The first term wants the positive score to
+with $\sigma(x)=1/(1+e^{-x})$. The first term wants the positive score to
 be large; the second wants each negative score to be small. The gradient with
 respect to the centre is
 
@@ -175,26 +175,26 @@ $$\frac{\partial\ell_{vu}}{\partial w_u}
 \frac{\partial\ell_{vu}}{\partial w_{u_k}}
 =\sigma(s_k)\,h_v \qquad (8)$$
 
-where \(s=w_u^\top h_v\) and \(s_k=w_{u_k}^\top h_v\). The first coefficient
-is negative because the positive term is \(-\log\sigma(s)\), whose derivative
-is \(\sigma(s)-1\). The negative coefficient is positive because the negative
-term is \(-\log\sigma(-s_k)=\log(1+e^{s_k})\).
+where $s=w_u^\top h_v$ and $s_k=w_{u_k}^\top h_v$. The first coefficient
+is negative because the positive term is $-\log\sigma(s)$, whose derivative
+is $\sigma(s)-1$. The negative coefficient is positive because the negative
+term is $-\log\sigma(-s_k)=\log(1+e^{s_k})$.
 
 If a sampled negative happens to equal the positive context, both (8) terms
-apply to the same row of \(W\). The training loop applies them sequentially,
+apply to the same row of $W$. The training loop applies them sequentially,
 so the row receives the sum. The demo avoids the collision when it checks the
 gradients one row at a time, but the collision is not an error: it is a
 smaller effective negative count for that pair.
 
 ### The walk matrix
 
-Average the first \(T\) powers of the transition matrix:
+Average the first $T$ powers of the transition matrix:
 
 $$M^{(T)}=\frac{1}{T}\sum_{r=1}^{T}P^r \qquad (9)$$
 
-The \((i,j)\) entry is the average probability that a walk from \(i\) is at
-\(j\) after between one and \(T\) steps. For the four-node path
-\(0-1-2-3\) and \(T=3\),
+The $(i,j)$ entry is the average probability that a walk from $i$ is at
+$j$ after between one and $T$ steps. For the four-node path
+$0-1-2-3$ and $T=3$,
 
 $$P=\begin{pmatrix}
 0 & 1 & 0 & 0\\
@@ -203,7 +203,7 @@ $$P=\begin{pmatrix}
 0 & 0 & 1 & 0
 \end{pmatrix} \qquad (10)$$
 
-and the first row of \(M^{(3)}\) is
+and the first row of $M^{(3)}$ is
 
 $$M^{(3)}_{0\cdot}=\frac{1}{3}\left(
 \begin{pmatrix}0\\1\\0\\0\end{pmatrix}+
@@ -218,8 +218,8 @@ least likely.
 
 ### The NetMF matrix
 
-Qiu et al. show that the skip-gram objective with \(K\) negatives and a
-window of length \(T\) implicitly factorises
+Qiu et al. show that the skip-gram objective with $K$ negatives and a
+window of length $T$ implicitly factorises
 
 $$M^{\mathrm{NetMF}}_{ij}=\log\left(
 \frac{\mathrm{vol}(G)}{KT}\sum_{r=1}^{T}\left(P^rD^{-1}\right)_{ij}
@@ -230,12 +230,12 @@ Using (9), this is exactly
 $$M^{\mathrm{NetMF}}=\log\left(
 \frac{\mathrm{vol}(G)}{K}M^{(T)}D^{-1}\right) \qquad (13)$$
 
-with the logarithm applied entrywise. The \(D^{-1}\) on the right divides
-column \(j\) by \(\deg(j)\); it removes the stationary bias that would
-otherwise make high-degree nodes dominate every row. The \(\mathrm{vol}(G)/K\)
+with the logarithm applied entrywise. The $D^{-1}$ on the right divides
+column $j$ by $\deg(j)$; it removes the stationary bias that would
+otherwise make high-degree nodes dominate every row. The $\mathrm{vol}(G)/K$
 factor sets the overall scale of the logarithm.
 
-For the four-node path, \(\mathrm{vol}(G)=6\), \(K=1\), and
+For the four-node path, $\mathrm{vol}(G)=6$, $K=1$, and
 
 $$M^{\mathrm{NetMF}}_{0\cdot}=\log\left(
 6\cdot\begin{pmatrix}\frac16\\\frac{7}{12}\\\frac16\\\frac{1}{12}\end{pmatrix}
@@ -244,12 +244,12 @@ $$M^{\mathrm{NetMF}}_{0\cdot}=\log\left(
 \qquad (14)$$
 
 where the division is elementwise. The demo checks
-\(\log(7/4)\), \(\log(9/8)\), and \(\log(1/2)\) against the code.
+$\log(7/4)$, $\log(9/8)$, and $\log(1/2)$ against the code.
 
 ### Truncated SVD
 
-Let \(M=USV^\top\) be the SVD, with singular values
-\(s_1\ge s_2\ge\cdots\ge s_n\ge 0\). The best rank-\(k\) approximation in
+Let $M=USV^\top$ be the SVD, with singular values
+$s_1\ge s_2\ge\cdots\ge s_n\ge 0$. The best rank-$k$ approximation in
 Frobenius norm is
 
 $$M_k=U_kS_kV_k^\top,\qquad
@@ -265,12 +265,12 @@ $$E\left(S_k^{1/2}V_k^\top\right)=M_k,\qquad
 EE^\top=U_kS_kU_k^\top \qquad (17)$$
 
 The first identity is the reconstruction used by the demo; the second is the
-Gram matrix behind the cosine similarities. When \(M\) is symmetric and
-positive semidefinite, \(U=V\) and \(EE^\top=M_k\) exactly. When \(M\) is not
-symmetric, as \(M^{(T)}\) is on an irregular graph, \(EE^\top\) is the Gram
-matrix of the truncated left singular vectors, not \(M_k\) itself. The
+Gram matrix behind the cosine similarities. When $M$ is symmetric and
+positive semidefinite, $U=V$ and $EE^\top=M_k$ exactly. When $M$ is not
+symmetric, as $M^{(T)}$ is on an irregular graph, $EE^\top$ is the Gram
+matrix of the truncated left singular vectors, not $M_k$ itself. The
 cosine similarity is still a valid similarity, because it only depends on the
-rows of \(E\).
+rows of $E$.
 
 ### Cosine similarity
 
@@ -281,15 +281,15 @@ $$\mathrm{sim}(i,j)=\frac{E_i^\top E_j}{\|E_i\|\,\|E_j\|} \qquad (18)$$
 Cosine similarity ignores the embedding norm, which is useful because the SVD
 scale is arbitrary and the norm is not comparable across matrices.
 `nearest(v, k)` sorts the row of the similarity matrix and drops the node
-itself by setting its self-similarity to \(-\infty\).
+itself by setting its self-similarity to $-\infty$.
 
 ### Why the log and the degree correction
 
 The raw walk matrix has a dominant Perron eigenvector close to the stationary
-distribution \(\pi_i\propto\deg(i)\). A rank-\(k\) SVD spends its first
+distribution $\pi_i\propto\deg(i)$. A rank-$k$ SVD spends its first
 component on that vector, which is almost the same for every node, and the
 remaining components carry the community signal at a smaller scale. The
-logarithm compresses the dynamic range, and the \(D^{-1}\) factor removes the
+logarithm compresses the dynamic range, and the $D^{-1}$ factor removes the
 stationary bias. On a graph with clear communities both matrices recover
 them, as the demo shows, but the NetMF matrix is the one the sampled
 objective is actually fitting.
@@ -353,10 +353,10 @@ representation would not save the expensive step.
         self.noise_cdf[-1] = 1.0
 ```
 
-`self.transition = self.adj / self.deg[:, None]` divides row \(i\) by
-\(\deg(i)\), which is exactly \(D^{-1}A\). `self.nbrs` stores the neighbour
+`self.transition = self.adj / self.deg[:, None]` divides row $i$ by
+$\deg(i)$, which is exactly $D^{-1}A$. `self.nbrs` stores the neighbour
 indices per node so that `rng.choice` can sample one without scanning a row.
-The noise table is \(\deg^{3/4}\), normalised to a probability vector, with a
+The noise table is $\deg^{3/4}$, normalised to a probability vector, with a
 cumulative distribution for inverse-transform sampling. The last CDF entry is
 forced to one so that `searchsorted` never returns an out-of-range index.
 
@@ -364,7 +364,7 @@ forced to one so that `searchsorted` never returns an out-of-range index.
 
 A walk starts at every node, `walks_per_node` times, and takes
 `walk_length - 1` uniform steps. The first node is part of the walk, so a walk
-of length \(T\) has \(T\) nodes and \(T-1\) edges.
+of length $T$ has $T$ nodes and $T-1$ edges.
 
 ```python
     def _random_walks(self, rng) -> list:
@@ -401,8 +401,8 @@ than a wrapped one.
 
 The pair is ordered: `(center, context)` is not the same training example as
 `(context, center)`, because the centre table and the context table play
-different roles. A walk of length \(T\) with window \(w\) produces at most
-\(T(2w)\) pairs, fewer at the ends.
+different roles. A walk of length $T$ with window $w$ produces at most
+$T(2w)$ pairs, fewer at the ends.
 
 ### The skip-gram gradient
 
@@ -429,13 +429,13 @@ positive pair and its negatives:
         return loss, grad_v, grad_u, grad_neg
 ```
 
-`d_pos` is \(\sigma(s)-1\), the derivative of \(-\log\sigma(s)\) with respect
+`d_pos` is $\sigma(s)-1$, the derivative of $-\log\sigma(s)$ with respect
 to the score. `grad_v` starts with the positive term and accumulates one
 negative term per sample. `grad_u` is the positive context row, and
-`grad_neg[k]` is the \(k\)-th negative row. The function returns the loss as a
+`grad_neg[k]` is the $k$-th negative row. The function returns the loss as a
 Python float so that the training loop can accumulate it as a scalar.
 
-The negative scores use the same centre vector \(v\), so the loop is a sequence
+The negative scores use the same centre vector $v$, so the loop is a sequence
 of dot products and scaled vector additions. The code does not deduplicate
 negatives; if
 the same node is drawn twice, it receives two updates, which is the correct
@@ -443,8 +443,8 @@ behaviour for sampling with replacement.
 
 ### The walk matrix and NetMF
 
-`_walk_matrix` starts from the identity and multiplies by \(P\) on the right
-\(T\) times, accumulating the powers. The division by \(T\) at the end gives
+`_walk_matrix` starts from the identity and multiplies by $P$ on the right
+$T$ times, accumulating the powers. The division by $T$ at the end gives
 the average in (9).
 
 ```python
@@ -457,9 +457,9 @@ the average in (9).
         return total / self.walk_length
 ```
 
-`power = power @ self.transition` is \(P^r\) on iteration \(r\), and
+`power = power @ self.transition` is $P^r$ on iteration $r$, and
 `total` is the running sum. The matrix is dense, so each multiplication is
-\(O(n^3)\), and the loop is the direct evaluation of (9). A sparse graph
+$O(n^3)$, and the loop is the direct evaluation of (9). A sparse graph
 would use sparse products instead, at the cost of extra bookkeeping.
 
 `_netmf_matrix` applies the volume scale, the column-degree division, and the
@@ -474,16 +474,16 @@ log:
 ```
 
 `self.deg[None, :]` is a row vector, so the division broadcasts over columns.
-`np.maximum(scaled, 1e-12)` replaces zeros with \(10^{-12}\) before the log.
-A zero entry means that no walk of length at most \(T\) connects the pair, so
-the true log is \(-\infty\); the clamp turns it into about \(-27.6\), which is
+`np.maximum(scaled, 1e-12)` replaces zeros with $10^{-12}$ before the log.
+A zero entry means that no walk of length at most $T$ connects the pair, so
+the true log is $-\infty$; the clamp turns it into about $-27.6$, which is
 large enough to be a strong repulsion and small enough to keep the SVD finite.
 
 ### The SVD embedding
 
-`_svd_embed` returns \(U_kS_k^{1/2}\) and drops the right singular vectors.
+`_svd_embed` returns $U_kS_k^{1/2}$ and drops the right singular vectors.
 The right vectors are only needed for reconstruction; the embedding and the
-cosine similarity use \(U_k\) and \(S_k\) alone.
+cosine similarity use $U_k$ and $S_k$ alone.
 
 ```python
     def _svd_embed(self, matrix: np.ndarray) -> np.ndarray:
@@ -494,7 +494,7 @@ cosine similarity use \(U_k\) and \(S_k\) alone.
 
 `full_matrices=False` asks for the thin SVD, which avoids materialising the
 full right factor when the matrix is rectangular; for a square matrix the
-cost is still \(O(n^3)\). `k = min(self.dim, len(singular))` is defensive;
+cost is still $O(n^3)$. `k = min(self.dim, len(singular))` is defensive;
 the constructor already rejects `dim > n`.
 
 ### Training
@@ -535,7 +535,7 @@ changing the objective.
 ```
 
 The negative samples are drawn per pair with `np.searchsorted` on the CDF,
-which is inverse-transform sampling in \(O(\log n)\) per draw. The learning
+which is inverse-transform sampling in $O(\log n)$ per draw. The learning
 rate decays linearly from `lr` to `0.05 * lr`. The update is plain SGD, not
 Adam, because the original DeepWalk uses SGD and because the embedding rows
 are sparse: only the centre row, the context row, and the negative rows
@@ -577,8 +577,8 @@ produce.
         return unit[rows] @ unit.T
 ```
 
-`nearest` rejects an out-of-range node or an invalid \(k\), sets the self
-similarity to \(-\infty\), and uses a stable sort so that ties break by node
+`nearest` rejects an out-of-range node or an invalid $k$, sets the self
+similarity to $-\infty$, and uses a stable sort so that ties break by node
 id. The result excludes the query node by construction.
 
 ```python
@@ -640,7 +640,7 @@ same tables.
 The walk block checks the number of walks, their length, that every step is
 an edge, that every node starts the right number of walks, that the
 transition rows sum to one, and that the noise ratio is
-\((1/2)^{3/4}\):
+$(1/2)^{3/4}$:
 
 ```python
     print("\n== random walk transitions ==")
@@ -657,7 +657,7 @@ transition rows sum to one, and that the noise ratio is
 ```
 
 The degree ratio pins the exponent: on the path, nodes 0 and 1 have degrees
-1 and 2, so the noise ratio must be \((1/2)^{3/4}\). A missing exponent or a
+1 and 2, so the noise ratio must be $(1/2)^{3/4}$. A missing exponent or a
 uniform distribution would fail this check.
 
 The walk-matrix block compares row 0 with (11):
@@ -675,7 +675,7 @@ The walk-matrix block compares row 0 with (11):
 ```
 
 The expected row is `[1/6, 7/12, 1/6, 1/12]`. The check also pins
-\(M_{1,2}=3/8\), an entry that is not in row 0, so a transposed or
+$M_{1,2}=3/8$, an entry that is not in row 0, so a transposed or
 symmetrised matrix would fail.
 
 The NetMF block compares three entries with (14):
@@ -693,8 +693,8 @@ The NetMF block compares three entries with (14):
 ```
 
 `netmf[0, 0] = 0` because the walk probability and the degree cancel exactly:
-\(6\cdot(1/6)/1=1\). The checked entries are \(\log(7/4)\),
-\(\log(9/8)\), and \(\log(1/2)\), non-trivial fractions that a missing
+$6\cdot(1/6)/1=1$. The checked entries are $\log(7/4)$,
+$\log(9/8)$, and $\log(1/2)$, non-trivial fractions that a missing
 volume factor or a missing degree division would change.
 
 The SVD block reconstructs the full matrix from the embedding and the right
@@ -717,9 +717,9 @@ spectrum:
     print(f"  rank-2 residual equals the discarded spectrum: {resid:.4f}")
 ```
 
-The reconstruction needs the second \(S^{1/2}\) factor: the embedding is
-\(U_kS_k^{1/2}\), so the matching right factor is \(S_k^{1/2}V_k^\top\), not
-\(V_k^\top\). The residual check is Eckart–Young in (15): the squared
+The reconstruction needs the second $S^{1/2}$ factor: the embedding is
+$U_kS_k^{1/2}$, so the matching right factor is $S_k^{1/2}V_k^\top$, not
+$V_k^\top$. The residual check is Eckart–Young in (15): the squared
 Frobenius error of the best rank-2 approximation is the sum of the squared
 singular values beyond the second. The printed residual is `0.2520`.
 
@@ -790,7 +790,7 @@ The refusal block exercises the constructor and the inspection API:
 ```
 
 Twenty calls are refused: an unknown variant, a graph with fewer than two
-nodes, `dim` larger than \(n\), a one-step DeepWalk, an isolated node, an
+nodes, `dim` larger than $n$, a one-step DeepWalk, an isolated node, an
 empty edge list, a self-loop, a duplicate edge, a non-integer endpoint, a
 zero learning rate, zero negatives, a zero window, zero walks per node, a
 negative seed, an empty query, a duplicate query, an out-of-range query, and
@@ -798,31 +798,31 @@ three invalid `nearest` arguments.
 
 ## Complexity
 
-Let \(n\) be nodes, \(m\) edges, \(T\) the walk length, \(W\) the number of
-walks per node, \(w\) the window radius, \(K\) the negatives, \(d\) the
-embedding width, and \(E\) the epochs.
+Let $n$ be nodes, $m$ edges, $T$ the walk length, $W$ the number of
+walks per node, $w$ the window radius, $K$ the negatives, $d$ the
+embedding width, and $E$ the epochs.
 
 | Stage | Time | Memory |
 |:--|:--|:--|
-| Walks | \(O(nWT)\) | \(O(nWT)\) |
-| Pairs | \(O(nWT+ nWTw)\) | \(O(nWTw)\) |
-| Skip-gram epoch | \(O(nWTw(1+K)d)\) | \(O(nd)\) |
-| Walk matrix | \(O(Tn^3)\) | \(O(n^2)\) |
-| NetMF matrix | \(O(n^2)\) | \(O(n^2)\) |
-| SVD | \(O(n^3)\) | \(O(n^2)\) |
+| Walks | $O(nWT)$ | $O(nWT)$ |
+| Pairs | $O(nWT+ nWTw)$ | $O(nWTw)$ |
+| Skip-gram epoch | $O(nWTw(1+K)d)$ | $O(nd)$ |
+| Walk matrix | $O(Tn^3)$ | $O(n^2)$ |
+| NetMF matrix | $O(n^2)$ | $O(n^2)$ |
+| SVD | $O(n^3)$ | $O(n^2)$ |
 
-The pair count is at most \(2nWTw\), so the skip-gram epoch is linear in the
-number of pairs and in \((1+K)d\). The walk matrix is the expensive
-deterministic step: \(T\) dense matrix multiplications, each \(O(n^3)\). The
-SVD is also \(O(n^3)\), so the matrix variants are cubic in the node count and
+The pair count is at most $2nWTw$, so the skip-gram epoch is linear in the
+number of pairs and in $(1+K)d$. The walk matrix is the expensive
+deterministic step: $T$ dense matrix multiplications, each $O(n^3)$. The
+SVD is also $O(n^3)$, so the matrix variants are cubic in the node count and
 practical only for graphs up to a few thousand nodes. The sampled variant is
 linear in the number of walks and pairs, which is why it is the one used at
 scale.
 
 The memory column is the peak for the stage. The walk matrix and the NetMF
-matrix each need a dense \(n\times n\) array; the SVD adds the \(n\times n\)
+matrix each need a dense $n\times n$ array; the SVD adds the $n\times n$
 left and right singular vector matrices. The skip-gram variant stores only the
-two \(n\times d\) tables and the pair list.
+two $n\times d$ tables and the pair list.
 
 ## Failure modes
 
@@ -839,7 +839,7 @@ matrix. If cross-component links matter, add them or use a
 structural embedding that sees the whole graph.
 
 **Degree bias.** High-degree nodes appear as contexts more often and have
-more neighbours to be walked to. The \(\deg^{3/4}\) noise distribution
+more neighbours to be walked to. The $\deg^{3/4}$ noise distribution
 flattens the negatives, but the positive distribution still follows the
 walks. The diagnostic is a correlation between embedding norm and degree, or
 a downstream accuracy gap between low- and high-degree nodes. The fixes are
@@ -849,23 +849,23 @@ aggregates rather than samples.
 **Window and walk length.** A short walk with a wide window sees almost the
 whole graph and mixes communities; a long walk with a narrow window sees only
 local structure and needs many walks to cover the graph. The defaults in
-this atom are \(T=10\), \(w=3\); the original paper uses a wider window.
+this atom are $T=10$, $w=3$; the original paper uses a wider window.
 The diagnostic is a similarity matrix that is either too uniform or too
-block-local. Tune \(T\)
-and \(w\) on a validation task, not on the training loss.
+block-local. Tune $T$
+and $w$ on a validation task, not on the training loss.
 
 **Negative collisions.** A negative can equal the centre or the context.
 When it equals the context, the same row receives both the positive and the
 negative gradient; the training loop applies both, so the effective negative
 count is smaller for that pair. This is standard sampling with replacement
-and is not a bug, but it matters when \(n\) is small and \(K\) is large. The
+and is not a bug, but it matters when $n$ is small and $K$ is large. The
 fix is to resample without replacement for small graphs.
 
-**Log of zero in NetMF.** A pair with no walk of length at most \(T\) has
-zero probability, so the true matrix entry is \(-\infty\). The code clamps at
-\(10^{-12}\), which produces about \(-27.6\). A few such entries can dominate
+**Log of zero in NetMF.** A pair with no walk of length at most $T$ has
+zero probability, so the true matrix entry is $-\infty$. The code clamps at
+$10^{-12}$, which produces about $-27.6$. A few such entries can dominate
 the SVD and pull the embedding apart. The diagnostic is a handful of very
-negative entries or a singular spectrum with one huge value. Increase \(T\),
+negative entries or a singular spectrum with one huge value. Increase $T$,
 add a small prior, or use `truncated_walk` instead.
 
 **SVD sign and rotation ambiguity.** The SVD is unique only up to signs and,
@@ -931,7 +931,7 @@ millions of nodes.
   the original node-classification benchmarks.
 - Mikolov, Sutskever, Chen, Corrado, and Dean, *Distributed Representations
   of Words and Phrases and their Compositionality*, NeurIPS 2013. Skip-gram
-  with negative sampling and the unigram\(^{3/4}\) noise distribution.
+  with negative sampling and the unigram$^{3/4}$ noise distribution.
 - Qiu, Dong, Ma, Li, Wang, and Tang, *NetMF: Network Embedding as Matrix
   Factorization*, WSDM 2018. The closed-form matrix that DeepWalk implicitly
   factorises, and the log-volume normalisation.

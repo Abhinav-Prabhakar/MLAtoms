@@ -56,9 +56,9 @@ sequences; dynamic masks reach 0.953 and 0.875. The gap is the point.
 ELECTRA changes the question. Instead of asking "what token belongs here?", it
 asks "was this token replaced?" for every position. The generator is a small
 masked language model; it proposes a replacement at a sampled position, and
-the discriminator sees the resulting sequence and scores all \(T\) positions.
-A masked language model gets a learning signal from \(k\) positions per
-sequence; the discriminator gets one from all \(T\). That density is why
+the discriminator sees the resulting sequence and scores all $T$ positions.
+A masked language model gets a learning signal from $k$ positions per
+sequence; the discriminator gets one from all $T$. That density is why
 ELECTRA can match BERT with less compute. The catch is that the generator must
 be weaker than the discriminator: if the generator is perfect, every token is
 original, every label is zero, and the discriminator has nothing to learn.
@@ -80,7 +80,7 @@ corruption than Gaussian noise because the missing patches carry no
 information at all, which is why MAE can use a much larger corruption rate.
 
 The encoder in this file is a windowed bag of neighbours, not self-attention.
-For position \(i\) it averages the embeddings of the tokens within two steps
+For position $i$ it averages the embeddings of the tokens within two steps
 and adds a position embedding. That is enough to make the cyclic-shift corpus
 learnable, and it keeps the file focused on the objectives. A real system
 would swap in a Transformer; the loss, the corruption policy and the gradient
@@ -124,7 +124,7 @@ checks would not change.
   visible but noisy; the model reconstructs the clean image. Pick it when the
   corruption you expect at test time is noise rather than missing data, or as
   a baseline for MAE. It is also the easier optimisation problem: the encoder
-  sees all \(P\) patches, so the gradient is denser.
+  sees all $P$ patches, so the gradient is denser.
 
 All five share the same pattern: corrupt, encode, predict, and apply the loss
 only where the corruption happened. They differ in what is corrupted, what the
@@ -134,9 +134,9 @@ model is asked to output, and how the loss is weighted.
 
 ### The masked language modelling objective
 
-Let \(x=(x_1,\dots,x_T)\) be a sequence of token ids from a vocabulary of size
-\(V\), and let \(M\subseteq\{1,\dots,T\}\) be the set of masked positions with
-\(|M|=k\). The corrupted input is \(\tilde{x}\). The model assigns a
+Let $x=(x_1,\dots,x_T)$ be a sequence of token ids from a vocabulary of size
+$V$, and let $M\subseteq\{1,\dots,T\}$ be the set of masked positions with
+$|M|=k$. The corrupted input is $\tilde{x}$. The model assigns a
 probability to every vocabulary item at every masked position, and the loss is
 the mean negative log-likelihood of the true tokens:
 
@@ -148,14 +148,14 @@ $$
 
 The mean, rather than the sum, keeps the gradient scale independent of the
 mask ratio. It also makes the loss comparable across sequences with different
-mask counts. In this implementation \(k=\mathrm{round}(0.15\,T)\), with a minimum
+mask counts. In this implementation $k=\mathrm{round}(0.15\,T)$, with a minimum
 of one, so a 16-token sequence masks two positions.
 
 ### The corruption policy
 
 Each masked position is corrupted independently. Draw
-\(u_i\sim\mathrm{Unif}(0,1)\) and a random token
-\(r_i\sim\mathrm{Unif}(V\setminus\{x_i\})\), then set
+$u_i\sim\mathrm{Unif}(0,1)$ and a random token
+$r_i\sim\mathrm{Unif}(V\setminus\{x_i\})$, then set
 
 $$
 \tilde{x}_i=
@@ -166,8 +166,8 @@ x_i & u_i\ge 0.9,
 \end{cases}
 \qquad (2)$$
 
-where \(m\) is the mask id, a reserved row of the embedding table. The random
-branch samples from \(V-1\) tokens and skips the original, so the replacement
+where $m$ is the mask id, a reserved row of the embedding table. The random
+branch samples from $V-1$ tokens and skips the original, so the replacement
 is always a genuine alternative. The keep branch leaves the token untouched;
 the model still has to predict it, but it can do so by copying the input. That
 is intentional: the copy path is only 10% of the positions, and it stops the
@@ -180,8 +180,8 @@ error of the target.
 
 ### The encoder and the softmax head
 
-The encoder is a single-layer bag of neighbours. For position \(i\), let
-\(N(i)=\{j:0<|j-i|\le w\}\) be the indices within window \(w\). Then
+The encoder is a single-layer bag of neighbours. For position $i$, let
+$N(i)=\{j:0<|j-i|\le w\}$ be the indices within window $w$. Then
 
 $$
 c_i = E_{x_i}
@@ -191,16 +191,16 @@ c_i = E_{x_i}
 h_i=\tanh(W_1 c_i+b_1),
 \qquad (3)$$
 
-where \(E\in R^{(V+1)\times d}\) is the token embedding table (the extra row
-is the mask), \(P\in R^{T\times d}\) is the position embedding, and
-\(W_1\in R^{d\times d}\). The context vector is the token itself plus the
+where $E\in R^{(V+1)\times d}$ is the token embedding table (the extra row
+is the mask), $P\in R^{T\times d}$ is the position embedding, and
+$W_1\in R^{d\times d}$. The context vector is the token itself plus the
 mean of its neighbours plus its position. At the boundaries the neighbour set
 is smaller, so the mean is taken over however many neighbours exist. The mask
 token has its own embedding row, which is how the model represents "something
 was removed here".
 
 The output head is untied from the embedding table. A separate matrix
-\(W\in R^{d\times V}\) and bias \(b\in R^{V}\) produce logits, and a softmax
+$W\in R^{d\times V}$ and bias $b\in R^{V}$ produce logits, and a softmax
 turns them into probabilities:
 
 $$
@@ -211,13 +211,13 @@ p_\theta(x_i=v\mid\tilde{x})
 \qquad (4)$$
 
 Tying the head to the embedding table is common in large models and saves
-\(dV\) parameters. This implementation leaves them untied because the demo is
+$dV$ parameters. This implementation leaves them untied because the demo is
 small and the extra capacity makes the optimisation easier to reason about.
 
 ### The gradient
 
-Let \(z_i=h_i^\top W+b\) be the logit vector at position \(i\) and
-\(e_{x_i}\) the one-hot vector of the true token. The cross-entropy gradient
+Let $z_i=h_i^\top W+b$ be the logit vector at position $i$ and
+$e_{x_i}$ the one-hot vector of the true token. The cross-entropy gradient
 with respect to the logits is the predicted distribution minus the target:
 
 $$
@@ -227,19 +227,19 @@ $$
 \left(p_\theta(\cdot\mid\tilde{x})-e_{x_i}\right).
 \qquad (5)$$
 
-The \(1/|M|\) factor is the mean in equation (1). The gradient reaches the
+The $1/|M|$ factor is the mean in equation (1). The gradient reaches the
 encoder only through the masked positions: `dc` is zero everywhere else in
 the code. That is why the visible positions cost a forward pass but no
 backward pass through the head, and it is the first place a naive
-implementation goes wrong. If you forget the division by \(|M|\), the
-gradient is \(k\) times too large and the learning rate that worked for one
+implementation goes wrong. If you forget the division by $|M|$, the
+gradient is $k$ times too large and the learning rate that worked for one
 mask ratio fails for another.
 
 ### Static versus dynamic masks
 
 BERT samples the mask set once, during preprocessing, and stores the corrupted
-sequences. RoBERTa samples a new set every epoch. Formally, for sequence \(s\)
-and epoch \(e\),
+sequences. RoBERTa samples a new set every epoch. Formally, for sequence $s$
+and epoch $e$,
 
 $$
 M_s^{(e)}=
@@ -249,10 +249,10 @@ M_s & \text{static (BERT)},\\
 \end{cases}
 \qquad (6)$$
 
-where \([T]=\{1,\dots,T\}\). With a static mask, the training objective is a
-sum of \(|M|\) fixed classification problems per sequence. A model with
+where $[T]=\{1,\dots,T\}$. With a static mask, the training objective is a
+sum of $|M|$ fixed classification problems per sequence. A model with
 enough capacity can lower the loss by storing the answer for each pair
-\((s,i)\) rather than learning the function that maps context to token. The
+$(s,i)$ rather than learning the function that maps context to token. The
 demo makes this concrete: 32 training sequences, two masked positions each,
 64 fixed answers. The static model fits all 64 (training accuracy 1.000) but
 recovers only 41.7% of the tokens when the same sequences are masked
@@ -266,11 +266,11 @@ process.
 
 ### ELECTRA: replaced-token detection
 
-ELECTRA trains two models. A generator \(G\), a small masked language model,
+ELECTRA trains two models. A generator $G$, a small masked language model,
 is trained with equation (1). At each step a set of positions is sampled, the
 generator's input is corrupted with the 80/10/10 policy, and a token
-\(\hat{x}_i\sim p_G(\cdot\mid\tilde{x})\) is sampled at every selected
-position. The discriminator \(D\) sees the sequence with those samples in
+$\hat{x}_i\sim p_G(\cdot\mid\tilde{x})$ is sampled at every selected
+position. The discriminator $D$ sees the sequence with those samples in
 place and predicts, for every position, whether the token is original or
 replaced.
 
@@ -289,9 +289,9 @@ trained first and then frozen. That is a deliberate simplification, and it
 also makes the asymmetry explicit: the generator is a proposal mechanism, not
 a competitor.
 
-The discriminator loss is a weighted binary cross-entropy over all \(T\)
-positions. Let \(y_i=1[\hat{x}_i\ne x_i]\) be the replacement label and
-\(s_i=h_i^\top w+b\) the discriminator score. Then
+The discriminator loss is a weighted binary cross-entropy over all $T$
+positions. Let $y_i=1[\hat{x}_i\ne x_i]$ be the replacement label and
+$s_i=h_i^\top w+b$ the discriminator score. Then
 
 $$
 \mathcal{L}_{\mathrm{RTD}}
@@ -304,7 +304,7 @@ y_i\log\sigma(s_i)
 \right],
 \qquad (8)$$
 
-with \(w(y)=1+(\lambda-1)y\) and \(\lambda=5\). The weight compensates for the
+with $w(y)=1+(\lambda-1)y$ and $\lambda=5$. The weight compensates for the
 low replacement rate: with two sampled positions out of 16 and a generator
 that is right most of the time, only about 9% of positions are positive. An
 unweighted loss can reach a low value by predicting "original" everywhere.
@@ -319,8 +319,8 @@ balanced accuracy of 0.972.
 
 ### MAE: masked autoencoding
 
-An image is a set of \(P\) patches, each a vector in \(R^{d_p}\). A subset
-\(V\subseteq\{1,\dots,P\}\) is visible and the rest, \(M\), is hidden. The
+An image is a set of $P$ patches, each a vector in $R^{d_p}$. A subset
+$V\subseteq\{1,\dots,P\}$ is visible and the rest, $M$, is hidden. The
 encoder sees only the visible patches and pools them into one latent vector:
 
 $$
@@ -331,7 +331,7 @@ The mean pool is the simplest function that is invariant to the order of the
 visible patches. It is also the first place information is lost: the encoder
 does not record which patches were visible, only their average. The decoder
 gets the latent back at every position, concatenated with a learned position
-embedding \(p_i\):
+embedding $p_i$:
 
 $$
 \hat{x}_i
@@ -355,7 +355,7 @@ $$
 \sum_{i\in M}\lVert\hat{x}_i-x_i\rVert_2^2.
 \qquad (11)$$
 
-The \(1/(|M|d_p)\) normalisation makes the loss the mean squared error per
+The $1/(|M|d_p)$ normalisation makes the loss the mean squared error per
 coordinate over the hidden set, independent of the mask ratio. MAE uses a 75%
 mask ratio by default: four visible patches out of sixteen. The paper's
 ablation finds that a high ratio is what forces the encoder to reason globally
@@ -365,7 +365,7 @@ to copying.
 ### Denoising autoencoders
 
 A denoising autoencoder keeps every patch but corrupts each one with Gaussian
-noise. With \(\epsilon_i\sim N(0,I)\) and noise scale \(\sigma\),
+noise. With $\epsilon_i\sim N(0,I)$ and noise scale $\sigma$,
 
 $$
 \mathcal{L}_{\mathrm{DAE}}
@@ -382,8 +382,8 @@ The model is asked to recover the clean patch from a noisy one. The noise
 forces the encoder to learn a manifold on which the clean data lies: directions
 off the manifold are the ones the noise excites, and the reconstruction
 projects them back. Unlike MAE, the encoder sees every patch, so the gradient
-is denser and the optimisation is easier. The demo uses \(\sigma=0.5\) at
-evaluation and \(\sigma=0.4\) during training, which keeps the test noise
+is denser and the optimisation is easier. The demo uses $\sigma=0.5$ at
+evaluation and $\sigma=0.4$ during training, which keeps the test noise
 slightly outside the training distribution.
 
 ### The reconstruction gradient
@@ -402,7 +402,7 @@ number of coordinates in the masked set, not the whole image. In the code this
 is the line `2.0 * difference / difference.size`, where `difference` already
 contains only the target patches. The gradient then flows through the decoder,
 through the mean pool, and into the encoder. The mean pool's derivative is a
-sum over the decoder positions followed by a division by \(|V|\); the code
+sum over the decoder positions followed by a division by $|V|$; the code
 does the sum in `d_latent` and the division in `d_hidden`.
 
 ## Code walkthrough
@@ -436,9 +436,9 @@ one label per position.
 ```
 
 The non-obvious line is `if replacement >= sequence[position]`. Sampling
-uniformly from \(V-1\) and then skipping the original is the
-standard way to draw from \(V\setminus\{x_i\}\) without a rejection loop. If
-you sample from \(V\) and allow the original, the random branch sometimes
+uniformly from $V-1$ and then skipping the original is the
+standard way to draw from $V\setminus\{x_i\}$ without a rejection loop. If
+you sample from $V$ and allow the original, the random branch sometimes
 produces an unchanged token, which silently turns 10% of the random draws into
 keep draws and weakens the corruption.
 
@@ -581,7 +581,7 @@ the latent to every position and concatenates the position embeddings.
 `image[visible]` is the line that makes the task hard. The encoder never sees
 the masked patches, so it cannot copy them; the only route to the loss is
 through the global structure that the visible patches reveal. `np.tile`
-repeats the same latent for all \(P\) decoder positions; the position
+repeats the same latent for all $P$ decoder positions; the position
 embedding is what lets one shared decoder produce different outputs at
 different positions.
 
@@ -600,10 +600,10 @@ patches.
         d_hidden = np.tile(d_latent / len(visible), (len(visible), 1))
 ```
 
-The sum in `d_latent` collects the gradient from all \(P\) decoder positions,
+The sum in `d_latent` collects the gradient from all $P$ decoder positions,
 including the ones that were not in the loss; those rows of `d_decoder` are
 zero, so they contribute nothing. The division by `len(visible)` is the
-derivative of the mean. If you forget it, the encoder receives \(|V|\) times
+derivative of the mean. If you forget it, the encoder receives $|V|$ times
 too much gradient and the encoder and decoder learn at different rates.
 
 ### The synthetic patches
@@ -647,45 +647,45 @@ saw a fixed view in the first place.
 
 ## Complexity
 
-Let \(T\) be the sequence length, \(V\) the vocabulary size, \(d\) the model
-width, \(w\) the window radius, \(k\) the number of masked positions per
-sequence, \(n\) the number of sequences and \(E\) the number of epochs.
+Let $T$ be the sequence length, $V$ the vocabulary size, $d$ the model
+width, $w$ the window radius, $k$ the number of masked positions per
+sequence, $n$ the number of sequences and $E$ the number of epochs.
 
 For the masked language model, the parameters are the token table
-\((V+1)d\), the position table \(Td\), the encoder \(d^2+d\), and the head
-\(dV+V\). The total is \(O(d(V+T+d))\). A forward pass costs
-\(O(Twd+Td^2+kdV)\): the neighbour mean is \(O(Twd)\), the encoder matrix is
-\(O(Td^2)\), and the head is evaluated only at the \(k\) masked positions.
+$(V+1)d$, the position table $Td$, the encoder $d^2+d$, and the head
+$dV+V$. The total is $O(d(V+T+d))$. A forward pass costs
+$O(Twd+Td^2+kdV)$: the neighbour mean is $O(Twd)$, the encoder matrix is
+$O(Td^2)$, and the head is evaluated only at the $k$ masked positions.
 The backward pass is the same order. Training is
-\(O(En(Twd+Td^2+kdV))\), and memory is \(O(Td+d^2+dV)\) per sequence.
+$O(En(Twd+Td^2+kdV))$, and memory is $O(Td+d^2+dV)$ per sequence.
 
-ELECTRA pays for two encoders. With generator width \(d_g\) and discriminator
-width \(d_d\), the parameters are
-\(O(d_g(V+T+d_g)+d_d(V+T+d_d))\), and the discriminator's head is evaluated at
-all \(T\) positions, not just \(k\). That is the trade: the discriminator
+ELECTRA pays for two encoders. With generator width $d_g$ and discriminator
+width $d_d$, the parameters are
+$O(d_g(V+T+d_g)+d_d(V+T+d_d))$, and the discriminator's head is evaluated at
+all $T$ positions, not just $k$. That is the trade: the discriminator
 scores every position while the MLM scores only the masked ones, so it
-produces about \(T/k\) times as many labels per sequence. With \(V=d\) the
+produces about $T/k$ times as many labels per sequence. With $V=d$ the
 two heads cost roughly the same, but the discriminator's labels are noisier
 because they depend on the generator. The demo therefore trains the
 discriminator for 400 epochs and the generator for 20.
 
-For the autoencoders, let \(P\) be the number of patches, \(d_p\) the patch
-dimension, \(d\) the latent width, \(e\) the decoder width and \(q\) the
+For the autoencoders, let $P$ be the number of patches, $d_p$ the patch
+dimension, $d$ the latent width, $e$ the decoder width and $q$ the
 position-embedding dimension. The parameters are
-\(O(d_p d+Pq+e(d+q+d_p))\). The MAE forward pass is
-\(O(|V|d_p d+Pe(d+q+d_p))\): the encoder touches only the visible patches, while
-the decoder touches all \(P\). The DAE forward pass replaces \(|V|\) with
-\(P\), so it is more expensive per image but gets a gradient from every patch.
+$O(d_p d+Pq+e(d+q+d_p))$. The MAE forward pass is
+$O(|V|d_p d+Pe(d+q+d_p))$: the encoder touches only the visible patches, while
+the decoder touches all $P$. The DAE forward pass replaces $|V|$ with
+$P$, so it is more expensive per image but gets a gradient from every patch.
 Each autoencoder run has 1,140 parameters and 7,680 updates; each MLM run has
 1,072 parameters and 9,600 updates (the demo runs two); ELECTRA has 1,297
 parameters and 13,440 updates.
 
 For the language models the encoder matrix multiply dominates, not the
-embedding lookup. The windowed neighbour mean is linear in \(w\), which is why
+embedding lookup. The windowed neighbour mean is linear in $w$, which is why
 a larger window is cheap here but quadratic in a full attention layer. For the
-autoencoders the decoder is the larger term: it touches all \(P\) positions
+autoencoders the decoder is the larger term: it touches all $P$ positions
 while the encoder touches only the visible ones. The head is the term that
-grows with the vocabulary: \(kdV\) for the MLM, \(Td_d\) for the
+grows with the vocabulary: $kdV$ for the MLM, $Td_d$ for the
 discriminator, and no vocabulary at all for the autoencoders.
 
 ## Failure modes

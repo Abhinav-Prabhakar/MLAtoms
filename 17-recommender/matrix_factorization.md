@@ -128,18 +128,18 @@ entry.
 
 ### The biased factor model
 
-Let \(r_{ui}\) be the rating of user \(u\) for item \(i\), observed on the set
-\(\Omega\). The model is
+Let $r_{ui}$ be the rating of user $u$ for item $i$, observed on the set
+$\Omega$. The model is
 
 $$
 \hat r_{ui}=\mu+b_u+b_i+p_u^{\top}q_i,
 \qquad (1)$$
 
-where \(\mu\) is the global mean, \(b_u\) and \(b_i\) are scalar biases, and
-\(p_u,q_i\in R^k\) are the latent factors. The prediction is linear in each
+where $\mu$ is the global mean, $b_u$ and $b_i$ are scalar biases, and
+$p_u,q_i\in R^k$ are the latent factors. The prediction is linear in each
 block, which is what makes both SGD and ALS tractable. The biases are not
-identifiable without a constraint: adding a constant to every \(b_u\) and
-subtracting it from every \(b_i\) leaves the prediction unchanged. The usual
+identifiable without a constraint: adding a constant to every $b_u$ and
+subtracting it from every $b_i$ leaves the prediction unchanged. The usual
 fix is to centre the biases or to regularise them towards zero, which is what
 the L2 term does.
 
@@ -182,22 +182,22 @@ b_u\leftarrow b_u+\eta\left(e_{ui}-\lambda b_u\right),\qquad
 b_i\leftarrow b_i+\eta\left(e_{ui}-\lambda b_i\right).
 \qquad (5)$$
 
-The factor update uses the *old* value of the other factor; updating \(p_u\)
-before reading \(q_i\) would make the step asymmetric and break the symmetry of
+The factor update uses the *old* value of the other factor; updating $p_u$
+before reading $q_i$ would make the step asymmetric and break the symmetry of
 the model. The code copies both vectors before writing either, which is the
 same precaution. The global mean is not updated during training; it is fixed
 at the mean of the observed ratings.
 
 The learning rate has to be small enough that the factors do not oscillate.
-A useful scale is \(1/\sqrt{\text{number of ratings}}\), but the demo uses a
-constant \(0.03\) because the matrix is tiny and the factors start near zero.
+A useful scale is $1/\sqrt{\text{number of ratings}}$, but the demo uses a
+constant $0.03$ because the matrix is tiny and the factors start near zero.
 The regularisation term is applied on every step, so a factor that is never
 touched by a rating decays towards zero.
 
 ### ALS
 
 ALS fixes one side and solves the other exactly. With the item factors and
-item biases fixed, the terms for user \(u\) decouple from every other user:
+item biases fixed, the terms for user $u$ decouple from every other user:
 
 $$
 \min_{p_u,b_u}\sum_{i\in I_u}
@@ -205,9 +205,9 @@ $$
 +\lambda\left(\lVert p_u\rVert^2+b_u^2\right).
 \qquad (6)$$
 
-This is a ridge regression with the design matrix \(Q_u\), whose rows are the
-item factors for the items user \(u\) rated. Appending a column of ones to
-\(Q_u\) lets the same solve produce the bias:
+This is a ridge regression with the design matrix $Q_u$, whose rows are the
+item factors for the items user $u$ rated. Appending a column of ones to
+$Q_u$ lets the same solve produce the bias:
 
 $$
 \begin{bmatrix}p_u\\ b_u\end{bmatrix}
@@ -215,23 +215,23 @@ $$
 \tilde Q_u^{\top}\left(r_u-\mu-b_{I_u}\right),
 \qquad (7)$$
 
-where \(\tilde Q_u=[Q_u,\mathbf{1}]\). The item solve is the mirror image with
+where $\tilde Q_u=[Q_u,\mathbf{1}]$. The item solve is the mirror image with
 the user factors and user biases. Each sweep decreases the objective because
 each block solve is exact; the training RMSE can still fluctuate slightly,
 because the objective also includes the penalty and the two are not the same
 quantity.
 
-The normal equations are \((k+1)\times(k+1)\), so the cost per user is
-\(O(\lvert I_u\rvert k^2+k^3)\). With a positive \(\lambda\) the matrix is
-positive definite even when a user has fewer than \(k+1\) ratings; without it,
+The normal equations are $(k+1)\times(k+1)$, so the cost per user is
+$O(\lvert I_u\rvert k^2+k^3)$. With a positive $\lambda$ the matrix is
+positive definite even when a user has fewer than $k+1$ ratings; without it,
 the system can be singular. That is why this implementation requires a
 positive regularisation and adds the ridge to every solve.
 
 ### Truncated SVD
 
 The SVD baseline replaces each missing entry with the user's mean rating,
-producing a dense matrix \(\tilde R\). The truncated SVD keeps the largest
-\(k\) singular values:
+producing a dense matrix $\tilde R$. The truncated SVD keeps the largest
+$k$ singular values:
 
 $$
 \tilde R\approx U_k\Sigma_k V_k^{\top},\qquad
@@ -254,8 +254,8 @@ $$
 +\lambda\lVert X\rVert_*,
 \qquad (9)$$
 
-where \(P_{\Omega}\) keeps the observed entries and zeroes the rest, and
-\(\lVert X\rVert_*=\sum_j\sigma_j(X)\) is the nuclear norm. The penalty is the
+where $P_{\Omega}$ keeps the observed entries and zeroes the rest, and
+$\lVert X\rVert_*=\sum_j\sigma_j(X)$ is the nuclear norm. The penalty is the
 convex envelope of the rank, so the problem is convex even though the factor
 model is not.
 
@@ -383,7 +383,7 @@ The solve itself is a direct linear system.
 `columns` are the items the user rated, so `design` contains only observed
 pairs. The target subtracts the global mean and the current item biases, which
 are the terms that are not being solved for. `design.T @ design + ridge` is a
-\((k+1)\times(k+1)\) positive-definite matrix; `np.linalg.solve` is the right
+$(k+1)\times(k+1)$ positive-definite matrix; `np.linalg.solve` is the right
 primitive because the system is small and dense. The last entry of the
 solution is the bias, which is why the slice ends at `self.factors`.
 
@@ -506,23 +506,23 @@ stronger claim than a lower RMSE.
 
 ## Complexity
 
-Let \(U\) be users, \(I\) items, \(k\) factors, \(n=|\Omega|\) observed
-ratings and \(E\) epochs. SGD costs \(O(Enk)\) time and \(O((U+I)k)\) memory
-for the factors, plus \(O(n)\) for the coordinate lists. The per-rating work is
+Let $U$ be users, $I$ items, $k$ factors, $n=|\Omega|$ observed
+ratings and $E$ epochs. SGD costs $O(Enk)$ time and $O((U+I)k)$ memory
+for the factors, plus $O(n)$ for the coordinate lists. The per-rating work is
 two dot products and two vector updates, which is why SGD scales to matrices
 with billions of entries.
 
-ALS costs \(O(E(U+I)k^3+nk^2)\) time: each user and item solves a
-\((k+1)\times(k+1)\) system, and building the normal equations costs
-\(O(nk^2)\) across a sweep. The cubic term is small because \(k\) is usually
+ALS costs $O(E(U+I)k^3+nk^2)$ time: each user and item solves a
+$(k+1)\times(k+1)$ system, and building the normal equations costs
+$O(nk^2)$ across a sweep. The cubic term is small because $k$ is usually
 between 8 and 128. The memory is the same factor storage plus the dense
-observed mask, \(O(UI)\) bits if stored densely, or \(O(n)\) if stored as
+observed mask, $O(UI)$ bits if stored densely, or $O(n)$ if stored as
 coordinates.
 
-The full SVD costs \(O(UI\min(U,I))\) time and \(O(UI)\) memory. A truncated
+The full SVD costs $O(UI\min(U,I))$ time and $O(UI)$ memory. A truncated
 solver can do better, but `np.linalg.svd` computes the full decomposition, so
 the baseline is practical only for small or medium matrices. Soft-impute runs
-one SVD per iteration, so its cost is \(O(EUI\min(U,I))\), which is the reason
+one SVD per iteration, so its cost is $O(EUI\min(U,I))$, which is the reason
 it is used on moderate matrices or with a randomised truncated SVD.
 
 The demo's counts are 8 users, 10 items, 44 training ratings, 12 test ratings,
@@ -547,15 +547,15 @@ contract.
 
 3. **The biases and factors are not identifiable.** Adding a constant to every
    user bias and subtracting it from every item bias leaves the predictions
-   unchanged, and scaling a user factor by \(c\) while scaling the matching
-   item factor by \(1/c\) does the same. The L2 penalty picks one solution, but
+   unchanged, and scaling a user factor by $c$ while scaling the matching
+   item factor by $1/c$ does the same. The L2 penalty picks one solution, but
    the individual parameters are not meaningful. Do not interpret the sign or
    magnitude of a single factor without a constraint.
 
 4. **SGD diverges or oscillates.** A learning rate that is too large makes the
    factors jump past the minimum; a rate that is too small makes the run slow
    and dependent on the epoch count. Diagnose by plotting the loss: a spike or
-   a flat line is the signature. Use a rate around \(1/\sqrt{n}\), decay it, or
+   a flat line is the signature. Use a rate around $1/\sqrt{n}$, decay it, or
    switch to ALS when the matrix fits in memory.
 
 5. **The SVD baseline is weak for a reason.** Filling missing entries with the

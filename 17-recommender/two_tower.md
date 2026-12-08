@@ -110,8 +110,8 @@ initialisation, sampling and hash planes.
 
 ### The shared space
 
-Let \(x_u\) be the user features, \(x_i\) the item features, and \(f_\theta\)
-and \(g_\phi\) the two towers. The embeddings and the score are
+Let $x_u$ be the user features, $x_i$ the item features, and $f_\theta$
+and $g_\phi$ the two towers. The embeddings and the score are
 
 $$
 u=\frac{f_\theta(x_u)}{\lVert f_\theta(x_u)\rVert},\qquad
@@ -119,23 +119,23 @@ v=\frac{g_\phi(x_i)}{\lVert g_\phi(x_i)\rVert},\qquad
 s_{ui}=\frac{u^{\top}v}{\tau}.
 \qquad (1)$$
 
-Both vectors have unit norm, so \(s_{ui}\in[-1/\tau,1/\tau]\). The temperature
-\(\tau\) does not change the ranking of items for a fixed user, because it
+Both vectors have unit norm, so $s_{ui}\in[-1/\tau,1/\tau]$. The temperature
+$\tau$ does not change the ranking of items for a fixed user, because it
 scales every score by the same positive constant. It does change the softmax
-and therefore the gradient: a small \(\tau\) makes the distribution sharp and
+and therefore the gradient: a small $\tau$ makes the distribution sharp and
 concentrates learning on the closest negatives.
 
 ### The sampled softmax
 
-For a user \(u\) with positive item \(i\) and candidate set
-\(C_u=\{i\}\cup N_u\), the model assigns
+For a user $u$ with positive item $i$ and candidate set
+$C_u=\{i\}\cup N_u$, the model assigns
 
 $$
 p(j\mid u)=\frac{\exp(s_{uj})}
 {\sum_{c\in C_u}\exp(s_{uc})}.
 \qquad (2)$$
 
-The negative log-likelihood of the positive, averaged over the \(N\) observed
+The negative log-likelihood of the positive, averaged over the $N$ observed
 pairs, is
 
 $$
@@ -153,14 +153,14 @@ $$
 \qquad (4)$$
 
 The implementation differentiates the cosine score as well, so the factor
-\(1/\tau\) appears again in the update. This is the same objective as a
+$1/\tau$ appears again in the update. This is the same objective as a
 categorical cross-entropy over the candidate set, written for one positive at a
-time. The sum over \(C_u\) is what makes the normaliser expensive when the
+time. The sum over $C_u$ is what makes the normaliser expensive when the
 candidate set is the whole catalogue; sampling replaces it with a small set.
 
 ### Backpropagation through cosine
 
-The embedding is \(y=z/\lVert z\rVert\), where \(z=hW_2+b_2\) is the raw tower
+The embedding is $y=z/\lVert z\rVert$, where $z=hW_2+b_2$ is the raw tower
 output. The Jacobian is the projection onto the tangent plane:
 
 $$
@@ -169,7 +169,7 @@ $$
 dz=\frac{g-y\,(g^{\top}y)}{\lVert z\rVert},
 \qquad (5)$$
 
-where \(g=\partial L/\partial y\). The subtraction removes the component of the
+where $g=\partial L/\partial y$. The subtraction removes the component of the
 gradient that would only change the norm, which is exactly the component that
 normalisation discards. The rest of the tower is an ordinary tanh network:
 
@@ -177,13 +177,13 @@ $$
 h=\tanh(xW_1+b_1),\qquad z=hW_2+b_2,
 \qquad (6)$$
 
-so \(dW_2=h^{\top}dz\), \(db_2=\sum dz\), and the gradient reaches \(W_1\)
-through \(dz\,W_2^{\top}\) multiplied by \(1-h^2\). The implementation applies
-weight decay to \(W_1\) and \(W_2\) but not to the biases.
+so $dW_2=h^{\top}dz$, $db_2=\sum dz$, and the gradient reaches $W_1$
+through $dz\,W_2^{\top}$ multiplied by $1-h^2$. The implementation applies
+weight decay to $W_1$ and $W_2$ but not to the biases.
 
 ### Hard negatives
 
-For each positive \((u,i)\), hard mining selects the highest-scoring items that
+For each positive $(u,i)$, hard mining selects the highest-scoring items that
 the user has not interacted with:
 
 $$
@@ -201,10 +201,10 @@ generator never sampled.
 
 ### In-batch negatives
 
-A batch of \(B\) positive pairs \((u_a,i_a)\) produces a \(B\)-by-\(B\) score
+A batch of $B$ positive pairs $(u_a,i_a)$ produces a $B$-by-$B$ score
 matrix. The diagonal entries are positives and the off-diagonal entries are
-negatives, except where user \(u_a\) has already interacted with item \(i_b\).
-Let \(m_{ab}=1\) when \(b=a\) or the pair is unobserved, and zero otherwise.
+negatives, except where user $u_a$ has already interacted with item $i_b$.
+Let $m_{ab}=1$ when $b=a$ or the pair is unobserved, and zero otherwise.
 The batch loss is
 
 $$
@@ -213,15 +213,15 @@ s_{aa}-\log\sum_{b:\,m_{ab}=1}e^{s_{ab}}\right).
 \qquad (8)$$
 
 This is a sampled softmax whose negative set is the rest of the batch. It costs
-one \(B\)-by-\(B\) matrix multiply and needs no separate sampling, but the
-effective number of negatives is at most \(B-1\), and popular items appear in
+one $B$-by-$B$ matrix multiply and needs no separate sampling, but the
+effective number of negatives is at most $B-1$, and popular items appear in
 many batches. The mask is important: without it, a known positive in another
 row would be pushed down as a negative.
 
 ### Locality-sensitive hashing
 
-Each hash table has \(b\) random hyperplanes \(p_{t,1},\ldots,p_{t,b}\). The
-code of an item embedding \(v\) in table \(t\) is
+Each hash table has $b$ random hyperplanes $p_{t,1},\ldots,p_{t,b}$. The
+code of an item embedding $v$ in table $t$ is
 
 $$
 c_t(v)=\sum_{r=1}^{b}2^{r-1}\,\mathbf{1}[p_{t,r}^{\top}v>0],
@@ -229,7 +229,7 @@ c_t(v)=\sum_{r=1}^{b}2^{r-1}\,\mathbf{1}[p_{t,r}^{\top}v>0],
 C(u)=\bigcup_{t=1}^{T}B_t(c_t(u)),
 \qquad (9)$$
 
-where \(B_t\) is the bucket map for table \(t\). Two vectors with a small angle
+where $B_t$ is the bucket map for table $t$. Two vectors with a small angle
 are more likely to fall on the same side of every plane, so they collide with
 higher probability. A query visits one bucket per table and unions the
 candidates. The candidate set is then scored exactly and sorted. More tables
@@ -292,9 +292,9 @@ through the tanh layer.
         db1 = hidden_gradient.sum(axis=0)
 ```
 
-`gradient * embedding` is the row-wise dot product \(g^{\top}y\), and the
+`gradient * embedding` is the row-wise dot product $g^{\top}y$, and the
 subtraction projects the gradient onto the tangent plane. The `1 - hidden ** 2`
-factor is the derivative of \(\tanh\). The gradients for the first layer are
+factor is the derivative of $\tanh$. The gradients for the first layer are
 dense matrix products because the input features are dense; a production
 implementation would use sparse gradients or embedding lookups for the one-hot
 blocks.
@@ -580,35 +580,35 @@ coupling between the two concerns.
 
 ## Complexity
 
-Let \(U\) and \(I\) be the numbers of users and items, \(d_u\) and \(d_i\) the
-side-feature widths, \(H\) the hidden width, \(d\) the embedding size, \(P\)
-the number of observed interactions, \(N\) the negatives per positive and
-\(E\) the epochs. A tower forward pass for one entity costs \(O((U+d_u)H)\) for
-the user side and \(O((I+d_i)H)\) for the item side, because this
+Let $U$ and $I$ be the numbers of users and items, $d_u$ and $d_i$ the
+side-feature widths, $H$ the hidden width, $d$ the embedding size, $P$
+the number of observed interactions, $N$ the negatives per positive and
+$E$ the epochs. A tower forward pass for one entity costs $O((U+d_u)H)$ for
+the user side and $O((I+d_i)H)$ for the item side, because this
 implementation multiplies a dense one-hot block by the first weight matrix.
 That is quadratic in the number of entities. A production implementation uses
 an embedding lookup for the id block, which reduces the first layer to
-\(O(H)\) per entity plus the cost of the side features.
+$O(H)$ per entity plus the cost of the side features.
 
-One sampled epoch computes all embeddings, scores \(P(N+1)\) candidates, and
+One sampled epoch computes all embeddings, scores $P(N+1)$ candidates, and
 backpropagates through the towers. With dense one-hot inputs the cost is
-dominated by the first-layer products, \(O((U+d_u)UH+(I+d_i)IH)\), plus
-\(O(PN(H+d))\) for the sampled gradients. With sparse id gradients the first
-term becomes \(O((U+I)H)\). The demo's 225 positives, 8 negatives and 200
+dominated by the first-layer products, $O((U+d_u)UH+(I+d_i)IH)$, plus
+$O(PN(H+d))$ for the sampled gradients. With sparse id gradients the first
+term becomes $O((U+I)H)$. The demo's 225 positives, 8 negatives and 200
 epochs produce 405,000 scored candidate logits, and the two towers have 2,128
 parameters between them.
 
-An in-batch epoch builds a batch of at most \(\min(U,I)\) pairs, forms a
-\(B\)-by-\(B\) score matrix and backpropagates through it. The score and
-gradient work is \(O(B^2(H+d))\), plus the same tower cost. The demo's batch
+An in-batch epoch builds a batch of at most $\min(U,I)$ pairs, forms a
+$B$-by-$B$ score matrix and backpropagates through it. The score and
+gradient work is $O(B^2(H+d))$, plus the same tower cost. The demo's batch
 has at most 48 pairs, so a full epoch scores 2,304 logits and 200 full epochs
 score 460,800. That is more logits than the sampled path but far fewer
 positives: at most 48 per epoch against 225, which is why the in-batch model
 needs larger batches to catch up.
 
-Building the index costs \(O(ITbd)\) for the projections and \(O(I)\) for the
-bucket inserts. A query costs \(O(Tbd)\) for the hash codes plus the cost of
-scoring the candidate set, which is \(O(Cd+C\log C)\) including the sort. The
+Building the index costs $O(ITbd)$ for the projections and $O(I)$ for the
+bucket inserts. A query costs $O(Tbd)$ for the hash codes plus the cost of
+scoring the candidate set, which is $O(Cd+C\log C)$ including the sort. The
 demo's index performs 2,304 sign evaluations at build time and 48 per query,
 and the mean candidate set is 22.5 of 48 items. Exact retrieval would score all
 48 items, so the saving is modest at this scale; it grows with the catalogue.
@@ -626,7 +626,7 @@ and the mean candidate set is 22.5 of 48 items. Exact retrieval would score all
 
 2. **In-batch negatives carry a popularity bias.** An item that appears in many
    batches is pushed down many times, so the learned space under-represents
-   popular items. The correction is to subtract \(\log q(j)\), where \(q\) is
+   popular items. The correction is to subtract $\log q(j)$, where $q$ is
    the item's sampling probability, from the logit. The demo does not apply it;
    its items are nearly uniform in popularity, so the bias is small there, but
    it dominates on real catalogues.
@@ -637,7 +637,7 @@ and the mean candidate set is 22.5 of 48 items. Exact retrieval would score all
    that is a small fraction of the gradient signal. Use large batches, gradient
    accumulation, or a queue of recent negatives.
 
-4. **The temperature is a real hyperparameter.** At \(\tau=0.1\) the logits are
+4. **The temperature is a real hyperparameter.** At $\tau=0.1$ the logits are
    ten times the cosine, so a similarity difference of 0.05 becomes a logit
    difference of 0.5. Too high a temperature flattens the softmax and weakens
    the gradient; too low a temperature saturates it and focuses on a handful of

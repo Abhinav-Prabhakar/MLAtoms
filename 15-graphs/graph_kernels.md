@@ -1,7 +1,7 @@
 # Graph kernels — whole-graph similarity without a GNN
 
 Before message passing, graph classification was done with kernels. A kernel
-is a similarity function \(k(G,G')\) that is symmetric and positive
+is a similarity function $k(G,G')$ that is symmetric and positive
 semidefinite; the latter condition guarantees that the matrix of pairwise
 similarities is a Gram matrix, so a linear model on an implicit feature space
 can be learned by solving a linear system. Graph kernels define that feature
@@ -15,7 +15,7 @@ colour histograms. `random_walk` sums over pairs of walks of equal length in
 the direct product graph, with a geometric discount. `shortest_path` compares
 all pairs of connected shortest paths with a Gaussian kernel on their lengths
 and an exact match on endpoint labels. `graphlet` counts induced subgraphs of
-size \(k\) up to isomorphism and takes the linear kernel on the normalised
+size $k$ up to isomorphism and takes the linear kernel on the normalised
 counts.
 
 The demo checks each kernel against a closed form, verifies symmetry,
@@ -23,16 +23,16 @@ positive semidefiniteness, and permutation invariance, and then classifies a
 small dataset of clique-core and star-core graphs. All four variants reach
 1.000 on the held-out graphs. A separate pair of five-node graphs shows the
 graphlet blind spot: their three-node graphlet distributions are identical,
-so the \(k=3\) kernel cannot separate them, while the \(k=4\) kernel can.
+so the $k=3$ kernel cannot separate them, while the $k=4$ kernel can.
 
 ## Intuition
 
 A kernel answers one question: how similar are two graphs? The answer has to
 be symmetric, and it has to come from an inner product in some feature space.
 The second requirement is what makes the kernel usable. If
-\(k(G,G')=\langle\phi(G),\phi(G')\rangle\), then a linear model in
-\(\phi\)-space can be written entirely in terms of kernel evaluations, without
-ever computing \(\phi\).
+$k(G,G')=\langle\phi(G),\phi(G')\rangle$, then a linear model in
+$\phi$-space can be written entirely in terms of kernel evaluations, without
+ever computing $\phi$.
 
 ```text
    graph G                    graph G'
@@ -48,7 +48,7 @@ ever computing \(\phi\).
              class predictions
 ```
 
-The four variants differ in what \(\phi\) counts. The WL kernel counts
+The four variants differ in what $\phi$ counts. The WL kernel counts
 coloured neighbourhood patterns; it is the kernel counterpart of a GIN, and
 it inherits the same 1-WL ceiling. The random walk kernel counts matching
 walks in the product graph; it is sensitive to cycles and to the local
@@ -61,51 +61,51 @@ Explicit feature maps (WL, graphlet) are interpretable and cheap to evaluate
 once the features are built. Implicit kernels (random walk, shortest path)
 compare every pair of substructures and are cubic or worse in the graph size,
 but they can capture interactions that a fixed histogram misses. The price of
-all four is the same: an \(N\times N\) kernel matrix for \(N\) graphs, and no
+all four is the same: an $N\times N$ kernel matrix for $N$ graphs, and no
 learning of the representation itself.
 
 ## Variants
 
-- **`wl_subtree`** — \(h\) rounds of 1-WL colour refinement, with one shared
+- **`wl_subtree`** — $h$ rounds of 1-WL colour refinement, with one shared
   colour vocabulary across the dataset; the feature vector is the
   concatenation of the colour histograms at every round. Hyperparameter:
   `rounds`.
 - **`random_walk`** — the exact geometric-series kernel on the direct product
   graph, with node labels restricting the product to matching pairs.
-  Hyperparameter: `decay` (written \(\lambda\) below).
+  Hyperparameter: `decay` (written $\lambda$ below).
 - **`shortest_path`** — all-pairs BFS distances, a Gaussian kernel on the
   distance difference, and an exact match on the unordered endpoint labels.
   Hyperparameter: `gamma`.
-- **`graphlet`** — induced subgraph counts of size \(k\in\{3,4,5\}\), each
-  normalised by \(\binom{n}{k}\), compared with a linear kernel. Node labels
+- **`graphlet`** — induced subgraph counts of size $k\in\{3,4,5\}$, each
+  normalised by $\binom{n}{k}$, compared with a linear kernel. Node labels
   are ignored. Hyperparameter: `k`.
 
 All four feed the same classifier: kernel ridge regression with one-hot
 targets and a ridge penalty. The graph contract is simpler than in the GNN
 atoms: a graph is `(n, edges, labels)`, where `labels` is a one-dimensional
-integer array of length \(n\). There are no continuous node features; the
+integer array of length $n$. There are no continuous node features; the
 kernels use labels, topology, or both.
 
 ## Derivation
 
 ### Kernels and positive semidefiniteness
 
-A symmetric function \(k:\mathcal{G}\times\mathcal{G}\to R\) is positive
-semidefinite when, for every finite set of graphs \(G_1,\dots,G_N\) and every
-vector \(c\in R^N\),
+A symmetric function $k:\mathcal{G}\times\mathcal{G}\to R$ is positive
+semidefinite when, for every finite set of graphs $G_1,\dots,G_N$ and every
+vector $c\in R^N$,
 
 $$
 \sum_{i=1}^{N}\sum_{j=1}^{N} c_i c_j\, k(G_i,G_j) \ge 0.
 \qquad (1)$$
 
-Equivalently, the Gram matrix \(K_{ij}=k(G_i,G_j)\) has no negative
-eigenvalues. If a feature map \(\phi\) exists with
+Equivalently, the Gram matrix $K_{ij}=k(G_i,G_j)$ has no negative
+eigenvalues. If a feature map $\phi$ exists with
 
 $$
 k(G,G') = \langle \phi(G), \phi(G') \rangle,
 \qquad (2)$$
 
-then (1) follows from \(\|\sum_i c_i\phi(G_i)\|^2\ge 0\). Every kernel in this
+then (1) follows from $\|\sum_i c_i\phi(G_i)\|^2\ge 0$. Every kernel in this
 atom either has an explicit feature map or is checked numerically in the
 demo. A non-negative combination of kernels is again a kernel:
 
@@ -119,7 +119,7 @@ is PSD entrywise (the Schur product theorem).
 
 ### The Weisfeiler–Lehman subtree kernel
 
-The WL subtree kernel runs the colour refinement of the GIN atom for \(h\)
+The WL subtree kernel runs the colour refinement of the GIN atom for $h$
 rounds. Start with the node label as the initial colour, then repeatedly hash
 the current colour together with the multiset of neighbour colours:
 
@@ -145,7 +145,7 @@ k_{\mathrm{WL}}(G,G')
 = \sum_{t=0}^{h}\sum_{c} n_t(G,c)\, n_t(G',c),
 \qquad (6)$$
 
-where \(n_t(G,c)\) is the number of nodes of colour \(c\) at round \(t\). The
+where $n_t(G,c)$ is the number of nodes of colour $c$ at round $t$. The
 kernel is PSD by construction because it is a linear kernel on an explicit
 feature map.
 
@@ -180,8 +180,8 @@ $$
 A_\times = A \otimes A'.
 \qquad (8)$$
 
-A walk of length \(k\) in the product graph is exactly a pair of walks of
-length \(k\), one in each graph, that take the same sequence of steps. The
+A walk of length $k$ in the product graph is exactly a pair of walks of
+length $k$, one in each graph, that take the same sequence of steps. The
 random walk kernel sums over all such pairs with a geometric discount:
 
 $$
@@ -200,14 +200,14 @@ $$
 
 The implementation checks (10) for every pair and raises if it fails; near
 the boundary the linear system is ill-conditioned. Node labels enter through
-a mask: only product vertices \((v,v')\) with equal labels are kept, and the
+a mask: only product vertices $(v,v')$ with equal labels are kept, and the
 solution vector has one entry per surviving pair. A graph with no matching
 label pair contributes zero, because it has no length-zero walk to count.
 
 The length-zero term is the number of matching label pairs, so even two
-edgeless graphs have a nonzero kernel: \(k=n n'\). Longer walks add the
-connectivity. The kernel is expensive: the product graph has \(nn'\) vertices,
-so building and solving the system costs \(O((nn')^3)\) per pair.
+edgeless graphs have a nonzero kernel: $k=n n'$. Longer walks add the
+connectivity. The kernel is expensive: the product graph has $nn'$ vertices,
+so building and solving the system costs $O((nn')^3)$ per pair.
 
 ### The shortest-path kernel
 
@@ -228,26 +228,26 @@ e^{-\gamma(d_{ij}-d_{kl})^2}\,
 \delta\!\left(\{\ell_i,\ell_j\},\{\ell_k,\ell_l\}\right),
 \qquad (12)$$
 
-where \(\ell_i\) is the label of node \(i\) and \(\delta\) is one when the
+where $\ell_i$ is the label of node $i$ and $\delta$ is one when the
 unordered label pairs agree. The exponential is a Gaussian kernel on the
 distance difference, so paths of similar length contribute almost one and
 paths of very different length contribute almost zero. The label match keeps
 the kernel from comparing a carbon–nitrogen path with a carbon–carbon path.
 
 The kernel is PSD because it is a sum of products of PSD kernels: the
-Gaussian on \(R\) is PSD, the delta on the label-pair space is PSD, and the
+Gaussian on $R$ is PSD, the delta on the label-pair space is PSD, and the
 product of PSD kernels is PSD. Pairs in different connected components have
 infinite distance and are skipped; a graph with no edges therefore has an
 all-zero feature vector for this kernel. That is a real limitation, not an
 implementation shortcut.
 
-All-pairs BFS costs \(O(n(n+m))\). The double sum costs
-\(O(n^2(n')^2)\) per pair, which is the dominant term for dense graphs.
+All-pairs BFS costs $O(n(n+m))$. The double sum costs
+$O(n^2(n')^2)$ per pair, which is the dominant term for dense graphs.
 
 ### The graphlet kernel
 
-A graphlet is a small induced subgraph. For a fixed size \(k\), enumerate
-every \(k\)-subset of vertices, take the induced adjacency matrix, and
+A graphlet is a small induced subgraph. For a fixed size $k$, enumerate
+every $k$-subset of vertices, take the induced adjacency matrix, and
 classify it up to permutation. The feature vector is the normalised count of
 each isomorphism type:
 
@@ -267,7 +267,7 @@ k_{\mathrm{graphlet}}(G,G')
 The normalisation makes the vector a probability distribution over graphlet
 types, so graphs of different sizes are comparable and the self-kernel is at
 most one. The canonical form is the lexicographically smallest upper triangle
-over all permutations of the \(k\) vertices:
+over all permutations of the $k$ vertices:
 
 $$
 \mathrm{canon}(A)
@@ -275,10 +275,10 @@ $$
 \mathrm{bits}\!\left(A_{\pi(1)\pi(2)}, \dots, A_{\pi(k-1)\pi(k)}\right).
 \qquad (15)$$
 
-For \(k=3\), the four possible bitstrings are \(000\) (empty), \(001\) (one
-edge), \(011\) (a path of length two), and \(111\) (a triangle). For \(k=4\)
-there are eleven types. The brute-force canonicalisation costs \(k!\) per
-subset, which is fine for \(k\le 5\) and small graphs; larger \(k\) needs a
+For $k=3$, the four possible bitstrings are $000$ (empty), $001$ (one
+edge), $011$ (a path of length two), and $111$ (a triangle). For $k=4$
+there are eleven types. The brute-force canonicalisation costs $k!$ per
+subset, which is fine for $k\le 5$ and small graphs; larger $k$ needs a
 nauty-style canonical labelling or a precomputed table.
 
 The kernel ignores node labels. A labelled variant would count coloured
@@ -294,7 +294,7 @@ $$
 \sum_{i=1}^{N}\|f(G_i)-y_i\|^2 + \mu\|f\|_{\mathcal{H}}^2
 \qquad (16)$$
 
-over the reproducing kernel Hilbert space of \(k\). The solution is a finite
+over the reproducing kernel Hilbert space of $k$. The solution is a finite
 linear combination of kernel evaluations at the training graphs:
 
 $$
@@ -308,8 +308,8 @@ $$
 \alpha = (K+\mu I)^{-1}Y,
 \qquad (18)$$
 
-where \(K\) is the training Gram matrix and \(Y\) holds the targets. The
-ridge term makes the system positive definite even when \(K\) is singular,
+where $K$ is the training Gram matrix and $Y$ holds the targets. The
+ridge term makes the system positive definite even when $K$ is singular,
 which happens whenever two training graphs are identical or the feature map
 has more dimensions than training examples.
 
@@ -434,7 +434,7 @@ the order.
 
 `allow_new` controls the transductive split. During training it is true and
 new signatures extend the vocabulary. At test time it is false; an unseen
-signature becomes \(-1\), and `_wl_matrix` skips it:
+signature becomes $-1$, and `_wl_matrix` skips it:
 
 ```python
 def _wl_matrix(histories, width: int) -> np.ndarray:
@@ -482,8 +482,8 @@ def _product_kernel(g1, g2, decay: float) -> float:
     return float(rhs @ solution)
 ```
 
-The Kronecker product is exactly (8): row \(i n'+j\) of the product
-corresponds to the pair \((i,j)\). The mask is a boolean vector in the same
+The Kronecker product is exactly (8): row $i n'+j$ of the product
+corresponds to the pair $(i,j)$. The mask is a boolean vector in the same
 row order; `np.ix_(mask, mask)` keeps both the rows and the columns of the
 matching pairs, which is the induced subgraph of the product on those
 vertices.
@@ -552,7 +552,7 @@ def _sp_kernel(g1, g2, gamma: float) -> float:
     return float(total)
 ```
 
-Only \(i<j\) is enumerated, so each unordered pair appears once. The label
+Only $i<j$ is enumerated, so each unordered pair appears once. The label
 pair is sorted, which makes the kernel invariant to swapping the two
 endpoints. Disconnected pairs are absent from both lists, so they contribute
 nothing.
@@ -619,9 +619,9 @@ def _graphlet_matrix(graphs, k: int, vocab: dict, cache: dict) -> np.ndarray:
     return phi
 ```
 
-A graph with fewer than \(k\) nodes contributes a zero row. That is honest:
-the graphlet kernel of order \(k\) has no information about a graph that
-cannot contain a \(k\)-node graphlet. The normalisation is by the number of
+A graph with fewer than $k$ nodes contributes a zero row. That is honest:
+the graphlet kernel of order $k$ has no information about a graph that
+cannot contain a $k$-node graphlet. The normalisation is by the number of
 subsets, not by the number of connected subsets; disconnected graphlets are
 part of the vocabulary too.
 
@@ -707,7 +707,7 @@ matrix product rather than two feature builds.
 
 The symmetrisation `0.5 * (k + k.T)` removes the tiny asymmetry that a
 pairwise kernel can accumulate from floating-point summation. The one-hot
-targets are built with advanced indexing: row \(i\), column `labels[i]` is
+targets are built with advanced indexing: row $i$, column `labels[i]` is
 set to one. The system is solved once; prediction on the training graphs
 reuses the stored Gram matrix, and prediction on new graphs builds the
 rectangular kernel against the training set.
@@ -729,7 +729,7 @@ entry:
 The random walk block has two closed forms. Two edgeless graphs have only
 length-zero walks, so the kernel is the product of their sizes. An edge
 against itself is two disjoint edges in the product, each contributing
-\(2/(1-\lambda)\), for a total of \(4/(1-\lambda)\):
+$2/(1-\lambda)$, for a total of $4/(1-\lambda)$:
 
 ```text
 == random walk closed forms ==
@@ -741,7 +741,7 @@ The shortest-path block checks the smallest graphs by hand. An edge has one
 pair at distance one; two disjoint edges have two pairs, all mutually
 matching, so the diagonal is four and the cross term is two. A three-node
 path has two pairs at distance one and one at distance two, so its diagonal
-is \(5+4e^{-\gamma}\):
+is $5+4e^{-\gamma}$:
 
 ```text
 == shortest path closed forms ==
@@ -751,8 +751,8 @@ is \(5+4e^{-\gamma}\):
 
 The graphlet block is the blind spot. A five-node tree and a four-cycle plus
 an isolated node have the same counts of empty, one-edge, and path
-three-graphlets. Their \(k=3\) feature vectors are identical, so the kernel
-cannot separate them. At \(k=4\) the tree and the cycle produce different
+three-graphlets. Their $k=3$ feature vectors are identical, so the kernel
+cannot separate them. At $k=4$ the tree and the cycle produce different
 types, and the cross kernel drops below the diagonals:
 
 ```text
@@ -775,7 +775,7 @@ each variant, and checks symmetry and the smallest eigenvalue:
 
 The WL eigenvalue is large because its Gram matrix is full rank on six
 distinct graphs. The random walk and graphlet values are near zero but
-positive; the assertion is \(-10^{-9}\), which leaves room for rounding.
+positive; the assertion is $-10^{-9}$, which leaves room for rounding.
 
 The permutation block applies a fixed permutation to the node order of one
 graph and checks that every kernel value is unchanged:
@@ -809,13 +809,13 @@ testing:
 
 The random walk uses `decay=0.05` because the clique core has a larger
 spectral radius than the star. The shortest-path kernel uses `gamma=0.5`, the
-graphlet kernel uses \(k=4\), and the WL kernel uses two rounds. The ridge is
-\(10^{-3}\) everywhere.
+graphlet kernel uses $k=4$, and the WL kernel uses two rounds. The ridge is
+$10^{-3}$ everywhere.
 
 The refusals block covers the constructor and the inspection API. It checks
 the empty graph list, wrong label length, label out of range, one class,
-unknown variant, zero rounds, a decay outside \((0,1)\), non-positive gamma,
-a graphlet size outside \(\{3,4,5\}\), non-positive ridge, zero nodes,
+unknown variant, zero rounds, a decay outside $(0,1)$, non-positive gamma,
+a graphlet size outside $\{3,4,5\}$, non-positive ridge, zero nodes,
 self-loops, duplicate edges, endpoints out of range, a two-dimensional label
 array, non-integer labels, wrong label shapes in `accuracy`, missing labels
 for new graphs, a malformed graph passed to `kernel_matrix`, prediction
@@ -831,28 +831,28 @@ and the script ends with `graph_kernels demo passed`.
 
 ## Complexity
 
-Let \(n\) be the number of nodes, \(m\) the number of edges, \(N\) the number
-of graphs, \(h\) the number of WL rounds, and \(k\) the graphlet size.
+Let $n$ be the number of nodes, $m$ the number of edges, $N$ the number
+of graphs, $h$ the number of WL rounds, and $k$ the graphlet size.
 
 | Kernel | Cost per graph pair | Memory |
 |:--|:--|:--|
-| WL subtree | \(O(h(n+m+n'+m'))\) | \(O(nh+n'h)\) |
-| Random walk | \(O((nn')^3)\) | \(O((nn')^2)\) |
-| Shortest path | \(O(n(n+m)+n'(n'+m')+n^2n'^2)\) | \(O(n^2+n'^2)\) |
-| Graphlet | \(O(\binom{n}{k}k!+\binom{n'}{k}k!)\) | \(O(n^2)\) |
-| Kernel ridge | \(O(N^3+N^2C)\) once | \(O(N^2)\) |
+| WL subtree | $O(h(n+m+n'+m'))$ | $O(nh+n'h)$ |
+| Random walk | $O((nn')^3)$ | $O((nn')^2)$ |
+| Shortest path | $O(n(n+m)+n'(n'+m')+n^2n'^2)$ | $O(n^2+n'^2)$ |
+| Graphlet | $O(\binom{n}{k}k!+\binom{n'}{k}k!)$ | $O(n^2)$ |
+| Kernel ridge | $O(N^3+N^2C)$ once | $O(N^2)$ |
 
 The WL cost is linear in the graph size per round because each round visits
-every node and every edge. Building the full Gram matrix for \(N\) graphs is
-\(O(N^2h(n+m))\), which is the practical bottleneck for large collections.
+every node and every edge. Building the full Gram matrix for $N$ graphs is
+$O(N^2h(n+m))$, which is the practical bottleneck for large collections.
 The random walk is cubic in the product size, so it is the most expensive
 variant and is only usable on small graphs. The shortest-path kernel is
 dominated by the double sum over pairs; the BFS preprocessing is cheaper. The
-graphlet kernel is combinatorial in \(k\): for \(k=4\) and \(n=30\), there
+graphlet kernel is combinatorial in $k$: for $k=4$ and $n=30$, there
 are 27,405 subsets and 24 permutations each, which is already noticeable;
-\(k=5\) multiplies both counts.
+$k=5$ multiplies both counts.
 
-The kernel matrix is the other scaling limit. Storing \(N^2\) floats is fine
+The kernel matrix is the other scaling limit. Storing $N^2$ floats is fine
 for a few thousand graphs and impossible for millions. The standard
 remedies are the Nyström approximation, random Fourier features for the
 shift-invariant kernels, or a switch to a GNN that learns the representation
@@ -864,27 +864,27 @@ and processes graphs in mini-batches.
 cannot separate receive identical feature vectors, so their kernel value
 equals their self-kernel. The six-cycle and two triangles from the GIN atom
 are the canonical example. No downstream classifier can recover the
-difference; a higher-order WL kernel, a graphlet kernel with a larger \(k\),
+difference; a higher-order WL kernel, a graphlet kernel with a larger $k$,
 or a GNN with substructure features is needed.
 
-**The graphlet kernel has a size-\(k\) blind spot.** The demo's tree and
-four-cycle-plus-isolated pair have identical \(k=3\) features and different
-\(k=4\) features. Two graphs can match on every graphlet size up to some
-\(k_0\) and still differ at \(k_0+1\), as this pair does. In the worst case
-no fixed size below \(n\) separates every pair: taking \(k=n-1\) reduces the
+**The graphlet kernel has a size-$k$ blind spot.** The demo's tree and
+four-cycle-plus-isolated pair have identical $k=3$ features and different
+$k=4$ features. Two graphs can match on every graphlet size up to some
+$k_0$ and still differ at $k_0+1$, as this pair does. In the worst case
+no fixed size below $n$ separates every pair: taking $k=n-1$ reduces the
 question to whether the vertex-deleted subgraphs determine a graph, which is
-the reconstruction conjecture. The practical rule is to pick \(k\) large
+the reconstruction conjecture. The practical rule is to pick $k$ large
 enough to contain the motif that separates the classes, and to check the
-feature vectors rather than assuming that a larger \(k\) is always better.
+feature vectors rather than assuming that a larger $k$ is always better.
 
-**Graphlet normalisation loses size.** Dividing by \(\binom{n}{k}\) makes
+**Graphlet normalisation loses size.** Dividing by $\binom{n}{k}$ makes
 graphs of different sizes comparable, but it also erases the information that
 one graph has more nodes. If size is part of the label, add an explicit size
 feature or use unnormalised counts. The same trade-off appears in the WL
-kernel, where the histogram counts grow with \(n\).
+kernel, where the histogram counts grow with $n$.
 
 **Random walk convergence is fragile.** The kernel is only defined for
-\(\lambda\rho(A_\times)<1\). Near the boundary the resolvent is
+$\lambda\rho(A_\times)<1$. Near the boundary the resolvent is
 ill-conditioned, and a small change in the graph can move the kernel by a
 large amount. The implementation raises rather than returning a bad number,
 but the caller still has to choose a decay that works for the largest graph
@@ -893,7 +893,7 @@ dense core.
 
 **Long walks are discounted away.** The geometric series gives most of its
 weight to short walks. A motif that only appears at length five contributes
-\(\lambda^5\), which is tiny for the \(\lambda\) values that keep the system
+$\lambda^5$, which is tiny for the $\lambda$ values that keep the system
 stable. If long-range structure matters, use a larger decay with a
 mean-normalised adjacency, or a different kernel.
 
@@ -917,8 +917,8 @@ wrong for a stream of graphs with new labels. The GNN atoms handle this case
 continuously; the kernel does not.
 
 **The kernel matrix is quadratic in the number of graphs.** The demo's
-\(12\times12\) matrix is trivial, but a dataset of 100,000 graphs needs
-\(10^{10}\) entries. Kernel methods are a small-data tool. For large
+$12\times12$ matrix is trivial, but a dataset of 100,000 graphs needs
+$10^{10}$ entries. Kernel methods are a small-data tool. For large
 collections, use a GNN, a random-feature approximation, or a subset of
 landmark graphs.
 
