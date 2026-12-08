@@ -1,0 +1,756 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Two-tower retrieval · MLAtoms</title>
+<meta name="description" content="Dual encoders, in-batch negatives and ANN serving. A two-tower model maps a user and an item into the same embedding space with two separate networks. The…">
+<meta name="author" content="Abhinav Prabhakar">
+<meta name="generator" content="tools/site.py">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0e10" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://abhinav-prabhakar.github.io/MLAtoms/17-recommender/two_tower.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="sitemap" href="../sitemap.xml" type="application/xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MLAtoms">
+<meta property="og:title" content="Two-tower retrieval">
+<meta property="og:description" content="Dual encoders, in-batch negatives and ANN serving. A two-tower model maps a user and an item into the same embedding space with two separate networks. The…">
+<meta property="og:url" content="https://abhinav-prabhakar.github.io/MLAtoms/17-recommender/two_tower.html">
+<meta property="og:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MLAtoms — the periodic table of machine learning">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Two-tower retrieval">
+<meta name="twitter:description" content="Dual encoders, in-batch negatives and ANN serving. A two-tower model maps a user and an item into the same embedding space with two separate networks. The…">
+<meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta name="twitter:image:alt" content="The MLAtoms wordmark and tagline">
+<script type="application/ld+json">{"@type": "TechArticle", "headline": "Two-tower retrieval", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/17-recommender/two_tower.html", "description": "Dual encoders, in-batch negatives and ANN serving. A two-tower model maps a user and an item into the same embedding space with two separate networks. The\u2026", "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
+<link rel="stylesheet" href="../assets/style.css?v=c30b083d">
+<script>
+  try {
+    var t = localStorage.getItem("mlatoms-theme");
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+<script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]],displayMath:[["\\[","\\]"]] ,tags:"none",processEscapes:true},options:{skipHtmlTags:["script","noscript","style","textarea","pre","code"]},svg:{fontCache:"global"}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+</head>
+<body data-root="../">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="../index.html">
+      <img src="../assets/favicon.svg" alt="" width="22" height="22">
+      <span>MLAtoms</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html#contents" aria-current="page">Chapters</a><a href="../docs/index.html">Docs</a><a href="https://github.com/Abhinav-Prabhakar/MLAtoms">GitHub</a></nav>
+    <button class="icon-btn" type="button" data-search-open aria-label="Search">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg></span>
+      <span class="icon-btn__label">Search</span>
+      <kbd class="search-key">/</kbd>
+    </button>
+    <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg></span>
+    </button>
+  </div>
+</header>
+<dialog class="search" aria-label="Search MLAtoms">
+  <form class="search__form" method="dialog" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>
+    <input type="search" name="q" placeholder="Search atoms, variants, chapters…" autocomplete="off" spellcheck="false" aria-label="Search query">
+    <kbd class="search-key">esc</kbd>
+  </form>
+  <ul class="search__results"></ul>
+  <p class="search__status search__hint">Type to search atoms, variants, chapters and docs.</p>
+</dialog>
+<main id="main" class="shell">
+<div class="layout"><div><div class="prose"><p class="page-meta"><a href="index.html">17 · Recommenders &amp; ranking</a><span class="page-meta__sep">/</span><span class="pill pill--t2">tier 2</span><span class="page-meta__sep">/</span><span>4 variants</span><span class="page-meta__sep">/</span><a href="two_tower.py.html">source</a></p><h1>Two-tower retrieval — separate encoders, one shared space</h1>
+<p>A two-tower model maps a user and an item into the same embedding space with
+two separate networks. The score is the cosine similarity between the two
+vectors. Because the item tower never reads user features, every item
+embedding can be computed offline and indexed; only the user tower runs at
+request time. That split is what turns a ranking model into a retrieval system
+that can search a catalogue of millions of items.</p>
+<p>Training uses a softmax over one positive and a set of negatives. The atom
+implements uniform negatives, in-batch negatives and hard negatives, plus a
+random-hyperplane locality-sensitive hashing index for serving. The demo holds
+out 15 users entirely and asks the model to rank one held-out item for each
+from genre features alone. Random negatives reach recall@3 1.000 and MRR 0.800;
+hard negatives reach 1.000 and 0.733; in-batch negatives, with one pair per user
+per epoch, reach 0.267 and 0.213. Over the 60 stored users the index scans 22.5
+of the 48 items and recovers 95.5% of the exact top ten. All 37 malformed calls
+are refused, and the same seed reproduces the same scores.</p>
+<h2 id="intuition">Intuition <a class="header-anchor" href="#intuition">#</a></h2>
+<p>A recommender that scores every user-item pair with a joint network cannot
+precompute anything: the network needs both sides of the pair. A two-tower
+model removes the interaction from the network and puts it in the dot product.
+The user tower sees only user features, the item tower sees only item features,
+and the interaction is the inner product of their outputs. The item side can
+then be computed once, stored in an index, and reused for every user.</p>
+<p>The price is that the two sides never see each other during encoding. A joint
+model can learn that a particular user likes a particular item for a reason
+that neither side can express alone. The two-tower model forces that
+interaction through a single vector space, which is a strong constraint. In
+exchange it gets sub-linear retrieval, offline item computation, and a clean
+place to add side features.</p>
+<p>The shared space is trained with a softmax over one positive and several
+negatives. With random negatives the model learns to separate the positive
+from arbitrary non-interacted items. With in-batch negatives the other
+positives in the batch serve as negatives, which is cheap but biased towards
+popular items. With hard negatives the model focuses on the items it currently
+confuses with the positive. Each choice changes what the space looks like.</p>
+<p>Cosine similarity, not a raw dot product, is the usual score because it removes
+the embedding norm. The norm would otherwise grow during training and turn the
+softmax into a contest of magnitudes. Dividing by the norm makes every item lie
+on the unit sphere, so the only thing the model can learn is direction. The
+temperature then controls how sharply the softmax concentrates on the nearest
+neighbours.</p>
+<p>Retrieval is approximate because exact nearest-neighbour search is linear in
+the catalogue. Random hyperplane hashing assigns each item a short code per
+table; a query visits the buckets with the same code and scores only those
+items. More tables improve recall, more bits shrink the buckets. The candidate
+set is a ceiling on the final ranking: an item that the index never returns can
+never be recommended.</p>
+<h2 id="variants">Variants <a class="header-anchor" href="#variants">#</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">variant</th>
+<th style="text-align:left">negatives</th>
+<th style="text-align:left">serving</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>dual_encoder</code></td>
+<td style="text-align:left">uniform non-interacted items</td>
+<td style="text-align:left">exact scan</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>in_batch_negatives</code></td>
+<td style="text-align:left">other positives in the batch</td>
+<td style="text-align:left">exact scan</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>hard_negatives</code></td>
+<td style="text-align:left">top-scoring non-interacted items</td>
+<td style="text-align:left">exact scan</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>ann_serve</code></td>
+<td style="text-align:left">in-batch, as above</td>
+<td style="text-align:left">8-by-6 LSH index</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>
+<p><strong><code>dual_encoder</code></strong> — the baseline. Each positive is paired with <code>negatives</code>
+items drawn uniformly from the user's non-interacted set, and the softmax
+sees the positive plus those negatives. It is unbiased with respect to
+popularity and easy to reason about, but most random negatives are trivially
+far from the positive, so the gradient is weak once the easy mistakes are
+gone. In the demo it reaches MRR 0.800.</p>
+</li>
+<li>
+<p><strong><code>in_batch_negatives</code></strong> — the positives of the other rows in the batch are
+used as negatives, so no separate sampling is needed. The score matrix is
+<code>B</code>-by-<code>B</code>, and the diagonal is the positive. This is the standard trick in
+contrastive learning and dense retrieval, where large batches provide
+thousands of negatives. The catch is popularity bias: an item that appears in
+many batches is a negative many times, so the model learns to push it down.
+The implementation also masks off-diagonal pairs that the user has already
+interacted with, which avoids training on false negatives. With only 48 pairs
+per epoch in the demo, it reaches MRR 0.213.</p>
+</li>
+<li>
+<p><strong><code>hard_negatives</code></strong> — before each update the model scores every item for
+each positive and picks the highest-scoring non-interacted items. These are
+the examples the current model gets wrong, so the gradient is larger and the
+decision boundary sharpens. The cost is a full score pass per epoch, and the
+risk is false negatives: an unobserved item may be a true positive that the
+training set never labelled. In the demo hard negatives reach MRR 0.733,
+slightly below random negatives, because the generator leaves most same-genre
+items unlabelled and those are exactly the items the model finds hardest.</p>
+</li>
+<li>
+<p><strong><code>ann_serve</code></strong> — trains exactly like <code>in_batch_negatives</code>, then builds a
+random-hyperplane LSH index over the item embeddings. The demo asserts that
+the loss curve and every user score are identical to the in-batch model, so
+the serving layer changes nothing about the model. The index is what changes:
+a query visits only the matching buckets instead of scoring every item.</p>
+</li>
+</ul>
+<p>All variants share <code>fit(R, user_features=None, item_features=None)</code>,
+<code>scores(user)</code>, <code>scores_for_features(features)</code>, <code>candidates(user, k=10)</code>,
+<code>retrieve(user, k=10)</code> and <code>recommend(user, k=10, exclude_seen=True)</code>. <code>R</code> is a
+dense non-negative user-by-item matrix with zero marking no interaction; at
+least two users, two items and two interactions are required. Side features are
+concatenated after a one-hot identity block for each entity. <code>factors</code> is the
+output embedding size, <code>hidden</code> the width of the tanh layer, <code>negatives</code> the
+number of sampled negatives, <code>temperature</code> the softmax scale, <code>regularization</code>
+the weight decay, <code>tables</code> and <code>bits</code> the index geometry, and <code>seed</code> the
+initialisation, sampling and hash planes.</p>
+<h2 id="derivation">Derivation <a class="header-anchor" href="#derivation">#</a></h2>
+<h3 id="the-shared-space">The shared space <a class="header-anchor" href="#the-shared-space">#</a></h3>
+<p>Let (x_u) be the user features, (x_i) the item features, and (f_\theta)
+and (g_\phi) the two towers. The embeddings and the score are</p>
+<div class="math block">
+\[u=\frac{f_\theta(x_u)}{\lVert f_\theta(x_u)\rVert},\qquad
+v=\frac{g_\phi(x_i)}{\lVert g_\phi(x_i)\rVert},\qquad
+s_{ui}=\frac{u^{\top}v}{\tau}.
+\qquad (1)\]
+</div>
+<p>Both vectors have unit norm, so (s_{ui}\in[-1/\tau,1/\tau]). The temperature
+(\tau) does not change the ranking of items for a fixed user, because it
+scales every score by the same positive constant. It does change the softmax
+and therefore the gradient: a small (\tau) makes the distribution sharp and
+concentrates learning on the closest negatives.</p>
+<h3 id="the-sampled-softmax">The sampled softmax <a class="header-anchor" href="#the-sampled-softmax">#</a></h3>
+<p>For a user (u) with positive item (i) and candidate set
+(C_u={i}\cup N_u), the model assigns</p>
+<div class="math block">
+\[p(j\mid u)=\frac{\exp(s_{uj})}
+{\sum_{c\in C_u}\exp(s_{uc})}.
+\qquad (2)\]
+</div>
+<p>The negative log-likelihood of the positive, averaged over the (N) observed
+pairs, is</p>
+<div class="math block">
+\[L=-\frac{1}{N}\sum_{n=1}^{N}\log p(i_n\mid u_n)
+=\frac{1}{N}\sum_{n=1}^{N}\left(
+\log\sum_{c\in C_n}e^{s_{nc}}-s_{n,i_n}\right).
+\qquad (3)\]
+</div>
+<p>The gradient with respect to a logit is the softmax probability minus the
+indicator of the positive:</p>
+<div class="math block">
+\[\frac{\partial L}{\partial s_{nj}}
+=\frac{1}{N}\left(p(j\mid u_n)-\mathbf{1}[j=i_n]\right).
+\qquad (4)\]
+</div>
+<p>The implementation differentiates the cosine score as well, so the factor
+(1/\tau) appears again in the update. This is the same objective as a
+categorical cross-entropy over the candidate set, written for one positive at a
+time. The sum over (C_u) is what makes the normaliser expensive when the
+candidate set is the whole catalogue; sampling replaces it with a small set.</p>
+<h3 id="backpropagation-through-cosine">Backpropagation through cosine <a class="header-anchor" href="#backpropagation-through-cosine">#</a></h3>
+<p>The embedding is (y=z/\lVert z\rVert), where (z=hW_2+b_2) is the raw tower
+output. The Jacobian is the projection onto the tangent plane:</p>
+<div class="math block">
+\[\frac{\partial y}{\partial z}
+=\frac{I-yy^{\top}}{\lVert z\rVert},\qquad
+dz=\frac{g-y\,(g^{\top}y)}{\lVert z\rVert},
+\qquad (5)\]
+</div>
+<p>where (g=\partial L/\partial y). The subtraction removes the component of the
+gradient that would only change the norm, which is exactly the component that
+normalisation discards. The rest of the tower is an ordinary tanh network:</p>
+<div class="math block">
+\[h=\tanh(xW_1+b_1),\qquad z=hW_2+b_2,
+\qquad (6)\]
+</div>
+<p>so (dW_2=h^{\top}dz), (db_2=\sum dz), and the gradient reaches (W_1)
+through (dz,W_2^{\top}) multiplied by (1-h^2). The implementation applies
+weight decay to (W_1) and (W_2) but not to the biases.</p>
+<h3 id="hard-negatives">Hard negatives <a class="header-anchor" href="#hard-negatives">#</a></h3>
+<p>For each positive ((u,i)), hard mining selects the highest-scoring items that
+the user has not interacted with:</p>
+<div class="math block">
+\[N_u=\mathrm{topk}_{j\notin I_u}\,s_{uj}.
+\qquad (7)\]
+</div>
+<p>The selection uses the model at the start of the epoch, so the negatives are
+hard for the current parameters. This is a form of online negative mining, and
+it is the reason the hard-negative loss starts much higher than the random
+baseline in the demo: the initial model already scores some non-interacted
+items above the positive. The danger is that an unobserved item is not
+necessarily a negative. The demo's three genres and sparse labelling make this
+concrete: the hardest same-genre items are often plausible positives that the
+generator never sampled.</p>
+<h3 id="in-batch-negatives">In-batch negatives <a class="header-anchor" href="#in-batch-negatives">#</a></h3>
+<p>A batch of (B) positive pairs ((u_a,i_a)) produces a (B)-by-(B) score
+matrix. The diagonal entries are positives and the off-diagonal entries are
+negatives, except where user (u_a) has already interacted with item (i_b).
+Let (m_{ab}=1) when (b=a) or the pair is unobserved, and zero otherwise.
+The batch loss is</p>
+<div class="math block">
+\[L_B=-\frac{1}{B}\sum_{a=1}^{B}\left(
+s_{aa}-\log\sum_{b:\,m_{ab}=1}e^{s_{ab}}\right).
+\qquad (8)\]
+</div>
+<p>This is a sampled softmax whose negative set is the rest of the batch. It costs
+one (B)-by-(B) matrix multiply and needs no separate sampling, but the
+effective number of negatives is at most (B-1), and popular items appear in
+many batches. The mask is important: without it, a known positive in another
+row would be pushed down as a negative.</p>
+<h3 id="locality-sensitive-hashing">Locality-sensitive hashing <a class="header-anchor" href="#locality-sensitive-hashing">#</a></h3>
+<p>Each hash table has (b) random hyperplanes (p_{t,1},\ldots,p_{t,b}). The
+code of an item embedding (v) in table (t) is</p>
+<div class="math block">
+\[c_t(v)=\sum_{r=1}^{b}2^{r-1}\,\mathbf{1}[p_{t,r}^{\top}v>0],
+\qquad
+C(u)=\bigcup_{t=1}^{T}B_t(c_t(u)),
+\qquad (9)\]
+</div>
+<p>where (B_t) is the bucket map for table (t). Two vectors with a small angle
+are more likely to fall on the same side of every plane, so they collide with
+higher probability. A query visits one bucket per table and unions the
+candidates. The candidate set is then scored exactly and sorted. More tables
+raise recall; more bits per table reduce the bucket size and the number of
+candidates.</p>
+<h3 id="ranking-metrics">Ranking metrics <a class="header-anchor" href="#ranking-metrics">#</a></h3>
+<p>The demo reports recall at three and mean reciprocal rank over the held-out
+users:</p>
+<div class="math block">
+\[\mathrm{Recall@}k=\frac{1}{\lvert U\rvert}\sum_{u\in U}
+\mathbf{1}[\mathrm{rank}_u(i_u)\le k],
+\qquad
+\mathrm{MRR}=\frac{1}{\lvert U\rvert}\sum_{u\in U}
+\frac{1}{\mathrm{rank}_u(i_u)}.
+\qquad (10)\]
+</div>
+<p>Recall@3 ignores the order inside the top three, while MRR rewards putting the
+target first. Both are computed after masking the items the user has already
+interacted with, so the rank is over unseen items only.</p>
+<h2 id="code-walkthrough">Code walkthrough <a class="header-anchor" href="#code-walkthrough">#</a></h2>
+<p>The file has one class, <code>TwoTower</code>, with two small MLPs, a negative sampler, a
+softmax step and an optional index. <code>fit</code> validates the matrix, builds the
+one-hot-plus-side-feature blocks and dispatches on the variant. The four
+training and serving paths share the tower forward and backward code.</p>
+<h3 id="the-tower">The tower <a class="header-anchor" href="#the-tower">#</a></h3>
+<p>Both towers use the same forward function with different parameters.</p>
+<pre class="highlight"><code>    <span class="k">def</span><span class="w"> </span><span class="nf">_forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">features</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">W1</span><span class="p">,</span> <span class="n">b1</span><span class="p">,</span> <span class="n">W2</span><span class="p">,</span> <span class="n">b2</span><span class="p">):</span>
+        <span class="n">hidden</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">tanh</span><span class="p">(</span><span class="n">features</span> <span class="o">@</span> <span class="n">W1</span> <span class="o">+</span> <span class="n">b1</span><span class="p">)</span>
+        <span class="n">raw</span> <span class="o">=</span> <span class="n">hidden</span> <span class="o">@</span> <span class="n">W2</span> <span class="o">+</span> <span class="n">b2</span>
+        <span class="n">norm</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">norm</span><span class="p">(</span><span class="n">raw</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">norm</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">norm</span><span class="p">,</span> <span class="mf">1e-12</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">hidden</span><span class="p">,</span> <span class="n">raw</span> <span class="o">/</span> <span class="n">norm</span><span class="p">,</span> <span class="n">norm</span>
+</code></pre>
+<p>The <code>keepdims=True</code> norm is a column vector, so the division broadcasts over
+every row. The clamp at <code>1e-12</code> only matters for an exactly zero output, which
+would otherwise divide by zero and poison the gradients. Returning the hidden
+activations and the norm as well as the embedding saves recomputation in the
+backward pass.</p>
+<p>The backward pass is the cosine projection of (5) followed by the chain rule
+through the tanh layer.</p>
+<pre class="highlight"><code>        <span class="n">raw_gradient</span> <span class="o">=</span> <span class="p">(</span><span class="n">gradient</span> <span class="o">-</span> <span class="n">embedding</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span>
+            <span class="n">gradient</span> <span class="o">*</span> <span class="n">embedding</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span> <span class="o">/</span> <span class="n">norm</span>
+        <span class="n">dW2</span> <span class="o">=</span> <span class="n">hidden</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">raw_gradient</span>
+        <span class="n">db2</span> <span class="o">=</span> <span class="n">raw_gradient</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+        <span class="n">hidden_gradient</span> <span class="o">=</span> <span class="p">(</span><span class="n">raw_gradient</span> <span class="o">@</span> <span class="n">W2</span><span class="o">.</span><span class="n">T</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">hidden</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span>
+        <span class="n">dW1</span> <span class="o">=</span> <span class="n">features</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">hidden_gradient</span>
+        <span class="n">db1</span> <span class="o">=</span> <span class="n">hidden_gradient</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+</code></pre>
+<p><code>gradient * embedding</code> is the row-wise dot product (g^{\top}y), and the
+subtraction projects the gradient onto the tangent plane. The <code>1 - hidden ** 2</code>
+factor is the derivative of (\tanh). The gradients for the first layer are
+dense matrix products because the input features are dense; a production
+implementation would use sparse gradients or embedding lookups for the one-hot
+blocks.</p>
+<h3 id="sampling-negatives">Sampling negatives <a class="header-anchor" href="#sampling-negatives">#</a></h3>
+<p>The uniform sampler draws from the complement of the user's observed set.</p>
+<pre class="highlight"><code>    <span class="k">def</span><span class="w"> </span><span class="nf">_random_negatives</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rng</span><span class="p">,</span> <span class="n">positives</span><span class="p">):</span>
+        <span class="n">chosen</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">positives</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">negatives</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">row</span><span class="p">,</span> <span class="p">(</span><span class="n">user</span><span class="p">,</span> <span class="n">_</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">positives</span><span class="p">):</span>
+            <span class="n">pool</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="o">~</span><span class="bp">self</span><span class="o">.</span><span class="n">observed_</span><span class="p">[</span><span class="n">user</span><span class="p">])</span>
+            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">pool</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"a user has no non-interacted items"</span><span class="p">)</span>
+            <span class="n">replace</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">pool</span><span class="p">)</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">negatives</span>
+            <span class="n">chosen</span><span class="p">[</span><span class="n">row</span><span class="p">]</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="n">pool</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">negatives</span><span class="p">,</span> <span class="n">replace</span><span class="o">=</span><span class="n">replace</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">chosen</span>
+</code></pre>
+<p><code>~self.observed_[user]</code> is the set of items the user has not interacted with.
+If that pool is smaller than the requested number of negatives, <code>replace=True</code>
+allows duplicates; without it, <code>rng.choice</code> would fail on small catalogues. A
+user with no non-interacted item at all raises a clear error rather than
+sampling from the observed set, which would train on a false negative. The
+sampler uses one row of negatives per positive, so the candidate matrix has
+shape <code>(n_positives, negatives + 1)</code> after the positive is prepended.</p>
+<p>Hard mining replaces the pool with the current model's top non-interacted
+items.</p>
+<pre class="highlight"><code>            <span class="n">scores</span> <span class="o">=</span> <span class="n">user_embedding</span> <span class="o">@</span> <span class="n">item_embedding</span><span class="o">.</span><span class="n">T</span>
+            <span class="n">negatives</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">((</span><span class="nb">len</span><span class="p">(</span><span class="n">positives</span><span class="p">),</span> <span class="bp">self</span><span class="o">.</span><span class="n">negatives</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">row</span><span class="p">,</span> <span class="p">(</span><span class="n">user</span><span class="p">,</span> <span class="n">_</span><span class="p">)</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">positives</span><span class="p">):</span>
+                <span class="n">allowed</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="o">~</span><span class="bp">self</span><span class="o">.</span><span class="n">observed_</span><span class="p">[</span><span class="n">user</span><span class="p">])</span>
+                <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">allowed</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"a user has no non-interacted items"</span><span class="p">)</span>
+                <span class="n">ranking</span> <span class="o">=</span> <span class="n">allowed</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="o">-</span><span class="n">scores</span><span class="p">[</span><span class="n">user</span><span class="p">,</span> <span class="n">allowed</span><span class="p">])]</span>
+                <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">ranking</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">negatives</span><span class="p">:</span>
+                    <span class="n">negatives</span><span class="p">[</span><span class="n">row</span><span class="p">]</span> <span class="o">=</span> <span class="n">ranking</span><span class="p">[:</span><span class="bp">self</span><span class="o">.</span><span class="n">negatives</span><span class="p">]</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="n">negatives</span><span class="p">[</span><span class="n">row</span><span class="p">]</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span>
+                        <span class="n">ranking</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">negatives</span><span class="p">,</span> <span class="n">replace</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</code></pre>
+<p>The score matrix is computed once per epoch, before any update, so every
+positive sees the same model. <code>allowed</code> filters the observed items before the
+sort, which is why the masked items never appear as negatives. The fallback
+with replacement is the same small-catalogue guard as in the random sampler.</p>
+<h3 id="the-sampled-softmax-1">The sampled softmax <a class="header-anchor" href="#the-sampled-softmax-1">#</a></h3>
+<p>The positive and its negatives are scored together with one <code>einsum</code>.</p>
+<pre class="highlight"><code>        <span class="n">candidates</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">column_stack</span><span class="p">([</span><span class="n">positives</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">],</span> <span class="n">negatives</span><span class="p">])</span>
+        <span class="n">user_vectors</span> <span class="o">=</span> <span class="n">user_embedding</span><span class="p">[</span><span class="n">positives</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]]</span>
+        <span class="n">item_vectors</span> <span class="o">=</span> <span class="n">item_embedding</span><span class="p">[</span><span class="n">candidates</span><span class="p">]</span>
+        <span class="n">logits</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span>
+            <span class="s2">"bk,bnk-&gt;bn"</span><span class="p">,</span> <span class="n">user_vectors</span><span class="p">,</span> <span class="n">item_vectors</span><span class="p">)</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">temperature</span>
+        <span class="n">shifted</span> <span class="o">=</span> <span class="n">logits</span> <span class="o">-</span> <span class="n">logits</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">exponentials</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">shifted</span><span class="p">)</span>
+        <span class="n">total</span> <span class="o">=</span> <span class="n">exponentials</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">loss</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">total</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">])</span> <span class="o">+</span> <span class="n">logits</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">-</span> <span class="n">logits</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]))</span>
+</code></pre>
+<p>Column zero of <code>candidates</code> is the positive, so <code>logits[:, 0]</code> is the positive
+logit and <code>logits[:, 1:]</code> are the negatives. The max subtraction is the usual
+log-sum-exp stabiliser: it does not change the softmax, but it keeps the
+exponentials finite. The loss is written as <code>log(sum(exp(shifted))) + max - positive</code>, which is the shifted log-sum-exp minus the positive logit.</p>
+<p>The gradient is the softmax minus the one-hot, scaled by the batch size and
+the temperature.</p>
+<pre class="highlight"><code>        <span class="n">gradient</span> <span class="o">=</span> <span class="n">exponentials</span> <span class="o">/</span> <span class="n">total</span>
+        <span class="n">gradient</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">-=</span> <span class="mf">1.0</span>
+        <span class="n">gradient</span> <span class="o">/=</span> <span class="nb">len</span><span class="p">(</span><span class="n">positives</span><span class="p">)</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">temperature</span>
+
+        <span class="n">d_user</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">einsum</span><span class="p">(</span><span class="s2">"bn,bnk-&gt;bk"</span><span class="p">,</span> <span class="n">gradient</span><span class="p">,</span> <span class="n">item_vectors</span><span class="p">)</span>
+        <span class="n">d_item</span> <span class="o">=</span> <span class="n">gradient</span><span class="p">[:,</span> <span class="p">:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="n">user_vectors</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">,</span> <span class="p">:]</span>
+</code></pre>
+<p><code>d_user</code> sums the weighted item vectors over the candidate axis, and <code>d_item</code>
+places the weighted user vector at every candidate position. The <code>1/len</code> is the
+mean over positives and the <code>1/temperature</code> is the chain rule through the
+scaled cosine. Both towers receive gradients in the same step because the
+positive and negative item vectors are read from the same pre-update snapshot.</p>
+<h3 id="in-batch-training">In-batch training <a class="header-anchor" href="#in-batch-training">#</a></h3>
+<p>The in-batch step first chooses a set of pairs with no repeated user and no
+repeated item.</p>
+<pre class="highlight"><code>        <span class="n">order</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">permutation</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">positives</span><span class="p">))</span>
+        <span class="n">used_users</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+        <span class="n">used_items</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+        <span class="n">users</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">items</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="n">order</span><span class="p">:</span>
+            <span class="n">user</span><span class="p">,</span> <span class="n">item</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">positives</span><span class="p">[</span><span class="n">index</span><span class="p">,</span> <span class="mi">0</span><span class="p">]),</span> <span class="nb">int</span><span class="p">(</span><span class="n">positives</span><span class="p">[</span><span class="n">index</span><span class="p">,</span> <span class="mi">1</span><span class="p">])</span>
+            <span class="k">if</span> <span class="n">user</span> <span class="ow">in</span> <span class="n">used_users</span> <span class="ow">or</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">used_items</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="n">used_users</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">user</span><span class="p">)</span>
+            <span class="n">used_items</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
+            <span class="n">users</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">user</span><span class="p">)</span>
+            <span class="n">items</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
+</code></pre>
+<p>The no-repeat rule keeps the score matrix meaningful: a user appears once, so
+the row has exactly one positive, and an item appears once, so the column has
+exactly one positive. The batch is at most the smaller of the user and item
+counts, which is 48 here. The random permutation makes the choice of which
+positive to keep different each epoch.</p>
+<p>The score matrix masks the known off-diagonal pairs before the softmax.</p>
+<pre class="highlight"><code>        <span class="n">logits</span> <span class="o">=</span> <span class="n">batch_users</span> <span class="o">@</span> <span class="n">batch_items</span><span class="o">.</span><span class="n">T</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">temperature</span>
+        <span class="n">known</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">observed_</span><span class="p">[</span><span class="n">user_rows</span><span class="p">][:,</span> <span class="n">item_rows</span><span class="p">]</span>
+        <span class="n">known</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">users</span><span class="p">)),</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">users</span><span class="p">))]</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="n">logits</span><span class="p">[</span><span class="n">known</span><span class="p">]</span> <span class="o">=</span> <span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span>
+        <span class="n">shifted</span> <span class="o">=</span> <span class="n">logits</span> <span class="o">-</span> <span class="n">logits</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">exponentials</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">shifted</span><span class="p">)</span>
+        <span class="n">total</span> <span class="o">=</span> <span class="n">exponentials</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">diagonal</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">diag</span><span class="p">(</span><span class="n">logits</span><span class="p">)</span>
+        <span class="n">loss</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">total</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">])</span> <span class="o">+</span> <span class="n">logits</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">-</span> <span class="n">diagonal</span><span class="p">))</span>
+</code></pre>
+<p><code>known</code> is a batch-by-batch boolean matrix: entry <code>[a, b]</code> says whether user
+<code>a</code> has interacted with item <code>b</code>. The diagonal is set to <code>False</code> so the
+positive stays in the denominator, and the remaining known entries become
+<code>-inf</code>, which contributes zero after exponentiation. Because the diagonal is
+never masked, every row has at least one finite logit.</p>
+<h3 id="the-index">The index <a class="header-anchor" href="#the-index">#</a></h3>
+<p>The index is built once, after training, from the item tower's outputs.</p>
+<pre class="highlight"><code>        <span class="bp">self</span><span class="o">.</span><span class="n">planes_</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span>
+            <span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">tables</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">factors</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">bits</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">index_</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">powers</span> <span class="o">=</span> <span class="mi">2</span> <span class="o">**</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">bits</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">table</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">tables</span><span class="p">):</span>
+            <span class="n">codes</span> <span class="o">=</span> <span class="p">(</span><span class="n">embedding</span> <span class="o">@</span> <span class="bp">self</span><span class="o">.</span><span class="n">planes_</span><span class="p">[</span><span class="n">table</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mf">0.0</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
+            <span class="n">codes</span> <span class="o">=</span> <span class="n">codes</span> <span class="o">@</span> <span class="n">powers</span>
+            <span class="n">buckets</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{}</span>
+            <span class="k">for</span> <span class="n">item</span><span class="p">,</span> <span class="n">code</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">codes</span><span class="p">):</span>
+                <span class="n">buckets</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">code</span><span class="p">),</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">index_</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">buckets</span><span class="p">)</span>
+</code></pre>
+<p><code>embedding @ self.planes_[table]</code> is an <code>(n_items, bits)</code> matrix of signed
+projections. The comparison to zero turns each row into bits, and the dot
+product with <code>powers</code> packs those bits into an integer code. Each table has its
+own planes and its own bucket dictionary. The planes are stored so a query can
+reproduce the code without regenerating the random numbers.</p>
+<p>A query computes the user embedding, hashes it in every table and unions the
+matching buckets.</p>
+<pre class="highlight"><code>        <span class="n">powers</span> <span class="o">=</span> <span class="mi">2</span> <span class="o">**</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">bits</span><span class="p">)</span>
+        <span class="n">found</span><span class="p">:</span> <span class="nb">set</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
+        <span class="k">for</span> <span class="n">table</span><span class="p">,</span> <span class="n">buckets</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">index_</span><span class="p">):</span>
+            <span class="n">code</span> <span class="o">=</span> <span class="nb">int</span><span class="p">((</span><span class="n">embedding</span> <span class="o">@</span> <span class="bp">self</span><span class="o">.</span><span class="n">planes_</span><span class="p">[</span><span class="n">table</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mf">0.0</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
+                       <span class="o">@</span> <span class="n">powers</span><span class="p">)</span>
+            <span class="n">found</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">buckets</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">code</span><span class="p">,</span> <span class="p">[]))</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">found</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">k</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n_items_</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="nb">sorted</span><span class="p">(</span><span class="n">found</span><span class="p">),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
+</code></pre>
+<p>The fallback to the full catalogue is a safety net for a new or out-of-distribution
+user whose bucket is empty or smaller than <code>k</code>. It trades speed for recall
+rather than returning too few candidates. The candidate ids are sorted so the
+downstream gather and the tie-breaking order are deterministic.</p>
+<h3 id="cold-users">Cold users <a class="header-anchor" href="#cold-users">#</a></h3>
+<p>A cold user has no trained id row, so the id block is zeroed and the side
+features carry the signal.</p>
+<pre class="highlight"><code>        <span class="n">array</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">features</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">array</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"features must be two-dimensional"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">array</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="bp">self</span><span class="o">.</span><span class="n">user_features_</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"features must match the fitted width"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">array</span><span class="p">)):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"features must be finite"</span><span class="p">)</span>
+        <span class="n">_</span><span class="p">,</span> <span class="n">embedding</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_forward</span><span class="p">(</span>
+            <span class="n">array</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">user_W1_</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">user_b1_</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">user_W2_</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">user_b2_</span><span class="p">)</span>
+</code></pre>
+<p>The width check is what makes the zeroed id block explicit: the caller must
+supply the same number of columns as the fitted user features, with zeros in
+the id positions. <code>scores_for_features</code> then multiplies the user embeddings by
+the item embedding matrix, so a batch of cold users costs one forward pass and
+one matrix multiply.</p>
+<h3 id="serving-and-ranking">Serving and ranking <a class="header-anchor" href="#serving-and-ranking">#</a></h3>
+<p><code>candidates</code> exposes the index, <code>retrieve</code> scores the candidate set, and
+<code>recommend</code> additionally removes the items the user has already seen.</p>
+<pre class="highlight"><code>    <span class="k">def</span><span class="w"> </span><span class="nf">candidates</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">user</span><span class="p">,</span> <span class="n">k</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">10</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Return the LSH candidate set for one user, or every item."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_require_fitted</span><span class="p">()</span>
+        <span class="n">user</span> <span class="o">=</span> <span class="n">_check_id</span><span class="p">(</span><span class="n">user</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_users_</span><span class="p">,</span> <span class="s2">"user"</span><span class="p">)</span>
+        <span class="n">k</span> <span class="o">=</span> <span class="n">_positive_int</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="s2">"k"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">index_</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n_items_</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ann_candidates</span><span class="p">(</span><span class="n">user</span><span class="p">,</span> <span class="n">k</span><span class="p">)</span>
+</code></pre>
+<p>For a non-indexed model the candidate set is the whole catalogue, so
+<code>retrieve</code> degenerates to an exact top-k. For an indexed model it scores only
+the union of the buckets. <code>recommend</code> masks the observed items with <code>-inf</code>,
+removes non-finite scores and orders by score descending with the item id as a
+tie-breaker.</p>
+<h3 id="what-the-demo-checks">What the demo checks <a class="header-anchor" href="#what-the-demo-checks">#</a></h3>
+<p>The cold-start evaluation masks the known items and finds the rank of the
+single held-out item.</p>
+<pre class="highlight"><code>    <span class="n">scores</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">scores_for_features</span><span class="p">(</span><span class="n">test_features</span><span class="p">)</span>
+    <span class="n">ranks</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">row</span><span class="p">,</span> <span class="n">user</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">test_users</span><span class="p">):</span>
+        <span class="n">row_scores</span> <span class="o">=</span> <span class="n">scores</span><span class="p">[</span><span class="n">row</span><span class="p">]</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span>
+        <span class="n">row_scores</span><span class="p">[</span><span class="n">known</span><span class="p">[</span><span class="n">user</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">inf</span>
+        <span class="n">target</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">held</span><span class="p">[</span><span class="n">user</span><span class="p">]))</span>
+        <span class="n">order</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">lexsort</span><span class="p">((</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">row_scores</span><span class="p">)),</span> <span class="o">-</span><span class="n">row_scores</span><span class="p">))</span>
+        <span class="n">ranks</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">order</span> <span class="o">==</span> <span class="n">target</span><span class="p">)[</span><span class="mi">0</span><span class="p">])</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">ranks</span><span class="p">)</span>
+</code></pre>
+<p><code>known</code> excludes the target, so the mask hides the four interactions the model
+is allowed to know about but not the answer. <code>np.lexsort</code> sorts by score
+descending and item id ascending, matching <code>recommend</code>. The rank is one-based,
+so a perfect first place contributes 1 to the MRR.</p>
+<p>The index is checked against an exact top-ten, not against the model's own
+retrieval.</p>
+<pre class="highlight"><code>    <span class="k">for</span> <span class="n">user</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">train</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]):</span>
+        <span class="n">exact</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">argsort</span><span class="p">(</span><span class="o">-</span><span class="n">serving</span><span class="o">.</span><span class="n">scores</span><span class="p">(</span><span class="n">user</span><span class="p">))[:</span><span class="mi">10</span><span class="p">]</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span>
+        <span class="n">candidate</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(</span><span class="n">serving</span><span class="o">.</span><span class="n">candidates</span><span class="p">(</span><span class="n">user</span><span class="p">,</span> <span class="mi">10</span><span class="p">)</span><span class="o">.</span><span class="n">tolist</span><span class="p">())</span>
+        <span class="n">sizes</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">candidate</span><span class="p">))</span>
+        <span class="n">hits</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">exact</span> <span class="o">&amp;</span> <span class="n">candidate</span><span class="p">)</span> <span class="o">/</span> <span class="mf">10.0</span><span class="p">)</span>
+</code></pre>
+<p>This separates two questions that are easy to conflate: whether the index can
+find the true neighbours at all, and whether the ranking inside the candidate
+set is good. The demo reports both the mean candidate count and the fraction of
+the exact top ten that the index recovers. A perfect retriever with a bad index
+would still look good on the first metric and bad on the second.</p>
+<p>The demo also asserts that <code>ann_serve</code> and <code>in_batch_negatives</code> produce
+identical losses and scores, which is the invariant that the index is purely a
+serving layer.</p>
+<pre class="highlight"><code>    <span class="k">assert</span> <span class="n">np</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">serving</span><span class="o">.</span><span class="n">loss_</span><span class="p">,</span> <span class="n">batch</span><span class="o">.</span><span class="n">loss_</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="nb">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">allclose</span><span class="p">(</span><span class="n">serving</span><span class="o">.</span><span class="n">scores</span><span class="p">(</span><span class="n">user</span><span class="p">),</span> <span class="n">batch</span><span class="o">.</span><span class="n">scores</span><span class="p">(</span><span class="n">user</span><span class="p">))</span>
+               <span class="k">for</span> <span class="n">user</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">train</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]))</span>
+</code></pre>
+<p>If those arrays diverged, the training path would be reading the index or the
+hash planes, which it must not. The check is cheap and catches accidental
+coupling between the two concerns.</p>
+<h2 id="complexity">Complexity <a class="header-anchor" href="#complexity">#</a></h2>
+<p>Let (U) and (I) be the numbers of users and items, (d_u) and (d_i) the
+side-feature widths, (H) the hidden width, (d) the embedding size, (P)
+the number of observed interactions, (N) the negatives per positive and
+(E) the epochs. A tower forward pass for one entity costs (O((U+d_u)H)) for
+the user side and (O((I+d_i)H)) for the item side, because this
+implementation multiplies a dense one-hot block by the first weight matrix.
+That is quadratic in the number of entities. A production implementation uses
+an embedding lookup for the id block, which reduces the first layer to
+(O(H)) per entity plus the cost of the side features.</p>
+<p>One sampled epoch computes all embeddings, scores (P(N+1)) candidates, and
+backpropagates through the towers. With dense one-hot inputs the cost is
+dominated by the first-layer products, (O((U+d_u)UH+(I+d_i)IH)), plus
+(O(PN(H+d))) for the sampled gradients. With sparse id gradients the first
+term becomes (O((U+I)H)). The demo's 225 positives, 8 negatives and 200
+epochs produce 405,000 scored candidate logits, and the two towers have 2,128
+parameters between them.</p>
+<p>An in-batch epoch builds a batch of at most (\min(U,I)) pairs, forms a
+(B)-by-(B) score matrix and backpropagates through it. The score and
+gradient work is (O(B^2(H+d))), plus the same tower cost. The demo's batch
+has at most 48 pairs, so a full epoch scores 2,304 logits and 200 full epochs
+score 460,800. That is more logits than the sampled path but far fewer
+positives: at most 48 per epoch against 225, which is why the in-batch model
+needs larger batches to catch up.</p>
+<p>Building the index costs (O(ITbd)) for the projections and (O(I)) for the
+bucket inserts. A query costs (O(Tbd)) for the hash codes plus the cost of
+scoring the candidate set, which is (O(Cd+C\log C)) including the sort. The
+demo's index performs 2,304 sign evaluations at build time and 48 per query,
+and the mean candidate set is 22.5 of 48 items. Exact retrieval would score all
+48 items, so the saving is modest at this scale; it grows with the catalogue.</p>
+<h2 id="failure-modes">Failure modes <a class="header-anchor" href="#failure-modes">#</a></h2>
+<ol>
+<li>
+<p><strong>An unobserved item is not a negative.</strong> Hard mining picks the model's
+current favourites among the items the user has not touched, and some of
+those are true positives that the training data never labelled. The demo's
+hard-negative MRR (0.733) is below the random-negative MRR (0.800), which
+is consistent with this failure mode: the generator labels only five of the
+top six items per genre, so the hardest same-genre candidates are plausible
+false negatives. Correct with logQ correction, a mixed negative pool, or
+explicit negative labels.</p>
+</li>
+<li>
+<p><strong>In-batch negatives carry a popularity bias.</strong> An item that appears in many
+batches is pushed down many times, so the learned space under-represents
+popular items. The correction is to subtract (\log q(j)), where (q) is
+the item's sampling probability, from the logit. The demo does not apply it;
+its items are nearly uniform in popularity, so the bias is small there, but
+it dominates on real catalogues.</p>
+</li>
+<li>
+<p><strong>Small batches starve in-batch training.</strong> The in-batch variant uses one
+positive per user and one per item per epoch, so a 48-item catalogue yields
+a 48-by-48 matrix. Against 225 sampled positives with eight negatives each,
+that is a small fraction of the gradient signal. Use large batches, gradient
+accumulation, or a queue of recent negatives.</p>
+</li>
+<li>
+<p><strong>The temperature is a real hyperparameter.</strong> At (\tau=0.1) the logits are
+ten times the cosine, so a similarity difference of 0.05 becomes a logit
+difference of 0.5. Too high a temperature flattens the softmax and weakens
+the gradient; too low a temperature saturates it and focuses on a handful of
+negatives. Monitor the logit range and the gradient norm.</p>
+</li>
+<li>
+<p><strong>Normalisation does not prevent dimensional collapse.</strong> Unit vectors cannot
+shrink to zero, but they can all crowd into a narrow cone. The model then
+has a small effective rank and poor retrieval. Hard negatives, a spread-out
+regulariser, or decorrelation penalties help; a single seed with a good
+recall number is not evidence that the space is healthy.</p>
+</li>
+<li>
+<p><strong>ANN recall is a ceiling.</strong> The candidate recall in the demo is 0.955, so
+at least 4.5% of the exact top ten are unreachable no matter how good the
+ranker is. Measure candidate recall separately, tune <code>tables</code> and <code>bits</code>,
+and use exact search when the catalogue is small enough. A larger index is
+not automatically a better one.</p>
+</li>
+<li>
+<p><strong>Dense one-hot blocks do not scale.</strong> This implementation materialises an
+identity matrix per entity, which is fine for 60 users and impossible for
+ten million. Production two-tower models use embedding tables, sparse
+gradients and distributed lookups. The same warning applies to the item
+side and to any wide categorical feature.</p>
+</li>
+<li>
+<p><strong>Training and serving can drift.</strong> The user features at request time must
+match the features used in training: same history window, same
+normalisation, same missing-value policy. The item embeddings and the index
+must be rebuilt together after a model update. A stale index returns items
+that no longer exist or misses items added since the last rebuild.</p>
+</li>
+<li>
+<p><strong>Cold users need side features.</strong> A new user with an all-zero id block and
+no side features gets the same embedding as every other featureless user, so
+the ranking is arbitrary. The demo's genre block is enough to place a user
+in the right part of the space, but a real system needs content features,
+demographics or a learned prior.</p>
+</li>
+<li>
+<p><strong>The evaluation split can leak.</strong> A random interaction split lets future
+events appear in training and inflates retrieval metrics. Use a temporal
+split, hold out entire users for cold-start tests, and report both
+candidate recall and final ranking quality. The demo holds out users, which
+is clean for cold start but says nothing about temporal drift.</p>
+</li>
+</ol>
+<h2 id="applications">Applications <a class="header-anchor" href="#applications">#</a></h2>
+<ul>
+<li><strong>Candidate generation.</strong> The retrieval stage of a large recommender narrows
+millions of items to hundreds for a heavier ranker. The two-tower split is the
+standard architecture for this stage because item embeddings are offline and
+the user tower is cheap.</li>
+<li><strong>Semantic search and dense retrieval.</strong> A query encoder and a document
+encoder are trained with in-batch negatives, and the document index is served
+with an approximate nearest-neighbour library. The same objective as the demo,
+with text towers instead of id-and-genre towers.</li>
+<li><strong>Cold-start recommendations.</strong> Side features let a new user or item enter
+the space before any interaction exists. The demo's genre feature is a
+miniature version; real systems use content embeddings, categories and
+demographics.</li>
+<li><strong>Image-text retrieval.</strong> Two encoders map images and captions into a shared
+space, and in-batch negatives provide the training signal. This is the
+contrastive dual-encoder pattern behind large vision-language models.</li>
+<li><strong>Related-item and nearest-neighbour features.</strong> The item tower alone gives a
+vector per item, which can power &quot;more like this&quot;, deduplication and
+clustering without a user in the loop.</li>
+<li><strong>Ads, video and music retrieval.</strong> User context, watch history and item
+metadata are split across the towers, and the index is refreshed as the
+catalogue changes.</li>
+<li><strong>Where it is a trap.</strong> On a small catalogue, exact scoring is simpler and
+more accurate than an index. For explicit ratings with a dense user-item
+matrix, biased matrix factorisation is a better fit. And if the interaction
+needs fine-grained cross-features that neither tower can see, a joint ranker
+will beat the two-tower constraint.</li>
+</ul>
+<h2 id="references">References <a class="header-anchor" href="#references">#</a></h2>
+<ul>
+<li>Covington, Adams and Sargin (2016), <em>Deep Neural Networks for YouTube
+Recommendations</em>. The two-tower retrieval architecture and the candidate
+generation stage.</li>
+<li>Yi, Yang, Hong, Cheng and Heldt (2019), <em>Sampling-Bias-Corrected Neural
+Modeling for Large Corpus Item Recommendations</em>. In-batch negatives, the
+logQ correction and the popularity bias.</li>
+<li>Huang, Sharma, Sun, Xia, Zhang, Pronin and Padmanabhan (2020),
+<em>Embedding-based Retrieval in Facebook Search</em>. Hard negatives and the
+retrieval-ranking split in a production search system.</li>
+<li>Karpukhin, Oğuz, Min, Lewis, Wu, Edunov, Chen and Yih (2020), <em>Dense Passage
+Retrieval for Open-Domain Question Answering</em>. Dual encoders trained with
+in-batch negatives for retrieval.</li>
+<li>Radford, Kim, Hallacy, Ramesh, Goh, Agarwal, Sastry, Askell, Mishkin, Clark,
+Krueger and Sutskever (2021), <em>Learning Transferable Visual Models From
+Natural Language Supervision</em>. Contrastive dual encoders at scale.</li>
+<li>Reimers and Gurevych (2019), <em>Sentence-BERT: Sentence Embeddings using
+Siamese BERT-Networks</em>. Siamese encoders and cosine scoring for retrieval.</li>
+<li>Charikar (2002), <em>Similarity Estimation Techniques from Rounding Algorithms</em>.
+Random hyperplane hashing and the connection between angle and collision
+probability.</li>
+<li>Andoni and Indyk (2006), <em>Near-Optimal Hashing Algorithms for Approximate
+Nearest Neighbor in High Dimensions</em>. The locality-sensitive hashing
+framework used by the index.</li>
+<li>Johnson, Douze and Jégou (2019), <em>Billion-scale Similarity Search with
+GPUs</em>. The FAISS library and the engineering of large-scale nearest-neighbour
+search.</li>
+<li>Gutmann and Hyvärinen (2010), <em>Noise-Contrastive Estimation: A New Estimation
+Principle for Unnormalized Statistical Models</em>. The sampled-softmax view of
+training with negatives.</li>
+</ul>
+</div><nav class="pager" aria-label="Pagination"><a class="prev" href="fm.html"><small>Previous</small><span>Factorization machines</span></a><a class="next" href="../18-reinforcement-learning/index.html"><small>Next</small><span>18 · Reinforcement learning</span></a></nav></div><aside class="layout__rail" aria-label="Section"><div class="rail-inner"><p class="rail-title">17 · Recommenders &amp; ranking</p><ul class="rail-list"><li><a href="popularity.html"><span class="tick">✓</span><span>Popularity baseline</span></a></li><li><a href="item_cf.html"><span class="tick">✓</span><span>Item-item CF</span></a></li><li><a href="matrix_factorization.html"><span class="tick">✓</span><span>Matrix factorisation</span></a></li><li><a href="als.html"><span class="tick">✓</span><span>Implicit ALS</span></a></li><li><a href="bpr.html"><span class="tick">✓</span><span>BPR</span></a></li><li><a href="fm.html"><span class="tick">✓</span><span>Factorization machines</span></a></li><li><a href="two_tower.html" aria-current="page"><span class="tick">✓</span><span>Two-tower retrieval</span></a></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Sequential recommenders</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Learning to rank</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>SVD++</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Field-aware FM</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>DeepFM</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Neural collaborative filtering</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Cold start</span></span></li></ul><div class="rail-sub"><p class="rail-title">Chapters</p><ul class="rail-list"><li><a href="../16-representation/index.html"><span class="jump">← 16 · Representation</span></a></li><li><a href="../18-reinforcement-learning/index.html"><span class="jump">18 · Reinforcement learning&nbsp;→</span></a></li></ul></div><div class="rail-sub rail-toc"><p class="rail-title">On this page</p><ul class="rail-list"><li class="lvl2"><a href="#intuition">Intuition</a></li><li class="lvl2"><a href="#variants">Variants</a></li><li class="lvl2"><a href="#derivation">Derivation</a></li><li class="lvl3"><a href="#the-shared-space">The shared space</a></li><li class="lvl3"><a href="#the-sampled-softmax">The sampled softmax</a></li><li class="lvl3"><a href="#backpropagation-through-cosine">Backpropagation through cosine</a></li><li class="lvl3"><a href="#hard-negatives">Hard negatives</a></li><li class="lvl3"><a href="#in-batch-negatives">In-batch negatives</a></li><li class="lvl3"><a href="#locality-sensitive-hashing">Locality-sensitive hashing</a></li><li class="lvl3"><a href="#ranking-metrics">Ranking metrics</a></li><li class="lvl2"><a href="#code-walkthrough">Code walkthrough</a></li><li class="lvl3"><a href="#the-tower">The tower</a></li><li class="lvl3"><a href="#sampling-negatives">Sampling negatives</a></li><li class="lvl3"><a href="#the-sampled-softmax-1">The sampled softmax</a></li><li class="lvl3"><a href="#in-batch-training">In-batch training</a></li><li class="lvl3"><a href="#the-index">The index</a></li><li class="lvl3"><a href="#cold-users">Cold users</a></li><li class="lvl3"><a href="#serving-and-ranking">Serving and ranking</a></li><li class="lvl3"><a href="#what-the-demo-checks">What the demo checks</a></li><li class="lvl2"><a href="#complexity">Complexity</a></li><li class="lvl2"><a href="#failure-modes">Failure modes</a></li><li class="lvl2"><a href="#applications">Applications</a></li><li class="lvl2"><a href="#references">References</a></li></ul></div></div></aside></div>
+</main>
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <span>MLAtoms · MIT · built from Markdown</span>
+    <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/17-recommender/two_tower.md">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../index.html">Home</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js?v=c30b083d" defer></script>
+</body>
+</html>
