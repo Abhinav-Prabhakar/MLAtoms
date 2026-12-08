@@ -5,7 +5,7 @@
 Recommendation is retrieval plus ranking, and both halves have their own algorithms. This folder goes from item co-occurrence to factorisation machines to sequential transformers, plus the learning-to-rank losses that score the final list.
 
 <!-- catalog:begin -->
-**14 atoms · 53 variants · 11 implemented**
+**14 atoms · 53 variants · 12 implemented**
 
 | Atom | File | Tier | Variants | What it does |
 |:--|:--|:--:|--:|:--|
@@ -20,7 +20,7 @@ Recommendation is retrieval plus ranking, and both halves have their own algorit
 | ✓ Learning to rank | [`ranking_losses.py`](ranking_losses.py) | 2 | 6 | RankNet, LambdaRank, ListNet and LambdaMART. |
 | ✓ SVD++ | [`svd_plusplus.py`](svd_plusplus.py) | 3 | 3 | Biased factorisation with implicit-feedback factors. |
 | ✓ Field-aware FM | [`ffm.py`](ffm.py) | 3 | 2 | Per-field interaction vectors. |
-| · DeepFM | [`deepfm.py`](deepfm.py) | 3 | 4 | Wide linear part plus FM plus MLP. |
+| ✓ DeepFM | [`deepfm.py`](deepfm.py) | 3 | 4 | Wide linear part plus FM plus MLP. |
 | · Neural collaborative filtering | [`ncf.py`](ncf.py) | 3 | 3 | GMF and MLP towers replacing the dot product. |
 | · Cold start | [`cold_start.py`](cold_start.py) | 3 | 3 | Content features, hybrid blending and exploration. |
 
