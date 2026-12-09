@@ -5,19 +5,19 @@
 Tabular learning had a quiet revolution: prior-fitted networks, recursive feature machines and parameter-efficient MLP ensembles now rival tuned gradient boosting. These are the papers worth knowing from the last three years.
 
 <!-- catalog:begin -->
-**9 atoms · 36 variants · 0 implemented**
+**9 atoms · 36 variants**
 
 | Atom | File | Tier | Variants | What it does |
 |:--|:--|:--:|--:|:--|
-| · Feature engineering | [`feature_engineering.py`](feature_engineering.py) | 1 | 6 | Encodings and interactions that decide tabular performance. |
-| · Explainable boosting machine | [`ebm.py`](ebm.py) | 2 | 4 | GAMs plus pairwise interactions fitted by round-robin boosting. |
-| · FT-Transformer | [`ft_transformer.py`](ft_transformer.py) | 2 | 4 | Feature tokeniser plus transformer for tabular rows. |
-| · TabPFN | [`tabpfn.py`](tabpfn.py) | 2 | 4 | Prior-fitted networks: in-context learning for small tables. |
-| · NODE | [`node.py`](node.py) | 3 | 3 | Neural oblivious decision ensembles. |
-| · TabM | [`tabm.py`](tabm.py) | 3 | 4 | Parameter-efficient deep ensemble in a single MLP. |
-| · xRFM | [`xrfm.py`](xrfm.py) | 3 | 4 | Recursive feature machines with kernel-ridge leaves. |
-| · TabNet | [`tabnet.py`](tabnet.py) | 3 | 4 | Sequential attention with sparse feature masks. |
-| · SAINT | [`saint.py`](saint.py) | 3 | 3 | Self-attention plus intersample attention for tabular data. |
+| Feature engineering | [`feature_engineering.py`](feature_engineering.py) | 1 | 6 | Encodings and interactions that decide tabular performance. |
+| Explainable boosting machine | [`ebm.py`](ebm.py) | 2 | 4 | GAMs plus pairwise interactions fitted by round-robin boosting. |
+| FT-Transformer | [`ft_transformer.py`](ft_transformer.py) | 2 | 4 | Feature tokeniser plus transformer for tabular rows. |
+| TabPFN | [`tabpfn.py`](tabpfn.py) | 2 | 4 | Prior-fitted networks: in-context learning for small tables. |
+| NODE | [`node.py`](node.py) | 3 | 3 | Neural oblivious decision ensembles. |
+| TabM | [`tabm.py`](tabm.py) | 3 | 4 | Parameter-efficient deep ensemble in a single MLP. |
+| xRFM | [`xrfm.py`](xrfm.py) | 3 | 4 | Recursive feature machines with kernel-ridge leaves. |
+| TabNet | [`tabnet.py`](tabnet.py) | 3 | 4 | Sequential attention with sparse feature masks. |
+| SAINT | [`saint.py`](saint.py) | 3 | 3 | Self-attention plus intersample attention for tabular data. |
 
 **Variant map** — every variant below is implemented in its atom's file and derived in its companion `.md`.
 

@@ -3,7 +3,7 @@
 
 Every Markdown file in the repository becomes a page: the README as the home
 page, each chapter index, each atom companion and each document under `docs/`.
-Every implemented atom also gets a highlighted source listing.
+Every atom also gets a highlighted source listing.
 
 Nothing here is a framework. `build` writes a self-contained `docs/` tree with
 per-page metadata, Open Graph cards, a favicon, a search index, a sitemap and a
@@ -341,7 +341,7 @@ def collect() -> tuple[list[Page], list[Page]]:
             kind="docs-index",
             out="docs/index.html",
             title="Documents",
-            description="Conventions, tiers, recipes, notation and the roadmap behind MLAtoms.",
+            description="Conventions, tiers, recipes and notation behind MLAtoms.",
             series="docs",
         )
     )
@@ -491,15 +491,9 @@ def rail(page: Page, pages: list[Page]) -> str:
             here = page.entry is not None and entry["file"] == page.entry["file"]
             current = ' aria-current="page"' if here else ""
             label = f'<span>{esc(entry["name"])}</span>'
-            if implemented(chapter, entry):
-                stem = Path(entry["file"]).stem
-                href = link_from(page, f"{chapter['dir']}/{stem}.html")
-                items.append(f'<li><a href="{href}"{current}><span class="tick">✓</span>{label}</a></li>')
-            else:
-                items.append(
-                    f'<li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;'
-                    f'font-size:.875rem;opacity:.72"><span class="dot">·</span>{label}</span></li>'
-                )
+            stem = Path(entry["file"]).stem
+            href = link_from(page, f"{chapter['dir']}/{stem}.html")
+            items.append(f'<li><a href="{href}"{current}>{label}</a></li>')
         parts.append(
             f'<p class="rail-title">{esc(chapter["id"])} · {esc(chapter["title"])}</p>'
             f'<ul class="rail-list">{"".join(items)}</ul>'
@@ -574,12 +568,10 @@ def page_meta(page: Page) -> str:
         )
     if page.kind == "chapter" and page.chapter:
         ch = page.chapter
-        done = sum(1 for e in ch["entries"] if implemented(ch, e))
         return (
             '<p class="page-meta"><a href="../index.html">MLAtoms</a>'
             f'<span class="page-meta__sep">/</span><span>chapter {esc(ch["id"])}</span>'
-            f'<span class="page-meta__sep">/</span><span>{done} of '
-            f'{len(ch["entries"])} implemented</span></p>'
+            f'<span class="page-meta__sep">/</span><span>{len(ch["entries"])} atoms</span></p>'
         )
     if page.kind == "source" and page.entry:
         return (
@@ -736,8 +728,7 @@ def render_404(pages: list[Page]) -> str:
         base=SITE["url"],
     )
     page.body = f"""<h1>404</h1>
-<p class="lede">That page is not in the catalog. It may be an atom that has not landed yet —
-the chapter index shows which ones are implemented.</p>
+<p class="lede">That page is not in the catalog. Try the chapter index, or search everything.</p>
 <div class="actions">
   <a class="btn btn--primary" href="{SITE["url"]}index.html">All chapters</a>
   <a class="btn" href="{SITE["url"]}docs/index.html">Documents</a>
@@ -747,48 +738,6 @@ or <kbd class="search-key">⌘K</kbd>.</p>"""
     return render_page(page, pages)
 
 
-# --------------------------------------------------------------------------- #
-# Dead-link stubs
-# --------------------------------------------------------------------------- #
-def _source_for(target: str) -> Path | None:
-    """The repository file a published path was generated from, if any."""
-    if target.endswith(".py.html"):
-        return ROOT / target[:-5]
-    if target.endswith("/"):
-        target += "index.html"
-    if target.endswith(".html"):
-        stem = target[:-5]
-        if stem.endswith("/index") or stem == "index":
-            return ROOT / (stem[: -len("index")] + "README.md")
-        return ROOT / f"{stem}.md"
-    return ROOT / target
-
-
-def stub_dead_links(
-    text: str, page_out: str, out: Path, planned: set[str]
-) -> tuple[str, int]:
-    """Turn links to atoms that have not landed yet into plain, muted text."""
-    base = posixpath.dirname(page_out) or "."
-    stubbed = 0
-
-    def repl(match: re.Match[str]) -> str:
-        nonlocal stubbed
-        href, inner = match.group(1), match.group(2)
-        if SCHEME.match(href) or href.startswith("/") or href.startswith("#"):
-            return match.group(0)
-        target = posixpath.normpath(posixpath.join(base, href.partition("#")[0]))
-        if target in planned or (out / target).exists():
-            return match.group(0)
-        source = _source_for(href.partition("#")[0])
-        if source is not None and source.exists():
-            return match.group(0)  # a real generation bug: let `check` report it
-        stubbed += 1
-        return f'<span class="stub" title="Not implemented yet">{inner}</span>'
-
-    return ANCHOR.sub(repl, text), stubbed
-
-
-ANCHOR = re.compile(r'<a\b[^>]*?href="([^"]+)"[^>]*>(.*?)</a>', re.S)
 
 
 # --------------------------------------------------------------------------- #
@@ -935,14 +884,11 @@ def build(out: Path = OUT) -> tuple[list[Page], list[Page]]:
     }
     (out / "site.webmanifest").write_text(json.dumps(manifest, indent=2) + "\n")
 
-    planned = {p.out for p in pages} | {p.out for p in sources} | {"404.html"}
-
     index = []
     for page in pages:
         target = out / page.out
         target.parent.mkdir(parents=True, exist_ok=True)
-        markup, _ = stub_dead_links(render_page(page, pages), page.out, out, planned)
-        target.write_text(markup)
+        target.write_text(render_page(page, pages))
         if page.kind == "atom":
             src_file = ROOT / page.chapter["dir"] / page.entry["file"]
             shutil.copy2(src_file, target.with_name(page.entry["file"]))
@@ -976,8 +922,7 @@ def build(out: Path = OUT) -> tuple[list[Page], list[Page]]:
     for page in sources:
         target = out / page.out
         target.parent.mkdir(parents=True, exist_ok=True)
-        markup, _ = stub_dead_links(source_page(page), page.out, out, planned)
-        target.write_text(markup)
+        target.write_text(source_page(page))
 
     (out / "search-index.json").write_text(json.dumps(index, separators=(",", ":")))
     (out / "404.html").write_text(render_404(pages))

@@ -5,28 +5,28 @@
 Between a model definition and a working product sits training. These files are the procedures rather than the models: autodiff, distillation, adapters, pruning, quantisation, active learning, imbalance handling.
 
 <!-- catalog:begin -->
-**18 atoms · 126 variants · 18 implemented**
+**18 atoms · 126 variants**
 
 | Atom | File | Tier | Variants | What it does |
 |:--|:--|:--:|--:|:--|
-| ✓ Backpropagation | [`backprop.py`](backprop.py) | 1 | 6 | Reverse-mode autodiff on a tiny scalar engine, then vectorised. |
-| ✓ Knowledge distillation | [`distillation.py`](distillation.py) | 1 | 8 | Response, feature and relation distillation with temperature. |
-| ✓ Gradient checkpointing | [`checkpointing.py`](checkpointing.py) | 2 | 5 | Recompute activations to trade compute for memory. |
-| ✓ Mixed precision | [`mixed_precision.py`](mixed_precision.py) | 2 | 6 | FP16/BF16, loss scaling and master weights. |
-| ✓ Augmentation | [`augmentation.py`](augmentation.py) | 2 | 8 | Mixup, CutMix, random erasing and RandAugment. |
-| ✓ LoRA & PEFT | [`lora.py`](lora.py) | 2 | 9 | Low-rank adapters, QLoRA and the variants that improved them. |
-| ✓ Pruning | [`pruning.py`](pruning.py) | 2 | 8 | Magnitude, structured and movement pruning; lottery tickets. |
-| ✓ Quantisation | [`quantization.py`](quantization.py) | 2 | 10 | Fewer bits, mostly without losing accuracy. |
-| ✓ Hyperparameter search | [`hyperparameter_search.py`](hyperparameter_search.py) | 2 | 8 | Random, TPE, BOHB and successive halving. |
-| ✓ Active learning | [`active_learning.py`](active_learning.py) | 2 | 8 | Label the points that teach the most. |
-| ✓ Semi-supervised learning | [`semi_supervised.py`](semi_supervised.py) | 2 | 7 | Self-training, pseudo-labels and consistency regularisation. |
-| ✓ Class imbalance | [`class_imbalance.py`](class_imbalance.py) | 2 | 8 | SMOTE, ADASYN, focal loss and threshold moving. |
-| ✓ Neural architecture search | [`nas.py`](nas.py) | 3 | 6 | Searching the architecture instead of hand-designing it. |
-| ✓ Meta-learning | [`meta_learning.py`](meta_learning.py) | 3 | 7 | Learning to learn from a handful of examples. |
-| ✓ Continual learning | [`continual_learning.py`](continual_learning.py) | 3 | 8 | New tasks without forgetting the old ones. |
-| ✓ Label smoothing | [`label_smoothing.py`](label_smoothing.py) | 3 | 4 | Soft targets, regularisation and calibration effects. |
-| ✓ Early stopping | [`early_stopping.py`](early_stopping.py) | 3 | 4 | Patience, restoration and the generalisation gap. |
-| ✓ Federated averaging | [`federated.py`](federated.py) | 3 | 6 | Training across clients without moving their data. |
+| Backpropagation | [`backprop.py`](backprop.py) | 1 | 6 | Reverse-mode autodiff on a tiny scalar engine, then vectorised. |
+| Knowledge distillation | [`distillation.py`](distillation.py) | 1 | 8 | Response, feature and relation distillation with temperature. |
+| Gradient checkpointing | [`checkpointing.py`](checkpointing.py) | 2 | 5 | Recompute activations to trade compute for memory. |
+| Mixed precision | [`mixed_precision.py`](mixed_precision.py) | 2 | 6 | FP16/BF16, loss scaling and master weights. |
+| Augmentation | [`augmentation.py`](augmentation.py) | 2 | 8 | Mixup, CutMix, random erasing and RandAugment. |
+| LoRA & PEFT | [`lora.py`](lora.py) | 2 | 9 | Low-rank adapters, QLoRA and the variants that improved them. |
+| Pruning | [`pruning.py`](pruning.py) | 2 | 8 | Magnitude, structured and movement pruning; lottery tickets. |
+| Quantisation | [`quantization.py`](quantization.py) | 2 | 10 | Fewer bits, mostly without losing accuracy. |
+| Hyperparameter search | [`hyperparameter_search.py`](hyperparameter_search.py) | 2 | 8 | Random, TPE, BOHB and successive halving. |
+| Active learning | [`active_learning.py`](active_learning.py) | 2 | 8 | Label the points that teach the most. |
+| Semi-supervised learning | [`semi_supervised.py`](semi_supervised.py) | 2 | 7 | Self-training, pseudo-labels and consistency regularisation. |
+| Class imbalance | [`class_imbalance.py`](class_imbalance.py) | 2 | 8 | SMOTE, ADASYN, focal loss and threshold moving. |
+| Neural architecture search | [`nas.py`](nas.py) | 3 | 6 | Searching the architecture instead of hand-designing it. |
+| Meta-learning | [`meta_learning.py`](meta_learning.py) | 3 | 7 | Learning to learn from a handful of examples. |
+| Continual learning | [`continual_learning.py`](continual_learning.py) | 3 | 8 | New tasks without forgetting the old ones. |
+| Label smoothing | [`label_smoothing.py`](label_smoothing.py) | 3 | 4 | Soft targets, regularisation and calibration effects. |
+| Early stopping | [`early_stopping.py`](early_stopping.py) | 3 | 4 | Patience, restoration and the generalisation gap. |
+| Federated averaging | [`federated.py`](federated.py) | 3 | 6 | Training across clients without moving their data. |
 
 **Variant map** — every variant below is implemented in its atom's file and derived in its companion `.md`.
 

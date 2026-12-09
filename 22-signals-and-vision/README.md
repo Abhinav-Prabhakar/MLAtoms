@@ -5,19 +5,19 @@
 Not every vision problem needs a transformer. These are the transforms and descriptors that remain in production because they are fast, interpretable and need no training data.
 
 <!-- catalog:begin -->
-**9 atoms · 45 variants · 0 implemented**
+**9 atoms · 45 variants**
 
 | Atom | File | Tier | Variants | What it does |
 |:--|:--|:--:|--:|:--|
-| · Fourier features | [`fft_features.py`](fft_features.py) | 2 | 6 | DFT, periodogram, spectral centroid and filter banks. |
-| · Spectrograms | [`spectrogram.py`](spectrogram.py) | 2 | 4 | STFT, windowing and log-mel representations. |
-| · Wavelets | [`wavelets.py`](wavelets.py) | 2 | 6 | DWT, CWT, denoising and multiresolution features. |
-| · MFCC | [`mfcc.py`](mfcc.py) | 2 | 5 | Mel filterbanks and cepstral coefficients for audio. |
-| · Image descriptors | [`image_features.py`](image_features.py) | 2 | 5 | HOG, LBP, Gabor and colour histograms. |
-| · Edge detection | [`edge_detection.py`](edge_detection.py) | 2 | 6 | Sobel, Canny and non-maximum suppression. |
-| · SIFT | [`sift.py`](sift.py) | 3 | 4 | Difference-of-Gaussians keypoints and orientation descriptors. |
-| · Optical flow | [`optical_flow.py`](optical_flow.py) | 3 | 4 | Lucas-Kanade and Horn-Schunck motion estimation. |
-| · Sampling theory | [`sampling_theory.py`](sampling_theory.py) | 3 | 5 | Nyquist limits, resampling and anti-aliasing filters. |
+| Fourier features | [`fft_features.py`](fft_features.py) | 2 | 6 | DFT, periodogram, spectral centroid and filter banks. |
+| Spectrograms | [`spectrogram.py`](spectrogram.py) | 2 | 4 | STFT, windowing and log-mel representations. |
+| Wavelets | [`wavelets.py`](wavelets.py) | 2 | 6 | DWT, CWT, denoising and multiresolution features. |
+| MFCC | [`mfcc.py`](mfcc.py) | 2 | 5 | Mel filterbanks and cepstral coefficients for audio. |
+| Image descriptors | [`image_features.py`](image_features.py) | 2 | 5 | HOG, LBP, Gabor and colour histograms. |
+| Edge detection | [`edge_detection.py`](edge_detection.py) | 2 | 6 | Sobel, Canny and non-maximum suppression. |
+| SIFT | [`sift.py`](sift.py) | 3 | 4 | Difference-of-Gaussians keypoints and orientation descriptors. |
+| Optical flow | [`optical_flow.py`](optical_flow.py) | 3 | 4 | Lucas-Kanade and Horn-Schunck motion estimation. |
+| Sampling theory | [`sampling_theory.py`](sampling_theory.py) | 3 | 5 | Nyquist limits, resampling and anti-aliasing filters. |
 
 **Variant map** — every variant below is implemented in its atom's file and derived in its companion `.md`.
 

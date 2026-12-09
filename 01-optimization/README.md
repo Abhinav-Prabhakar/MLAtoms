@@ -5,26 +5,26 @@
 Optimisation is where most practical failures hide. This folder walks the ladder from SGD to matrix-orthogonalised updates, then covers the classical machinery (Newton, EM, proximal methods) that modern deep learning quietly reuses.
 
 <!-- catalog:begin -->
-**16 atoms · 97 variants · 5 implemented**
+**16 atoms · 97 variants**
 
 | Atom | File | Tier | Variants | What it does |
 |:--|:--|:--:|--:|:--|
-| ✓ SGD | [`sgd.py`](sgd.py) | 1 | 8 | The base update and the three ideas that made it work. |
-| ✓ Adam / AdamW | [`adam.py`](adam.py) | 1 | 8 | Bias-corrected moments with decoupled weight decay. |
-| ✓ Adaptive methods | [`adaptive.py`](adaptive.py) | 1 | 7 | Per-coordinate step sizes and their pathologies. |
-| ✓ Schedules | [`schedules.py`](schedules.py) | 1 | 13 | Where to spend the learning rate over a training run. |
-| ✓ EM / MM | [`em.py`](em.py) | 1 | 6 | The monotone algorithm hiding inside k-means, GMMs, HMMs and VAEs. |
-| · Second-order | [`second_order.py`](second_order.py) | 2 | 8 | Curvature, quasi-Newton and trust regions. |
-| · Proximal methods | [`proximal.py`](proximal.py) | 2 | 8 | Optimisation when the objective has a nonsmooth part. |
-| · Weight averaging | [`weight_averaging.py`](weight_averaging.py) | 2 | 7 | Free accuracy by averaging the trajectory instead of the gradients. |
-| · Lion | [`lion.py`](lion.py) | 2 | 4 | Sign-based momentum from a single EMA; memory-light and strong on transformers. |
-| · LAMB | [`lamb.py`](lamb.py) | 2 | 3 | Layerwise adaptive moments for very large batches. |
-| · Muon | [`muon.py`](muon.py) | 3 | 4 | Orthogonalised momentum via Newton-Schulz; spectral-norm constrained updates. |
-| · SOAP | [`soap.py`](soap.py) | 3 | 4 | Adam run inside the Shampoo preconditioner's eigenbasis. |
-| · Natural gradient | [`natural_gradient.py`](natural_gradient.py) | 3 | 5 | Step in distribution space, not parameter space. |
-| · SAM | [`sam.py`](sam.py) | 3 | 5 | Sharpness-aware minimisation: seek flat minima, generalise better. |
-| · Zeroth-order | [`zeroth_order.py`](zeroth_order.py) | 3 | 4 | Optimise when gradients are unavailable or untrustworthy. |
-| · Lookahead | [`lookahead.py`](lookahead.py) | 3 | 3 | Slow and fast weights: a wrapper that stabilises any optimiser. |
+| SGD | [`sgd.py`](sgd.py) | 1 | 8 | The base update and the three ideas that made it work. |
+| Adam / AdamW | [`adam.py`](adam.py) | 1 | 8 | Bias-corrected moments with decoupled weight decay. |
+| Adaptive methods | [`adaptive.py`](adaptive.py) | 1 | 7 | Per-coordinate step sizes and their pathologies. |
+| Schedules | [`schedules.py`](schedules.py) | 1 | 13 | Where to spend the learning rate over a training run. |
+| EM / MM | [`em.py`](em.py) | 1 | 6 | The monotone algorithm hiding inside k-means, GMMs, HMMs and VAEs. |
+| Second-order | [`second_order.py`](second_order.py) | 2 | 8 | Curvature, quasi-Newton and trust regions. |
+| Proximal methods | [`proximal.py`](proximal.py) | 2 | 8 | Optimisation when the objective has a nonsmooth part. |
+| Weight averaging | [`weight_averaging.py`](weight_averaging.py) | 2 | 7 | Free accuracy by averaging the trajectory instead of the gradients. |
+| Lion | [`lion.py`](lion.py) | 2 | 4 | Sign-based momentum from a single EMA; memory-light and strong on transformers. |
+| LAMB | [`lamb.py`](lamb.py) | 2 | 3 | Layerwise adaptive moments for very large batches. |
+| Muon | [`muon.py`](muon.py) | 3 | 4 | Orthogonalised momentum via Newton-Schulz; spectral-norm constrained updates. |
+| SOAP | [`soap.py`](soap.py) | 3 | 4 | Adam run inside the Shampoo preconditioner's eigenbasis. |
+| Natural gradient | [`natural_gradient.py`](natural_gradient.py) | 3 | 5 | Step in distribution space, not parameter space. |
+| SAM | [`sam.py`](sam.py) | 3 | 5 | Sharpness-aware minimisation: seek flat minima, generalise better. |
+| Zeroth-order | [`zeroth_order.py`](zeroth_order.py) | 3 | 4 | Optimise when gradients are unavailable or untrustworthy. |
+| Lookahead | [`lookahead.py`](lookahead.py) | 3 | 3 | Slow and fast weights: a wrapper that stabilises any optimiser. |
 
 **Variant map** — every variant below is implemented in its atom's file and derived in its companion `.md`.
 

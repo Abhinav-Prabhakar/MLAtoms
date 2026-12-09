@@ -5,24 +5,24 @@
 Gradient-boosted trees remain the default answer for tabular data. This folder builds the tree from scratch, then the four boosters worth knowing, then the ensembling meta-algorithms that generalise all of it.
 
 <!-- catalog:begin -->
-**14 atoms · 81 variants · 6 implemented**
+**14 atoms · 81 variants**
 
 | Atom | File | Tier | Variants | What it does |
 |:--|:--|:--:|--:|:--|
-| ✓ CART | [`cart.py`](cart.py) | 1 | 7 | Split search, impurity criteria and cost-complexity pruning. |
-| ✓ Random forest | [`random_forest.py`](random_forest.py) | 1 | 6 | Bagging plus feature subsampling, with out-of-bag error. |
-| ✓ Gradient boosting | [`gradient_boosting.py`](gradient_boosting.py) | 1 | 7 | Functional gradient descent with shrinkage and subsampling. |
-| ✓ XGBoost | [`xgboost.py`](xgboost.py) | 1 | 9 | Second-order gain, regularised leaves and sparsity-aware splits. |
-| ✓ LightGBM | [`lightgbm.py`](lightgbm.py) | 1 | 7 | Histogram binning, GOSS, EFB and leaf-wise growth. |
-| ✓ AdaBoost | [`adaboost.py`](adaboost.py) | 1 | 6 | Exponential loss, reweighting and the margin interpretation. |
-| · C4.5 | [`c45.py`](c45.py) | 2 | 5 | Entropy, information gain, gain ratio and missing-value handling. |
-| · Extremely randomised trees | [`extra_trees.py`](extra_trees.py) | 2 | 4 | Randomised split thresholds for extra variance reduction. |
-| · CatBoost | [`catboost.py`](catboost.py) | 2 | 5 | Ordered boosting and target statistics for categorical features. |
-| · Stacking & blending | [`stacking.py`](stacking.py) | 2 | 6 | Out-of-fold meta-learning, voting and blending. |
-| · BART | [`bart.py`](bart.py) | 3 | 5 | Bayesian additive regression trees by MCMC, with uncertainty. |
-| · Oblique trees | [`oblique_trees.py`](oblique_trees.py) | 3 | 4 | Splits that are not axis-aligned. |
-| · Rule lists | [`rule_lists.py`](rule_lists.py) | 3 | 5 | If-then models you can read out loud. |
-| · Tsetlin machine | [`tsetlin_machine.py`](tsetlin_machine.py) | 3 | 5 | Propositional clauses learned by Tsetlin automata; bit-parallel and interpretable. |
+| CART | [`cart.py`](cart.py) | 1 | 7 | Split search, impurity criteria and cost-complexity pruning. |
+| Random forest | [`random_forest.py`](random_forest.py) | 1 | 6 | Bagging plus feature subsampling, with out-of-bag error. |
+| Gradient boosting | [`gradient_boosting.py`](gradient_boosting.py) | 1 | 7 | Functional gradient descent with shrinkage and subsampling. |
+| XGBoost | [`xgboost.py`](xgboost.py) | 1 | 9 | Second-order gain, regularised leaves and sparsity-aware splits. |
+| LightGBM | [`lightgbm.py`](lightgbm.py) | 1 | 7 | Histogram binning, GOSS, EFB and leaf-wise growth. |
+| AdaBoost | [`adaboost.py`](adaboost.py) | 1 | 6 | Exponential loss, reweighting and the margin interpretation. |
+| C4.5 | [`c45.py`](c45.py) | 2 | 5 | Entropy, information gain, gain ratio and missing-value handling. |
+| Extremely randomised trees | [`extra_trees.py`](extra_trees.py) | 2 | 4 | Randomised split thresholds for extra variance reduction. |
+| CatBoost | [`catboost.py`](catboost.py) | 2 | 5 | Ordered boosting and target statistics for categorical features. |
+| Stacking & blending | [`stacking.py`](stacking.py) | 2 | 6 | Out-of-fold meta-learning, voting and blending. |
+| BART | [`bart.py`](bart.py) | 3 | 5 | Bayesian additive regression trees by MCMC, with uncertainty. |
+| Oblique trees | [`oblique_trees.py`](oblique_trees.py) | 3 | 4 | Splits that are not axis-aligned. |
+| Rule lists | [`rule_lists.py`](rule_lists.py) | 3 | 5 | If-then models you can read out loud. |
+| Tsetlin machine | [`tsetlin_machine.py`](tsetlin_machine.py) | 3 | 5 | Propositional clauses learned by Tsetlin automata; bit-parallel and interpretable. |
 
 **Variant map** — every variant below is implemented in its atom's file and derived in its companion `.md`.
 

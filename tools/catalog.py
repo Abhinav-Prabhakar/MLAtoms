@@ -69,19 +69,16 @@ def anchor(text: str) -> str:
 def chapter_block(ch: dict) -> str:
     atoms = ch["entries"]
     variants = count_variants(ch)
-    done = sum(1 for e in atoms if is_implemented(ch, e))
 
     out = [
-        f"**{len(atoms)} atoms · {variants} variants · "
-        f"{done} implemented**",
+        f"**{len(atoms)} atoms · {variants} variants**",
         "",
         "| Atom | File | Tier | Variants | What it does |",
         "|:--|:--|:--:|--:|:--|",
     ]
     for e in atoms:
-        mark = "✓" if is_implemented(ch, e) else "·"
         out.append(
-            f"| {mark} {e['name']} | [`{e['file']}`]({e['file']}) "
+            f"| {e['name']} | [`{e['file']}`]({e['file']}) "
             f"| {TIER_LABEL[e['tier']]} | {len(e['variants'])} | {e['blurb']} |"
         )
 
@@ -275,8 +272,6 @@ def stats() -> int:
         n = sum(1 for _, e in all_entries(data) if e["tier"] == tier)
         v = sum(len(e["variants"]) for _, e in all_entries(data) if e["tier"] == tier)
         print(f"tier {tier}   {n:>4} atoms  {v:>5} variants")
-    done = sum(1 for ch, e in all_entries(data) if is_implemented(ch, e))
-    print(f"done     {done:>4} atoms")
     return 0
 
 

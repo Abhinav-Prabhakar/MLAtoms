@@ -5,26 +5,26 @@
 Clustering has no single objective, which is why there are a dozen algorithms and no winner. Each file here states the objective it optimises so you can pick the one that matches your notion of a cluster.
 
 <!-- catalog:begin -->
-**16 atoms · 76 variants · 6 implemented**
+**16 atoms · 76 variants**
 
 | Atom | File | Tier | Variants | What it does |
 |:--|:--|:--:|--:|:--|
-| ✓ k-means | [`kmeans.py`](kmeans.py) | 1 | 7 | Lloyd's algorithm and the details that decide whether it works. |
-| ✓ Gaussian mixture | [`gmm.py`](gmm.py) | 1 | 7 | Soft assignments with a likelihood you can compare across k. |
-| ✓ DBSCAN | [`dbscan.py`](dbscan.py) | 1 | 4 | Density reachability, border points and the eps/minPts trade-off. |
-| ✓ HDBSCAN | [`hdbscan.py`](hdbscan.py) | 1 | 5 | Mutual reachability, the condensed tree and cluster stability. |
-| ✓ Spectral clustering | [`spectral_clustering.py`](spectral_clustering.py) | 1 | 5 | Clusters as cuts in a similarity graph. |
-| ✓ Hierarchical clustering | [`agglomerative.py`](agglomerative.py) | 1 | 8 | Linkage criteria, dendrograms and cutting strategies. |
-| · k-medoids | [`kmedoids.py`](kmedoids.py) | 2 | 5 | Medoids instead of means, so any distance works. |
-| · OPTICS | [`optics.py`](optics.py) | 2 | 3 | Reachability plots for clusters of varying density. |
-| · Mean shift | [`mean_shift.py`](mean_shift.py) | 2 | 4 | Mode seeking with a bandwidth-defined kernel. |
-| · Fuzzy c-means | [`fuzzy_cmeans.py`](fuzzy_cmeans.py) | 2 | 4 | Soft memberships and the fuzzifier. |
-| · Cluster validity | [`cluster_validity.py`](cluster_validity.py) | 2 | 6 | Choosing k without lying to yourself. |
-| · BIRCH | [`birch.py`](birch.py) | 3 | 3 | Clustering-features tree for incremental, one-pass clustering. |
-| · Affinity propagation | [`affinity_propagation.py`](affinity_propagation.py) | 3 | 3 | Exemplar selection by message passing. |
-| · Density peaks | [`density_peaks.py`](density_peaks.py) | 3 | 4 | Centres are points with high density and far from denser points. |
-| · Self-organising maps | [`som.py`](som.py) | 3 | 5 | Topology-preserving quantisation and neighbourhood updates. |
-| · Subspace clustering | [`subspace_clustering.py`](subspace_clustering.py) | 3 | 3 | Clusters that only exist in some of the dimensions. |
+| k-means | [`kmeans.py`](kmeans.py) | 1 | 7 | Lloyd's algorithm and the details that decide whether it works. |
+| Gaussian mixture | [`gmm.py`](gmm.py) | 1 | 7 | Soft assignments with a likelihood you can compare across k. |
+| DBSCAN | [`dbscan.py`](dbscan.py) | 1 | 4 | Density reachability, border points and the eps/minPts trade-off. |
+| HDBSCAN | [`hdbscan.py`](hdbscan.py) | 1 | 5 | Mutual reachability, the condensed tree and cluster stability. |
+| Spectral clustering | [`spectral_clustering.py`](spectral_clustering.py) | 1 | 5 | Clusters as cuts in a similarity graph. |
+| Hierarchical clustering | [`agglomerative.py`](agglomerative.py) | 1 | 8 | Linkage criteria, dendrograms and cutting strategies. |
+| k-medoids | [`kmedoids.py`](kmedoids.py) | 2 | 5 | Medoids instead of means, so any distance works. |
+| OPTICS | [`optics.py`](optics.py) | 2 | 3 | Reachability plots for clusters of varying density. |
+| Mean shift | [`mean_shift.py`](mean_shift.py) | 2 | 4 | Mode seeking with a bandwidth-defined kernel. |
+| Fuzzy c-means | [`fuzzy_cmeans.py`](fuzzy_cmeans.py) | 2 | 4 | Soft memberships and the fuzzifier. |
+| Cluster validity | [`cluster_validity.py`](cluster_validity.py) | 2 | 6 | Choosing k without lying to yourself. |
+| BIRCH | [`birch.py`](birch.py) | 3 | 3 | Clustering-features tree for incremental, one-pass clustering. |
+| Affinity propagation | [`affinity_propagation.py`](affinity_propagation.py) | 3 | 3 | Exemplar selection by message passing. |
+| Density peaks | [`density_peaks.py`](density_peaks.py) | 3 | 4 | Centres are points with high density and far from denser points. |
+| Self-organising maps | [`som.py`](som.py) | 3 | 5 | Topology-preserving quantisation and neighbourhood updates. |
+| Subspace clustering | [`subspace_clustering.py`](subspace_clustering.py) | 3 | 3 | Clusters that only exist in some of the dimensions. |
 
 **Variant map** — every variant below is implemented in its atom's file and derived in its companion `.md`.
 

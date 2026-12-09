@@ -178,13 +178,6 @@ that answer them:
 | **Doing research** | 01 optimization | 05 probabilistic → 10 sequences → 21 causality → tier 3 everywhere |
 | **Interviewing** | 00 → 02 → 04 → 05 → 07 → 20 | be able to write each tier-1 atom from memory |
 
-## Status
-
-This is a live build. The catalog — chapters, atoms, variants, tiers — is
-complete and stable. Implementations land in phases, tier 1 first; see
-[`docs/roadmap.md`](docs/roadmap.md). The chapter indexes mark each atom ✓ once
-both its files exist.
-
 ## Documents
 
 | File | What it covers |
@@ -193,7 +186,6 @@ both its files exist.
 | [`docs/tiers.md`](docs/tiers.md) | what the tier column promises |
 | [`docs/recipes.md`](docs/recipes.md) | task → atoms, with the traps |
 | [`docs/notation.md`](docs/notation.md) | symbols used across every derivation |
-| [`docs/roadmap.md`](docs/roadmap.md) | phases and exit criteria |
 
 ## Contributing
 

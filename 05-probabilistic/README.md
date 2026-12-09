@@ -5,25 +5,25 @@
 A point prediction is a lossy summary. This folder builds the machinery for distributions: conjugate posteriors, Gaussian processes, state-space filters and the two workhorse approximations (variational inference, MCMC).
 
 <!-- catalog:begin -->
-**15 atoms · 87 variants · 15 implemented**
+**15 atoms · 87 variants**
 
 | Atom | File | Tier | Variants | What it does |
 |:--|:--|:--:|--:|:--|
-| ✓ Naive Bayes | [`naive_bayes.py`](naive_bayes.py) | 1 | 7 | Conditional independence as a feature, not a bug. |
-| ✓ Discriminant analysis | [`discriminant_analysis.py`](discriminant_analysis.py) | 1 | 6 | LDA, QDA, shrinkage and regularised discriminant analysis. |
-| ✓ Gaussian process regression | [`gaussian_process.py`](gaussian_process.py) | 1 | 9 | Kernels, posterior mean/variance and marginal likelihood by Cholesky. |
-| ✓ Bayesian inference | [`bayesian_inference.py`](bayesian_inference.py) | 1 | 7 | MLE, MAP, conjugate priors and credible intervals. |
-| ✓ MCMC | [`mcmc.py`](mcmc.py) | 2 | 7 | Sampling the posterior when algebra fails. |
-| ✓ Variational inference | [`variational_inference.py`](variational_inference.py) | 2 | 5 | Turn integration into optimisation. |
-| ✓ Kalman filter | [`kalman.py`](kalman.py) | 2 | 6 | Optimal filtering for linear-Gaussian state space models. |
-| ✓ Particle filter | [`particle_filter.py`](particle_filter.py) | 2 | 6 | Sequential Monte Carlo for nonlinear, non-Gaussian state. |
-| ✓ Hierarchical Bayes | [`hierarchical_bayes.py`](hierarchical_bayes.py) | 2 | 5 | Partial pooling, shrinkage and empirical Bayes. |
-| ✓ Graphical models | [`pgm.py`](pgm.py) | 2 | 6 | Factor graphs, variable elimination and belief propagation. |
-| ✓ GP classification | [`gp_classification.py`](gp_classification.py) | 3 | 5 | Gaussian processes with non-Gaussian likelihoods. |
-| ✓ Dirichlet process | [`dirichlet_process.py`](dirichlet_process.py) | 3 | 5 | Nonparametric priors that grow the model with the data. |
-| ✓ Laplace approximation | [`laplace_approximation.py`](laplace_approximation.py) | 3 | 4 | Gaussian around the mode: predictive uncertainty from the Hessian. |
-| ✓ Expectation propagation | [`expectation_propagation.py`](expectation_propagation.py) | 3 | 3 | Moment matching to approximate intractable posteriors. |
-| ✓ Copulas | [`copula.py`](copula.py) | 3 | 6 | Dependence beyond correlation, with correct margins. |
+| Naive Bayes | [`naive_bayes.py`](naive_bayes.py) | 1 | 7 | Conditional independence as a feature, not a bug. |
+| Discriminant analysis | [`discriminant_analysis.py`](discriminant_analysis.py) | 1 | 6 | LDA, QDA, shrinkage and regularised discriminant analysis. |
+| Gaussian process regression | [`gaussian_process.py`](gaussian_process.py) | 1 | 9 | Kernels, posterior mean/variance and marginal likelihood by Cholesky. |
+| Bayesian inference | [`bayesian_inference.py`](bayesian_inference.py) | 1 | 7 | MLE, MAP, conjugate priors and credible intervals. |
+| MCMC | [`mcmc.py`](mcmc.py) | 2 | 7 | Sampling the posterior when algebra fails. |
+| Variational inference | [`variational_inference.py`](variational_inference.py) | 2 | 5 | Turn integration into optimisation. |
+| Kalman filter | [`kalman.py`](kalman.py) | 2 | 6 | Optimal filtering for linear-Gaussian state space models. |
+| Particle filter | [`particle_filter.py`](particle_filter.py) | 2 | 6 | Sequential Monte Carlo for nonlinear, non-Gaussian state. |
+| Hierarchical Bayes | [`hierarchical_bayes.py`](hierarchical_bayes.py) | 2 | 5 | Partial pooling, shrinkage and empirical Bayes. |
+| Graphical models | [`pgm.py`](pgm.py) | 2 | 6 | Factor graphs, variable elimination and belief propagation. |
+| GP classification | [`gp_classification.py`](gp_classification.py) | 3 | 5 | Gaussian processes with non-Gaussian likelihoods. |
+| Dirichlet process | [`dirichlet_process.py`](dirichlet_process.py) | 3 | 5 | Nonparametric priors that grow the model with the data. |
+| Laplace approximation | [`laplace_approximation.py`](laplace_approximation.py) | 3 | 4 | Gaussian around the mode: predictive uncertainty from the Hessian. |
+| Expectation propagation | [`expectation_propagation.py`](expectation_propagation.py) | 3 | 3 | Moment matching to approximate intractable posteriors. |
+| Copulas | [`copula.py`](copula.py) | 3 | 6 | Dependence beyond correlation, with correct margins. |
 
 **Variant map** — every variant below is implemented in its atom's file and derived in its companion `.md`.
 

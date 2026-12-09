@@ -5,26 +5,26 @@
 Forecasting is a separate discipline because the data breaks i.i.d. assumptions. This folder spans the classical state-space methods, the decomposition toolbox, and the modern neural forecasters — each with the baseline it must beat.
 
 <!-- catalog:begin -->
-**16 atoms · 77 variants · 16 implemented**
+**16 atoms · 77 variants**
 
 | Atom | File | Tier | Variants | What it does |
 |:--|:--|:--:|--:|:--|
-| ✓ Naive baselines | [`baselines.py`](baselines.py) | 1 | 6 | The forecasts your model has to beat. |
-| ✓ ETS / Holt-Winters | [`ets.py`](ets.py) | 1 | 7 | Error-trend-seasonal state-space exponential smoothing. |
-| ✓ ARIMA | [`arima.py`](arima.py) | 1 | 7 | AR, MA, differencing, SARIMA and ACF/PACF identification. |
-| ✓ Vector autoregression | [`var.py`](var.py) | 2 | 6 | Multivariate autoregression and Granger causality. |
-| ✓ GARCH | [`garch.py`](garch.py) | 2 | 6 | Volatility clustering and variance forecasts. |
-| ✓ STL decomposition | [`stl.py`](stl.py) | 2 | 4 | LOESS seasonal-trend decomposition and robust variants. |
-| ✓ Spectral analysis | [`spectral_analysis.py`](spectral_analysis.py) | 2 | 5 | Periodograms, Welch averaging and spectral features. |
-| ✓ DLinear | [`dlinear.py`](dlinear.py) | 2 | 4 | Decomposition plus a linear layer: the transformer sanity check. |
-| ✓ Theta method | [`theta.py`](theta.py) | 3 | 4 | Theta lines: a simple method that beat far fancier ones. |
-| ✓ Croston's method | [`croston.py`](croston.py) | 3 | 4 | Intermittent demand by separating occurrence and size. |
-| ✓ N-BEATS | [`nbeats.py`](nbeats.py) | 3 | 4 | Basis-expansion blocks with doubly residual stacking. |
-| ✓ N-HiTS | [`nhits.py`](nhits.py) | 3 | 3 | Multi-rate sampling and hierarchical interpolation. |
-| ✓ PatchTST | [`patchtst.py`](patchtst.py) | 3 | 4 | Patch tokens with channel independence. |
-| ✓ TSMixer | [`tsmixer.py`](tsmixer.py) | 3 | 4 | All-MLP token and channel mixing. |
-| ✓ DeepAR | [`deepar.py`](deepar.py) | 3 | 5 | Probabilistic autoregressive RNN forecasting with likelihoods. |
-| ✓ Temporal fusion transformer | [`tft.py`](tft.py) | 3 | 4 | Variable selection networks and interpretable attention. |
+| Naive baselines | [`baselines.py`](baselines.py) | 1 | 6 | The forecasts your model has to beat. |
+| ETS / Holt-Winters | [`ets.py`](ets.py) | 1 | 7 | Error-trend-seasonal state-space exponential smoothing. |
+| ARIMA | [`arima.py`](arima.py) | 1 | 7 | AR, MA, differencing, SARIMA and ACF/PACF identification. |
+| Vector autoregression | [`var.py`](var.py) | 2 | 6 | Multivariate autoregression and Granger causality. |
+| GARCH | [`garch.py`](garch.py) | 2 | 6 | Volatility clustering and variance forecasts. |
+| STL decomposition | [`stl.py`](stl.py) | 2 | 4 | LOESS seasonal-trend decomposition and robust variants. |
+| Spectral analysis | [`spectral_analysis.py`](spectral_analysis.py) | 2 | 5 | Periodograms, Welch averaging and spectral features. |
+| DLinear | [`dlinear.py`](dlinear.py) | 2 | 4 | Decomposition plus a linear layer: the transformer sanity check. |
+| Theta method | [`theta.py`](theta.py) | 3 | 4 | Theta lines: a simple method that beat far fancier ones. |
+| Croston's method | [`croston.py`](croston.py) | 3 | 4 | Intermittent demand by separating occurrence and size. |
+| N-BEATS | [`nbeats.py`](nbeats.py) | 3 | 4 | Basis-expansion blocks with doubly residual stacking. |
+| N-HiTS | [`nhits.py`](nhits.py) | 3 | 3 | Multi-rate sampling and hierarchical interpolation. |
+| PatchTST | [`patchtst.py`](patchtst.py) | 3 | 4 | Patch tokens with channel independence. |
+| TSMixer | [`tsmixer.py`](tsmixer.py) | 3 | 4 | All-MLP token and channel mixing. |
+| DeepAR | [`deepar.py`](deepar.py) | 3 | 5 | Probabilistic autoregressive RNN forecasting with likelihoods. |
+| Temporal fusion transformer | [`tft.py`](tft.py) | 3 | 4 | Variable selection networks and interpretable attention. |
 
 **Variant map** — every variant below is implemented in its atom's file and derived in its companion `.md`.
 
