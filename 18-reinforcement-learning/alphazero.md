@@ -68,7 +68,7 @@ and then frozen while policy and value refine through model-based self-play.
 |:--|:--|:--|:--|:--|
 | `puct` | PUCT + playouts | none | true rules | unbeaten vs random, both colours |
 | `self_play` | none | policy + value | true rules | 19W-6D-5L vs random (head only) |
-| `alphazero` | PUCT + networks | policy + value | true rules | draws perfect play, both colours |
+| `alphazero` | PUCT + networks | policy + value | rules | draws perfect play both colours |
 | `muzero` | PUCT + networks | policy + value | learned | 0.800 optimal-move agreement |
 
 Shared settings: policy network 27→64→9, value network 27→32→1, dynamics
