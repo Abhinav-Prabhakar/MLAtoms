@@ -28,6 +28,7 @@ DEMOS = [
     "18-reinforcement-learning/bandits.py",
     "18-reinforcement-learning/trpo.py",
     "18-reinforcement-learning/ddpg.py",
+    "18-reinforcement-learning/model_based.py",
 ]
 
 
