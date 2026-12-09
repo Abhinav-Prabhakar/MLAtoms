@@ -5,7 +5,7 @@
 RL is the study of sequential decisions under delayed reward. This folder builds the Bellman machinery first, then the deep algorithms, then the alignment-flavoured ones (offline RL, reward models, DPO) that dominate current practice.
 
 <!-- catalog:begin -->
-**18 atoms · 87 variants · 13 implemented**
+**18 atoms · 87 variants · 14 implemented**
 
 | Atom | File | Tier | Variants | What it does |
 |:--|:--|:--:|--:|:--|
@@ -22,7 +22,7 @@ RL is the study of sequential decisions under delayed reward. This folder builds
 | ✓ TD3 | [`td3.py`](td3.py) | 2 | 4 | Twin critics and delayed policy updates. |
 | ✓ Model-based RL | [`model_based.py`](model_based.py) | 2 | 4 | Dyna, learned dynamics and model-predictive control. |
 | ✓ AlphaZero | [`alphazero.py`](alphazero.py) | 2 | 4 | Monte Carlo tree search with policy/value networks and self-play. |
-| · Imitation learning | [`imitation.py`](imitation.py) | 2 | 4 | Behaviour cloning, DAgger and GAIL. |
+| ✓ Imitation learning | [`imitation.py`](imitation.py) | 2 | 4 | Behaviour cloning, DAgger and GAIL. |
 | · Reward modelling & DPO | [`reward_modeling.py`](reward_modeling.py) | 2 | 7 | RLHF, preference models and direct preference optimisation. |
 | · Offline RL | [`offline_rl.py`](offline_rl.py) | 3 | 5 | CQL and IQL: learn without exploration. |
 | · Exploration bonuses | [`exploration.py`](exploration.py) | 3 | 6 | Count-based, RND and curiosity-driven exploration. |
