@@ -5,11 +5,11 @@
 RL is the study of sequential decisions under delayed reward. This folder builds the Bellman machinery first, then the deep algorithms, then the alignment-flavoured ones (offline RL, reward models, DPO) that dominate current practice.
 
 <!-- catalog:begin -->
-**18 atoms · 87 variants · 0 implemented**
+**18 atoms · 87 variants · 1 implemented**
 
 | Atom | File | Tier | Variants | What it does |
 |:--|:--|:--:|--:|:--|
-| · MDP solvers | [`mdp.py`](mdp.py) | 1 | 4 | Value iteration, policy iteration and convergence guarantees. |
+| ✓ MDP solvers | [`mdp.py`](mdp.py) | 1 | 4 | Value iteration, policy iteration and convergence guarantees. |
 | · Temporal-difference learning | [`td_learning.py`](td_learning.py) | 1 | 7 | TD(0), SARSA, Q-learning, n-step returns and traces. |
 | · DQN | [`dqn.py`](dqn.py) | 1 | 7 | Replay, target networks and the improvements that mattered. |
 | · REINFORCE | [`reinforce.py`](reinforce.py) | 1 | 4 | The policy gradient theorem, baselines and variance reduction. |
