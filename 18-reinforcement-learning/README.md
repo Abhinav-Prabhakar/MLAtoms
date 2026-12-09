@@ -5,7 +5,7 @@
 RL is the study of sequential decisions under delayed reward. This folder builds the Bellman machinery first, then the deep algorithms, then the alignment-flavoured ones (offline RL, reward models, DPO) that dominate current practice.
 
 <!-- catalog:begin -->
-**18 atoms · 87 variants · 10 implemented**
+**18 atoms · 87 variants · 11 implemented**
 
 | Atom | File | Tier | Variants | What it does |
 |:--|:--|:--:|--:|:--|
@@ -19,7 +19,7 @@ RL is the study of sequential decisions under delayed reward. This folder builds
 | ✓ Bandits | [`bandits.py`](bandits.py) | 1 | 7 | Exploration versus exploitation, from UCB to LinUCB. |
 | ✓ TRPO | [`trpo.py`](trpo.py) | 2 | 3 | Natural gradient, conjugate gradient and line search. |
 | ✓ DDPG | [`ddpg.py`](ddpg.py) | 2 | 3 | Deterministic policy gradients with target smoothing. |
-| · TD3 | [`td3.py`](td3.py) | 2 | 4 | Twin critics and delayed policy updates. |
+| ✓ TD3 | [`td3.py`](td3.py) | 2 | 4 | Twin critics and delayed policy updates. |
 | · Model-based RL | [`model_based.py`](model_based.py) | 2 | 4 | Dyna, learned dynamics and model-predictive control. |
 | · AlphaZero | [`alphazero.py`](alphazero.py) | 2 | 4 | Monte Carlo tree search with policy/value networks and self-play. |
 | · Imitation learning | [`imitation.py`](imitation.py) | 2 | 4 | Behaviour cloning, DAgger and GAIL. |
