@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neural collaborative filtering · MLAtoms</title>
+<meta name="description" content="GMF and MLP towers replacing the dot product. Matrix factorisation scores a user-item pair with an inner product. That is a strong prior when the data really…">
+<meta name="author" content="Abhinav Prabhakar">
+<meta name="generator" content="tools/site.py">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0e10" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://abhinav-prabhakar.github.io/MLAtoms/17-recommender/ncf.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="sitemap" href="../sitemap.xml" type="application/xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MLAtoms">
+<meta property="og:title" content="Neural collaborative filtering">
+<meta property="og:description" content="GMF and MLP towers replacing the dot product. Matrix factorisation scores a user-item pair with an inner product. That is a strong prior when the data really…">
+<meta property="og:url" content="https://abhinav-prabhakar.github.io/MLAtoms/17-recommender/ncf.html">
+<meta property="og:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MLAtoms — the periodic table of machine learning">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Neural collaborative filtering">
+<meta name="twitter:description" content="GMF and MLP towers replacing the dot product. Matrix factorisation scores a user-item pair with an inner product. That is a strong prior when the data really…">
+<meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta name="twitter:image:alt" content="The MLAtoms wordmark and tagline">
+<script type="application/ld+json">{"@type": "TechArticle", "headline": "Neural collaborative filtering", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/17-recommender/ncf.html", "description": "GMF and MLP towers replacing the dot product. Matrix factorisation scores a user-item pair with an inner product. That is a strong prior when the data really\u2026", "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
+<link rel="stylesheet" href="../assets/style.css?v=c30b083d">
+<script>
+  try {
+    var t = localStorage.getItem("mlatoms-theme");
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+<script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]],displayMath:[["\\[","\\]"]] ,tags:"none",processEscapes:true},options:{skipHtmlTags:["script","noscript","style","textarea","pre","code"]},svg:{fontCache:"global"}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+</head>
+<body data-root="../">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="../index.html">
+      <img src="../assets/favicon.svg" alt="" width="22" height="22">
+      <span>MLAtoms</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html#contents" aria-current="page">Chapters</a><a href="../docs/index.html">Docs</a><a href="https://github.com/Abhinav-Prabhakar/MLAtoms">GitHub</a></nav>
+    <button class="icon-btn" type="button" data-search-open aria-label="Search">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg></span>
+      <span class="icon-btn__label">Search</span>
+      <kbd class="search-key">/</kbd>
+    </button>
+    <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg></span>
+    </button>
+  </div>
+</header>
+<dialog class="search" aria-label="Search MLAtoms">
+  <form class="search__form" method="dialog" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>
+    <input type="search" name="q" placeholder="Search atoms, variants, chapters…" autocomplete="off" spellcheck="false" aria-label="Search query">
+    <kbd class="search-key">esc</kbd>
+  </form>
+  <ul class="search__results"></ul>
+  <p class="search__status search__hint">Type to search atoms, variants, chapters and docs.</p>
+</dialog>
+<main id="main" class="shell">
+<div class="layout"><div><div class="prose"><p class="page-meta"><a href="index.html">17 · Recommenders &amp; ranking</a><span class="page-meta__sep">/</span><span class="pill pill--t3">tier 3</span><span class="page-meta__sep">/</span><span>3 variants</span><span class="page-meta__sep">/</span><a href="ncf.py.html">source</a></p><h1>Neural collaborative filtering — towers instead of a dot product</h1>
+<p>Matrix factorisation scores a user-item pair with an inner product. That is a
+strong prior when the data really is bilinear, but it is a restriction: every
+latent dimension must mean the same thing for every user and every item, and
+the score can only grow linearly as the two vectors align. Neural collaborative
+filtering replaces the inner product with a learned function and lets the
+network decide how user and item representations should interact.</p>
+<p>This atom implements three variants on one training loop. <code>gmf</code> is generalised
+matrix factorisation: the elementwise product of two embeddings, projected by
+a learned weight vector. <code>mlp</code> concatenates the embeddings and pushes them
+through ReLU layers. <code>neumf</code> runs both branches and fuses their outputs. The
+demo builds 400 users and 100 items from a bilinear score plus a genre effect,
+samples 12 positives per user, splits them 9 for training and 3 for testing,
+and adds three sampled negatives per positive. The popularity baseline reaches
+HR@10 0.552 and NDCG@10 0.153. <code>gmf</code> reaches 0.945 / 0.556, <code>mlp</code> 0.917 /
+0.472 and <code>neumf</code> 0.907 / 0.468, with test log loss 0.409, 0.439 and 0.479.
+The manual gradients match central differences on 24 coordinates, two fits
+with the same seed are identical, a different seed changes the weights, and 16
+malformed calls are refused.</p>
+<h2 id="intuition">Intuition <a class="header-anchor" href="#intuition">#</a></h2>
+<p>The input is implicit feedback: a user either interacted with an item or did
+not. There is no rating, so the model is trained on positive pairs and sampled
+negative pairs, and the target is a probability that the pair belongs together.
+That is exactly the setup of a binary classifier, and the loss is binary cross
+entropy.</p>
+<p>The three variants answer the question &quot;how should two ids interact?&quot; in three
+ways.</p>
+<p>Generalised matrix factorisation keeps the geometry of MF but learns a weight
+per latent dimension. Plain MF sums the products, which is GMF with every
+weight fixed at one. Letting the weights vary lets the model decide which
+dimensions matter, at the cost of a handful of parameters. GMF is the cheapest
+variant and the one to try first.</p>
+<p>The MLP variant concatenates the two embeddings and applies a stack of ReLU
+layers. Nothing in the network is constrained to be bilinear, so it can learn
+thresholds, conjunctions and non-monotone preferences: &quot;this user likes this
+item only when two latent traits occur together&quot;, for example. The price is
+that the network needs more data to discover those shapes, and it no longer has
+the dot product's inductive bias.</p>
+<p>NeuMF runs both branches. GMF provides a linear, well-behaved interaction; the
+MLP adds a nonlinear correction. The two representations are concatenated and
+projected to a scalar. The original paper pretrains the branches and then
+fine-tunes the fusion; this implementation trains everything jointly, and it
+keeps separate embedding tables for the two branches, because the geometry
+that makes a good GMF vector is not the geometry that makes a good MLP input.</p>
+<p>The demo's labels come from a bilinear score plus a genre indicator, so the
+data-generating process is close to GMF's assumption. GMF wins, the MLP is
+close behind, and NeuMF has the lowest training loss but the highest test
+loss. That is not a bug in NeuMF; it is what happens when extra capacity meets
+3600 positive pairs. On a real catalogue with millions of interactions, the
+nonlinear branch has enough data to pay for itself.</p>
+<h2 id="variants">Variants <a class="header-anchor" href="#variants">#</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Variant</th>
+<th style="text-align:left">Interaction</th>
+<th style="text-align:right">Embeddings</th>
+<th style="text-align:right">Test log loss</th>
+<th style="text-align:right">HR@10</th>
+<th style="text-align:right">NDCG@10</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>gmf</code></td>
+<td style="text-align:left">elementwise product, projected</td>
+<td style="text-align:right">one table</td>
+<td style="text-align:right">0.409</td>
+<td style="text-align:right">0.945</td>
+<td style="text-align:right">0.556</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>mlp</code></td>
+<td style="text-align:left">concatenation, ReLU tower</td>
+<td style="text-align:right">one table</td>
+<td style="text-align:right">0.439</td>
+<td style="text-align:right">0.917</td>
+<td style="text-align:right">0.472</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>neumf</code></td>
+<td style="text-align:left">concatenation of both</td>
+<td style="text-align:right">two tables</td>
+<td style="text-align:right">0.479</td>
+<td style="text-align:right">0.907</td>
+<td style="text-align:right">0.468</td>
+</tr>
+</tbody>
+</table>
+<p><code>gmf</code> has 2005 parameters, <code>mlp</code> 2289 and <code>neumf</code> 4293 in the demo. The first
+two use one user table and one item table; <code>neumf</code> allocates a separate pair of
+tables for each branch, which is the main reason it has roughly twice the
+parameters.</p>
+<p>All three use <code>factors</code>, <code>hidden</code>, <code>epochs</code>, <code>batch_size</code>, <code>learning_rate</code>,
+<code>reg</code> and <code>seed</code>. <code>hidden</code> is a tuple, so <code>(16, 8)</code> means two ReLU layers with
+16 and 8 units. <code>hidden</code> is ignored by <code>gmf</code>.</p>
+<h2 id="derivation">Derivation <a class="header-anchor" href="#derivation">#</a></h2>
+<h3 id="setup-and-loss">Setup and loss <a class="header-anchor" href="#setup-and-loss">#</a></h3>
+<p>Let <span class="math inline">\(u\)</span> index users, <span class="math inline">\(i\)</span> items, and <span class="math inline">\(y\in\{0,1\}\)</span> the label of a sampled pair.
+The model produces a logit <span class="math inline">\(s(u,i)\)</span> and a probability <span class="math inline">\(p=\sigma(s)\)</span>. Over a
+mini-batch of size <span class="math inline">\(B\)</span> the loss is</p>
+<div class="math block">
+\[L=\frac{1}{B}\sum_{b=1}^{B}\left[\log\left(1+e^{s_b}\right)-y_b s_b\right]
++\frac{\lambda}{2}\sum_{\theta\in\mathcal{D}}\|\theta\|^2,
+\qquad (1)\]
+</div>
+<p>where <span class="math inline">\(\mathcal{D}\)</span> is the set of decayed parameters. The first term is the
+numerically stable form of binary cross entropy: <span class="math inline">\(\log(1+e^s)-ys\)</span> equals
+<span class="math inline">\(-\left[y\log\sigma(s)+(1-y)\log(1-\sigma(s))\right]\)</span>. Its derivative with
+respect to the logit is <span class="math inline">\(\sigma(s)-y\)</span>, so with <span class="math inline">\(dz=(\hat p-y)/B\)</span> every branch
+starts from the same scalar.</p>
+<p>The demo samples three negatives per positive, uniformly from the items the
+user has not interacted with. Training pairs are shuffled every epoch and
+split into mini-batches of 256.</p>
+<h3 id="generalised-matrix-factorisation">Generalised matrix factorisation <a class="header-anchor" href="#generalised-matrix-factorisation">#</a></h3>
+<p>Each user has <span class="math inline">\(p_u\in\mathbb{R}^{d}\)</span> and each item <span class="math inline">\(q_i\in\mathbb{R}^{d}\)</span>. GMF
+computes</p>
+<div class="math block">
+\[g=p_u\odot q_i,\qquad s=b+w^\top g,
+\qquad (2)\]
+</div>
+<p>with a global bias <span class="math inline">\(b\)</span> and a learned projection <span class="math inline">\(w\in\mathbb{R}^{d}\)</span>. Setting
+<span class="math inline">\(w=\mathbf{1}\)</span> recovers the plain inner product plus bias. The gradient with
+respect to the embedding uses the chain rule through the elementwise product:</p>
+<div class="math block">
+\[\frac{\partial s}{\partial p_u}=w\odot q_i,\qquad
+\frac{\partial s}{\partial q_i}=w\odot p_u,\qquad
+\frac{\partial s}{\partial w}=g.
+\qquad (3)\]
+</div>
+<p>With <span class="math inline">\(dz\)</span> from (1), the updates are
+<span class="math inline">\(\nabla_w=\sum_b g_b\,dz_b\)</span>,
+<span class="math inline">\(\nabla_{p_u}=\sum_b (dz_b w)\odot q_{i_b}\)</span> and
+<span class="math inline">\(\nabla_{q_i}=\sum_b (dz_b w)\odot p_{u_b}\)</span>. The sums are scatter-adds over
+the batch, because an embedding row can appear many times.</p>
+<h3 id="mlp-tower">MLP tower <a class="header-anchor" href="#mlp-tower">#</a></h3>
+<p>The MLP branch concatenates the two embeddings and applies <span class="math inline">\(L\)</span> ReLU layers:</p>
+<div class="math block">
+\[h_0=\left[p_u;q_i\right],\qquad
+a_l=h_{l-1}W_l+b_l,\qquad
+h_l=\mathrm{ReLU}(a_l),\qquad
+s=b+w_{\mathrm{out}}^\top h_L.
+\qquad (4)\]
+</div>
+<p>The backward pass starts from <span class="math inline">\(dh_L=dz\,w_{\mathrm{out}}\)</span> and walks down:</p>
+<div class="math block">
+\[da_l=dh_l\odot\mathbf{1}\left[a_l>0\right],\qquad
+\nabla_{W_l}=h_{l-1}^\top da_l,\qquad
+\nabla_{b_l}=\sum_b da_l,\qquad
+dh_{l-1}=da_l W_l^\top.
+\qquad (5)\]
+</div>
+<p>The mask matters twice. It zeroes the gradient of a unit that is off, and it
+must be applied before the weight gradient is formed: <span class="math inline">\(\nabla_{W_l}\)</span> uses
+<span class="math inline">\(da_l\)</span>, not <span class="math inline">\(dh_l\)</span>. Using <span class="math inline">\(dh_l\)</span> gives dead units a nonzero gradient and is
+invisible whenever all units are active, which is why the gradient check in
+this file perturbs coordinates in a model small enough to have dead units. The
+first draft had exactly this bug, and the check caught it.</p>
+<p>After the last layer, <span class="math inline">\(dh_0\)</span> is split back into the user and item halves and
+scattered into their embedding tables.</p>
+<h3 id="neumf">NeuMF <a class="header-anchor" href="#neumf">#</a></h3>
+<p>The fused model keeps two user tables and two item tables. The GMF branch uses
+<span class="math inline">\(p^g_u,q^g_i\)</span> and produces <span class="math inline">\(g=p^g_u\odot q^g_i\)</span>. The MLP branch uses
+<span class="math inline">\(p^m_u,q^m_i\)</span> and produces <span class="math inline">\(h_L\)</span> as in (4). Their outputs are concatenated and
+projected:</p>
+<div class="math block">
+\[f=\left[g;h_L\right],\qquad s=b+w_f^\top f.
+\qquad (6)\]
+</div>
+<p>The backward pass splits <span class="math inline">\(df=dz\,w_f\)</span> into <span class="math inline">\(dg=df_{1:d}\)</span> and
+<span class="math inline">\(dh_L=df_{d+1:}\)</span>. The GMF half follows (3) with its own tables, and the MLP
+half follows (5). Separate tables cost <span class="math inline">\(2d(n_u+n_i)\)</span> parameters instead of
+<span class="math inline">\(d(n_u+n_i)\)</span>, but they let each branch keep the geometry its interaction
+function needs.</p>
+<p>The original NeuMF concatenates the pretrained GMF and MLP representations and
+fine-tunes the result. This implementation trains jointly from random
+initialisation, which is simpler but gives the fusion less structure to work
+with. The demo's train-test gap is the visible consequence.</p>
+<h3 id="adam">Adam <a class="header-anchor" href="#adam">#</a></h3>
+<p>All parameters are updated with Adam,</p>
+<div class="math block">
+\[m_t=\beta_1m_{t-1}+(1-\beta_1)g_t,\qquad
+v_t=\beta_2v_{t-1}+(1-\beta_2)g_t^2,\qquad
+\theta_t=\theta_{t-1}-\eta\frac{\hat m_t}{\sqrt{\hat v_t}+\epsilon},
+\qquad (7)\]
+</div>
+<p>with <span class="math inline">\(\hat m_t=m_t/(1-\beta_1^t)\)</span> and <span class="math inline">\(\hat v_t=v_t/(1-\beta_2^t)\)</span>. The demo
+uses <span class="math inline">\(\eta=0.008\)</span>, <span class="math inline">\(\beta_1=0.9\)</span>, <span class="math inline">\(\beta_2=0.999\)</span>, 20 epochs and
+<span class="math inline">\(\lambda=2\times10^{-4}\)</span>. Biases and the global bias are not decayed; the
+embeddings, the MLP weights and the projection vectors are.</p>
+<h2 id="code-walkthrough">Code walkthrough <a class="header-anchor" href="#code-walkthrough">#</a></h2>
+<p>The file has the usual three parts: scalar helpers, the model, and the demo.
+Inside the model, <code>_forward</code> dispatches on the variant and caches everything
+the backward pass needs.</p>
+<h3 id="forward-dispatch">Forward dispatch <a class="header-anchor" href="#forward-dispatch">#</a></h3>
+<p>The GMF branch is one product and one projection. The MLP branch is a loop
+over the stored weight matrices.</p>
+<pre class="highlight"><code>        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"neumf"</span><span class="p">:</span>
+            <span class="n">Pg</span><span class="p">,</span> <span class="n">Qg</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">Ug_</span><span class="p">[</span><span class="n">users</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">Vg_</span><span class="p">[</span><span class="n">items</span><span class="p">]</span>
+            <span class="n">Pm</span><span class="p">,</span> <span class="n">Qm</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">Um_</span><span class="p">[</span><span class="n">users</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">Vm_</span><span class="p">[</span><span class="n">items</span><span class="p">]</span>
+            <span class="n">cache</span><span class="o">.</span><span class="n">update</span><span class="p">({</span><span class="s2">"Pg"</span><span class="p">:</span> <span class="n">Pg</span><span class="p">,</span> <span class="s2">"Qg"</span><span class="p">:</span> <span class="n">Qg</span><span class="p">,</span> <span class="s2">"Pm"</span><span class="p">:</span> <span class="n">Pm</span><span class="p">,</span> <span class="s2">"Qm"</span><span class="p">:</span> <span class="n">Qm</span><span class="p">})</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">P</span><span class="p">,</span> <span class="n">Q</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">U_</span><span class="p">[</span><span class="n">users</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">V_</span><span class="p">[</span><span class="n">items</span><span class="p">]</span>
+            <span class="n">cache</span><span class="o">.</span><span class="n">update</span><span class="p">({</span><span class="s2">"P"</span><span class="p">:</span> <span class="n">P</span><span class="p">,</span> <span class="s2">"Q"</span><span class="p">:</span> <span class="n">Q</span><span class="p">})</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"gmf"</span><span class="p">,</span> <span class="s2">"neumf"</span><span class="p">):</span>
+            <span class="n">g</span> <span class="o">=</span> <span class="n">Pg</span> <span class="o">*</span> <span class="n">Qg</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"neumf"</span> <span class="k">else</span> <span class="n">P</span> <span class="o">*</span> <span class="n">Q</span>
+            <span class="n">cache</span><span class="p">[</span><span class="s2">"g"</span><span class="p">]</span> <span class="o">=</span> <span class="n">g</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"gmf"</span><span class="p">:</span>
+                <span class="n">logits</span> <span class="o">=</span> <span class="n">logits</span> <span class="o">+</span> <span class="n">g</span> <span class="o">@</span> <span class="bp">self</span><span class="o">.</span><span class="n">wg_</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"mlp"</span><span class="p">,</span> <span class="s2">"neumf"</span><span class="p">):</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"neumf"</span><span class="p">:</span>
+                <span class="n">h</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">Pm</span><span class="p">,</span> <span class="n">Qm</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">h</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">P</span><span class="p">,</span> <span class="n">Q</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+            <span class="n">h_list</span> <span class="o">=</span> <span class="p">[</span><span class="n">h</span><span class="p">]</span>
+            <span class="n">a_list</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="k">for</span> <span class="n">W</span><span class="p">,</span> <span class="n">bh</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">W_</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">bh_</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+                <span class="n">a</span> <span class="o">=</span> <span class="n">h</span> <span class="o">@</span> <span class="n">W</span> <span class="o">+</span> <span class="n">bh</span>
+                <span class="n">h</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+                <span class="n">a_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">a</span><span class="p">)</span>
+                <span class="n">h_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">h</span><span class="p">)</span>
+            <span class="n">cache</span><span class="p">[</span><span class="s2">"h_list"</span><span class="p">]</span> <span class="o">=</span> <span class="n">h_list</span>
+            <span class="n">cache</span><span class="p">[</span><span class="s2">"a_list"</span><span class="p">]</span> <span class="o">=</span> <span class="n">a_list</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"mlp"</span><span class="p">:</span>
+                <span class="n">logits</span> <span class="o">=</span> <span class="n">logits</span> <span class="o">+</span> <span class="n">h</span> <span class="o">@</span> <span class="bp">self</span><span class="o">.</span><span class="n">w_out_</span>
+            <span class="k">else</span><span class="p">:</span>
+                <span class="n">f</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">cache</span><span class="p">[</span><span class="s2">"g"</span><span class="p">],</span> <span class="n">h</span><span class="p">],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+                <span class="n">cache</span><span class="p">[</span><span class="s2">"f"</span><span class="p">]</span> <span class="o">=</span> <span class="n">f</span>
+                <span class="n">logits</span> <span class="o">=</span> <span class="n">logits</span> <span class="o">+</span> <span class="n">f</span> <span class="o">@</span> <span class="bp">self</span><span class="o">.</span><span class="n">wf_</span>
+</code></pre>
+<p><code>Pg</code> and <code>Qg</code> are the GMF tables and <code>Pm</code>, <code>Qm</code> the MLP tables; the two names
+only differ for <code>neumf</code>, and for <code>gmf</code> or <code>mlp</code> a single table is read into
+<code>P</code> and <code>Q</code>. The hidden loop stores both the pre-activation <code>a</code> and the
+post-activation <code>h</code>, because the backward pass needs the mask from <code>a</code> and the
+input from <code>h</code>. The final layer is kept outside the loop so that <code>mlp</code> and
+<code>neumf</code> can use different projections.</p>
+<h3 id="mlp-backward">MLP backward <a class="header-anchor" href="#mlp-backward">#</a></h3>
+<p>The mask is applied before the weight gradient.</p>
+<pre class="highlight"><code>        <span class="k">for</span> <span class="n">layer</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">W_</span><span class="p">))):</span>
+            <span class="n">da</span> <span class="o">=</span> <span class="n">dh</span> <span class="o">*</span> <span class="p">(</span><span class="n">a_list</span><span class="p">[</span><span class="n">layer</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mf">0.0</span><span class="p">)</span>
+            <span class="n">grads</span><span class="p">[</span><span class="sa">f</span><span class="s2">"W</span><span class="si">{</span><span class="n">layer</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span> <span class="o">=</span> <span class="n">h_list</span><span class="p">[</span><span class="n">layer</span><span class="p">]</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">da</span>
+            <span class="n">grads</span><span class="p">[</span><span class="sa">f</span><span class="s2">"bh</span><span class="si">{</span><span class="n">layer</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">da</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+            <span class="n">dh</span> <span class="o">=</span> <span class="n">da</span> <span class="o">@</span> <span class="bp">self</span><span class="o">.</span><span class="n">W_</span><span class="p">[</span><span class="n">layer</span><span class="p">]</span><span class="o">.</span><span class="n">T</span>
+        <span class="n">d</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">factors</span>
+        <span class="k">return</span> <span class="n">dh</span><span class="p">[:,</span> <span class="p">:</span><span class="n">d</span><span class="p">],</span> <span class="n">dh</span><span class="p">[:,</span> <span class="n">d</span><span class="p">:]</span>
+</code></pre>
+<p><code>dh</code> enters as the gradient with respect to the layer's output. <code>da</code> is the
+gradient with respect to its pre-activation, and that is what the weight and
+bias gradients use. The propagated <code>dh</code> is then <span class="math inline">\(da_lW_l^\top\)</span>. The final line
+splits the concatenated input gradient into the user and item halves; the
+caller scatters them into the embedding tables with <code>np.add.at</code>.</p>
+<h3 id="fusing-the-branches">Fusing the branches <a class="header-anchor" href="#fusing-the-branches">#</a></h3>
+<p>The NeuMF branch is the only place where the two interaction functions meet.</p>
+<pre class="highlight"><code>        <span class="k">else</span><span class="p">:</span>
+            <span class="n">grads</span><span class="p">[</span><span class="s2">"wf"</span><span class="p">]</span> <span class="o">=</span> <span class="n">cache</span><span class="p">[</span><span class="s2">"f"</span><span class="p">]</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">dz</span>
+            <span class="n">df</span> <span class="o">=</span> <span class="n">dz</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">wf_</span>
+            <span class="n">dg</span> <span class="o">=</span> <span class="n">df</span><span class="p">[:,</span> <span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">factors</span><span class="p">]</span>
+            <span class="n">dh</span> <span class="o">=</span> <span class="n">df</span><span class="p">[:,</span> <span class="bp">self</span><span class="o">.</span><span class="n">factors</span> <span class="p">:]</span>
+            <span class="n">dPg</span> <span class="o">=</span> <span class="n">dg</span> <span class="o">*</span> <span class="n">cache</span><span class="p">[</span><span class="s2">"Qg"</span><span class="p">]</span>
+            <span class="n">dQg</span> <span class="o">=</span> <span class="n">dg</span> <span class="o">*</span> <span class="n">cache</span><span class="p">[</span><span class="s2">"Pg"</span><span class="p">]</span>
+            <span class="n">dPm</span><span class="p">,</span> <span class="n">dQm</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_mlp_backward</span><span class="p">(</span><span class="n">cache</span><span class="p">,</span> <span class="n">dh</span><span class="p">,</span> <span class="n">grads</span><span class="p">)</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">add</span><span class="o">.</span><span class="n">at</span><span class="p">(</span><span class="n">grads</span><span class="p">[</span><span class="s2">"Ug"</span><span class="p">],</span> <span class="n">cache</span><span class="p">[</span><span class="s2">"users"</span><span class="p">],</span> <span class="n">dPg</span><span class="p">)</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">add</span><span class="o">.</span><span class="n">at</span><span class="p">(</span><span class="n">grads</span><span class="p">[</span><span class="s2">"Vg"</span><span class="p">],</span> <span class="n">cache</span><span class="p">[</span><span class="s2">"items"</span><span class="p">],</span> <span class="n">dQg</span><span class="p">)</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">add</span><span class="o">.</span><span class="n">at</span><span class="p">(</span><span class="n">grads</span><span class="p">[</span><span class="s2">"Um"</span><span class="p">],</span> <span class="n">cache</span><span class="p">[</span><span class="s2">"users"</span><span class="p">],</span> <span class="n">dPm</span><span class="p">)</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">add</span><span class="o">.</span><span class="n">at</span><span class="p">(</span><span class="n">grads</span><span class="p">[</span><span class="s2">"Vm"</span><span class="p">],</span> <span class="n">cache</span><span class="p">[</span><span class="s2">"items"</span><span class="p">],</span> <span class="n">dQm</span><span class="p">)</span>
+</code></pre>
+<p><code>df</code> is split at <code>factors</code>: the first block belongs to the GMF product, the
+second to the MLP output. The GMF gradient uses (3) and the two branch tables;
+the MLP gradient goes through <code>_mlp_backward</code>. The four scatter-adds are kept
+separate so a user or item that appears many times in a batch accumulates all
+of its contributions.</p>
+<h3 id="adam-1">Adam <a class="header-anchor" href="#adam-1">#</a></h3>
+<p>Adam keeps one state pair per parameter name.</p>
+<pre class="highlight"><code>        <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">param</span> <span class="ow">in</span> <span class="n">params</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+            <span class="n">g</span> <span class="o">=</span> <span class="n">grads</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+            <span class="k">if</span> <span class="n">key</span> <span class="ow">in</span> <span class="n">decay</span><span class="p">:</span>
+                <span class="n">g</span> <span class="o">=</span> <span class="n">g</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">reg</span> <span class="o">*</span> <span class="n">param</span>
+            <span class="n">m</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_m</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+            <span class="n">v</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_v</span><span class="p">[</span><span class="n">key</span><span class="p">]</span>
+            <span class="n">m</span> <span class="o">*=</span> <span class="n">beta1</span>
+            <span class="n">m</span> <span class="o">+=</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">beta1</span><span class="p">)</span> <span class="o">*</span> <span class="n">g</span>
+            <span class="n">v</span> <span class="o">*=</span> <span class="n">beta2</span>
+            <span class="n">v</span> <span class="o">+=</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">beta2</span><span class="p">)</span> <span class="o">*</span> <span class="n">g</span> <span class="o">*</span> <span class="n">g</span>
+            <span class="n">m_hat</span> <span class="o">=</span> <span class="n">m</span> <span class="o">/</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">beta1</span><span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">_t</span><span class="p">)</span>
+            <span class="n">v_hat</span> <span class="o">=</span> <span class="n">v</span> <span class="o">/</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">beta2</span><span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">_t</span><span class="p">)</span>
+            <span class="n">param</span> <span class="o">-=</span> <span class="bp">self</span><span class="o">.</span><span class="n">learning_rate</span> <span class="o">*</span> <span class="n">m_hat</span> <span class="o">/</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">v_hat</span><span class="p">)</span> <span class="o">+</span> <span class="n">eps</span><span class="p">)</span>
+</code></pre>
+<p>The state dictionaries are created once in <code>fit</code>, after the variant has
+allocated its parameters, so they contain exactly the right arrays. The decay
+set is built by <code>_decay_keys</code>, which excludes every bias and includes the
+embeddings, the hidden weights, <code>wg</code>, <code>w_out</code> and <code>wf</code> as appropriate.</p>
+<h3 id="gradient-check">Gradient check <a class="header-anchor" href="#gradient-check">#</a></h3>
+<p>The check perturbs one coordinate, recomputes the loss on both sides, and
+compares the central difference with the analytic gradient plus the L2 term.</p>
+<pre class="highlight"><code>        <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">min</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="n">flat</span><span class="o">.</span><span class="n">size</span><span class="p">)):</span>
+            <span class="n">old</span> <span class="o">=</span> <span class="n">flat</span><span class="p">[</span><span class="n">index</span><span class="p">]</span>
+            <span class="n">flat</span><span class="p">[</span><span class="n">index</span><span class="p">]</span> <span class="o">=</span> <span class="n">old</span> <span class="o">+</span> <span class="n">eps</span>
+            <span class="n">plus</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">_loss_only</span><span class="p">(</span><span class="n">users</span><span class="p">,</span> <span class="n">items</span><span class="p">,</span> <span class="n">labels</span><span class="p">)</span>
+            <span class="n">flat</span><span class="p">[</span><span class="n">index</span><span class="p">]</span> <span class="o">=</span> <span class="n">old</span> <span class="o">-</span> <span class="n">eps</span>
+            <span class="n">minus</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">_loss_only</span><span class="p">(</span><span class="n">users</span><span class="p">,</span> <span class="n">items</span><span class="p">,</span> <span class="n">labels</span><span class="p">)</span>
+            <span class="n">flat</span><span class="p">[</span><span class="n">index</span><span class="p">]</span> <span class="o">=</span> <span class="n">old</span>
+            <span class="n">numeric</span> <span class="o">=</span> <span class="p">(</span><span class="n">plus</span> <span class="o">-</span> <span class="n">minus</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="mf">2.0</span> <span class="o">*</span> <span class="n">eps</span><span class="p">)</span>
+            <span class="n">analytic</span> <span class="o">=</span> <span class="n">grad</span><span class="p">[</span><span class="n">index</span><span class="p">]</span> <span class="o">+</span> <span class="n">model</span><span class="o">.</span><span class="n">reg</span> <span class="o">*</span> <span class="n">old</span>
+            <span class="k">assert</span> <span class="n">np</span><span class="o">.</span><span class="n">isclose</span><span class="p">(</span><span class="n">analytic</span><span class="p">,</span> <span class="n">numeric</span><span class="p">,</span> <span class="n">atol</span><span class="o">=</span><span class="mf">1e-6</span><span class="p">),</span> <span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">index</span><span class="p">)</span>
+            <span class="n">checked</span> <span class="o">+=</span> <span class="mi">1</span>
+</code></pre>
+<p><code>_backward</code> deliberately omits the L2 term, because Adam adds it at update
+time; the check adds <code>reg * old</code> explicitly. Two coordinates are checked in
+each of <code>U</code>, <code>V</code>, the first hidden weight matrix and the projection, for every
+variant. The tiny model uses 20 users, 12 items and a single five-unit hidden
+layer, which is small enough to produce dead ReLU units and therefore to expose
+the mask bug described above.</p>
+<h2 id="complexity">Complexity <a class="header-anchor" href="#complexity">#</a></h2>
+<p>Let <span class="math inline">\(B\)</span> be the batch size, <span class="math inline">\(d\)</span> the embedding size, <span class="math inline">\(H_l\)</span> the width of hidden
+layer <span class="math inline">\(l\)</span>, <span class="math inline">\(H\)</span> the last hidden width, <span class="math inline">\(P_{\mathrm{mlp}}\)</span> the number of MLP
+weights, and <span class="math inline">\(F=2dH_1+\sum_l H_{l-1}H_l\)</span> the per-row cost of the tower.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Variant</th>
+<th style="text-align:left">Forward per batch</th>
+<th style="text-align:left">Parameters</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>gmf</code></td>
+<td style="text-align:left"><span class="math inline">\(O(Bd)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(d(n_u+n_i)+d+1\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>mlp</code></td>
+<td style="text-align:left"><span class="math inline">\(O(BF)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(d(n_u+n_i)+P_{\mathrm{mlp}}\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>neumf</code></td>
+<td style="text-align:left"><span class="math inline">\(O(B(d+F))\)</span></td>
+<td style="text-align:left"><span class="math inline">\(2d(n_u+n_i)+P_{\mathrm{mlp}}+d+H\)</span></td>
+</tr>
+</tbody>
+</table>
+<p>The GMF variant is linear in the embedding size and has no hidden layers.
+The MLP dominates when the tower is wide; the first layer maps <span class="math inline">\(2d\)</span> inputs to
+<span class="math inline">\(H_1\)</span>, so it costs <span class="math inline">\(2dH_1\)</span> per row. NeuMF pays for both branches and for the
+fusion vector. In the demo <span class="math inline">\(d=4\)</span>, <span class="math inline">\(H_1=16\)</span> and <span class="math inline">\(H_2=8\)</span>; the whole training run
+is a few thousand small matrix products.</p>
+<p>Memory is dominated by the embedding tables, which are <span class="math inline">\(O(d(n_u+n_i))\)</span> for
+GMF and MLP and twice that for NeuMF. The cached activations are <span class="math inline">\(O(BH)\)</span> per
+layer, and the attention-free architecture means no quadratic term appears
+anywhere. Scoring one user requires one forward pass over all items, which is
+<span class="math inline">\(O(n_i d)\)</span> for GMF and <span class="math inline">\(O(n_i(2dH_1+\cdots))\)</span> for the towers; production
+systems precompute item vectors and use an approximate nearest-neighbour index
+for the GMF part.</p>
+<h2 id="failure-modes">Failure modes <a class="header-anchor" href="#failure-modes">#</a></h2>
+<ol>
+<li>
+<p><strong>Negative sampling defines the task.</strong> Uniform negatives are easy: most
+random items are obviously irrelevant, so the model learns a coarse
+popularity signal. Sampling negatives by popularity, or by the current
+model's score, produces a harder and more useful decision boundary. The
+choice also changes the meaning of the reported log loss, which is why the
+demo reports both loss and top-<span class="math inline">\(k\)</span> metrics.</p>
+</li>
+<li>
+<p><strong>Pointwise loss is not a ranking loss.</strong> Binary cross entropy treats every
+pair independently. A model can have low log loss and still rank poorly,
+because the loss does not compare items within a user's list. BPR, softmax
+over items, or a listwise loss targets the ordering directly. The demo's
+HR@10 and NDCG@10 are the honest metrics; the loss is only a training
+signal.</p>
+</li>
+<li>
+<p><strong>Overfitting on sparse positives.</strong> Each user has nine positives in the
+demo. The MLP and the fusion have enough capacity to memorise them: NeuMF
+reaches 0.248 training loss and 0.479 test loss. Regularisation, dropout,
+smaller towers, or pretraining the branches are the usual remedies. Early
+stopping on a validation split is the cheapest.</p>
+</li>
+<li>
+<p><strong>Dead ReLUs hide gradient bugs.</strong> A unit whose pre-activation is negative
+for every row contributes nothing to the loss, so its incoming weights
+should receive no data gradient. The weight gradient must use the masked
+pre-activation gradient, not the post-activation one. This is easy to get
+wrong and invisible on a model where every unit is active. Keep the
+gradient check, and make it use a tiny model.</p>
+</li>
+<li>
+<p><strong>Separate tables double the parameters.</strong> NeuMF's two embedding pairs are
+necessary for a faithful fusion, but they cost memory and data. On a cold
+catalogue, sharing one table or falling back to GMF is often better. The
+variant is a capacity decision, not a free improvement.</p>
+</li>
+<li>
+<p><strong>New ids cannot be scored.</strong> The model learns one vector per id. A user or
+item that appears after training has no row, and the code rejects it. Cold
+start needs content features, a hash bucket, or a popularity fallback. The
+next atom makes those options explicit.</p>
+</li>
+<li>
+<p><strong>Random splits leak the future.</strong> Implicit-feedback logs are produced by a
+policy that changed over time. A random split lets the model see future
+interactions and the exposure mechanism, inflating offline metrics. Split
+by time, and evaluate with the same candidate set the serving system will
+use.</p>
+</li>
+</ol>
+<h2 id="applications">Applications <a class="header-anchor" href="#applications">#</a></h2>
+<p>Neural collaborative filtering is the bridge between matrix factorisation and
+deep recommenders. GMF is a drop-in upgrade to MF when a little extra capacity
+helps. The MLP branch is the standard way to mix id embeddings with content or
+context features: replace one half of the concatenation with a feature vector
+and the same tower becomes a feature-based ranker. NeuMF is the template for
+two-tower retrieval, where the user tower and the item tower are scored by a
+learned interaction and the item tower is precomputed for nearest-neighbour
+search.</p>
+<p>The training loop also generalises. The negative sampler can be swapped for
+BPR triples, the pointwise loss for a softmax over a sampled candidate set, and
+the id embeddings for hashed or content-derived vectors. Those changes are the
+subject of the following atoms.</p>
+<h2 id="references">References <a class="header-anchor" href="#references">#</a></h2>
+<ul>
+<li>He, Liao, Zhang, Nie, Hu and Chua (2017), <em>Neural Collaborative Filtering</em>.
+GMF, MLP and the NeuMF fusion, plus the pretraining procedure.</li>
+<li>Rendle (2010), <em>Factorization Machines</em>. The bilinear interaction that GMF
+generalises.</li>
+<li>Hu, Koren and Volinsky (2008), <em>Collaborative Filtering for Implicit Feedback
+Datasets</em>. Confidence-weighted implicit MF, the baseline NCF improves on.</li>
+<li>Kingma and Ba (2015), <em>Adam: A Method for Stochastic Optimization</em>. The
+optimiser used here.</li>
+<li>Bayer, He, Kanagal and Pentland (2017), <em>A Generic Coordinate Descent
+Framework for Learning from Implicit Feedback</em>. A strong non-neural
+alternative on implicit data.</li>
+</ul>
+</div><nav class="pager" aria-label="Pagination"><a class="prev" href="deepfm.html"><small>Previous</small><span>DeepFM</span></a><a class="next" href="../18-reinforcement-learning/index.html"><small>Next</small><span>18 · Reinforcement learning</span></a></nav></div><aside class="layout__rail" aria-label="Section"><div class="rail-inner"><p class="rail-title">17 · Recommenders &amp; ranking</p><ul class="rail-list"><li><a href="popularity.html"><span class="tick">✓</span><span>Popularity baseline</span></a></li><li><a href="item_cf.html"><span class="tick">✓</span><span>Item-item CF</span></a></li><li><a href="matrix_factorization.html"><span class="tick">✓</span><span>Matrix factorisation</span></a></li><li><a href="als.html"><span class="tick">✓</span><span>Implicit ALS</span></a></li><li><a href="bpr.html"><span class="tick">✓</span><span>BPR</span></a></li><li><a href="fm.html"><span class="tick">✓</span><span>Factorization machines</span></a></li><li><a href="two_tower.html"><span class="tick">✓</span><span>Two-tower retrieval</span></a></li><li><a href="sequential.html"><span class="tick">✓</span><span>Sequential recommenders</span></a></li><li><a href="ranking_losses.html"><span class="tick">✓</span><span>Learning to rank</span></a></li><li><a href="svd_plusplus.html"><span class="tick">✓</span><span>SVD++</span></a></li><li><a href="ffm.html"><span class="tick">✓</span><span>Field-aware FM</span></a></li><li><a href="deepfm.html"><span class="tick">✓</span><span>DeepFM</span></a></li><li><a href="ncf.html" aria-current="page"><span class="tick">✓</span><span>Neural collaborative filtering</span></a></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Cold start</span></span></li></ul><div class="rail-sub"><p class="rail-title">Chapters</p><ul class="rail-list"><li><a href="../16-representation/index.html"><span class="jump">← 16 · Representation</span></a></li><li><a href="../18-reinforcement-learning/index.html"><span class="jump">18 · Reinforcement learning&nbsp;→</span></a></li></ul></div><div class="rail-sub rail-toc"><p class="rail-title">On this page</p><ul class="rail-list"><li class="lvl2"><a href="#intuition">Intuition</a></li><li class="lvl2"><a href="#variants">Variants</a></li><li class="lvl2"><a href="#derivation">Derivation</a></li><li class="lvl3"><a href="#setup-and-loss">Setup and loss</a></li><li class="lvl3"><a href="#generalised-matrix-factorisation">Generalised matrix factorisation</a></li><li class="lvl3"><a href="#mlp-tower">MLP tower</a></li><li class="lvl3"><a href="#neumf">NeuMF</a></li><li class="lvl3"><a href="#adam">Adam</a></li><li class="lvl2"><a href="#code-walkthrough">Code walkthrough</a></li><li class="lvl3"><a href="#forward-dispatch">Forward dispatch</a></li><li class="lvl3"><a href="#mlp-backward">MLP backward</a></li><li class="lvl3"><a href="#fusing-the-branches">Fusing the branches</a></li><li class="lvl3"><a href="#adam-1">Adam</a></li><li class="lvl3"><a href="#gradient-check">Gradient check</a></li><li class="lvl2"><a href="#complexity">Complexity</a></li><li class="lvl2"><a href="#failure-modes">Failure modes</a></li><li class="lvl2"><a href="#applications">Applications</a></li><li class="lvl2"><a href="#references">References</a></li></ul></div></div></aside></div>
+</main>
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <span>MLAtoms · MIT · built from Markdown</span>
+    <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/17-recommender/ncf.md">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../index.html">Home</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js?v=c30b083d" defer></script>
+</body>
+</html>
