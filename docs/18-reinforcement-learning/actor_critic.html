@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Actor-critic · MLAtoms</title>
+<meta name="description" content="A2C and generalised advantage estimation. Actor-critic methods keep the policy gradient of REINFORCE but replace the Monte Carlo return with a bootstrapped…">
+<meta name="author" content="Abhinav Prabhakar">
+<meta name="generator" content="tools/site.py">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0e10" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://abhinav-prabhakar.github.io/MLAtoms/18-reinforcement-learning/actor_critic.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="sitemap" href="../sitemap.xml" type="application/xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MLAtoms">
+<meta property="og:title" content="Actor-critic">
+<meta property="og:description" content="A2C and generalised advantage estimation. Actor-critic methods keep the policy gradient of REINFORCE but replace the Monte Carlo return with a bootstrapped…">
+<meta property="og:url" content="https://abhinav-prabhakar.github.io/MLAtoms/18-reinforcement-learning/actor_critic.html">
+<meta property="og:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MLAtoms — the periodic table of machine learning">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Actor-critic">
+<meta name="twitter:description" content="A2C and generalised advantage estimation. Actor-critic methods keep the policy gradient of REINFORCE but replace the Monte Carlo return with a bootstrapped…">
+<meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta name="twitter:image:alt" content="The MLAtoms wordmark and tagline">
+<script type="application/ld+json">{"@type": "TechArticle", "headline": "Actor-critic", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/18-reinforcement-learning/actor_critic.html", "description": "A2C and generalised advantage estimation. Actor-critic methods keep the policy gradient of REINFORCE but replace the Monte Carlo return with a bootstrapped\u2026", "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
+<link rel="stylesheet" href="../assets/style.css?v=c30b083d">
+<script>
+  try {
+    var t = localStorage.getItem("mlatoms-theme");
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+<script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]],displayMath:[["\\[","\\]"]] ,tags:"none",processEscapes:true},options:{skipHtmlTags:["script","noscript","style","textarea","pre","code"]},svg:{fontCache:"global"}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+</head>
+<body data-root="../">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="../index.html">
+      <img src="../assets/favicon.svg" alt="" width="22" height="22">
+      <span>MLAtoms</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html#contents" aria-current="page">Chapters</a><a href="../docs/index.html">Docs</a><a href="https://github.com/Abhinav-Prabhakar/MLAtoms">GitHub</a></nav>
+    <button class="icon-btn" type="button" data-search-open aria-label="Search">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg></span>
+      <span class="icon-btn__label">Search</span>
+      <kbd class="search-key">/</kbd>
+    </button>
+    <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg></span>
+    </button>
+  </div>
+</header>
+<dialog class="search" aria-label="Search MLAtoms">
+  <form class="search__form" method="dialog" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>
+    <input type="search" name="q" placeholder="Search atoms, variants, chapters…" autocomplete="off" spellcheck="false" aria-label="Search query">
+    <kbd class="search-key">esc</kbd>
+  </form>
+  <ul class="search__results"></ul>
+  <p class="search__status search__hint">Type to search atoms, variants, chapters and docs.</p>
+</dialog>
+<main id="main" class="shell">
+<div class="layout"><div><div class="prose"><p class="page-meta"><a href="index.html">18 · Reinforcement learning</a><span class="page-meta__sep">/</span><span class="pill pill--t1">tier 1</span><span class="page-meta__sep">/</span><span>5 variants</span><span class="page-meta__sep">/</span><a href="actor_critic.py.html">source</a></p><h1>Actor-critic — bootstrapped policy gradients and GAE</h1>
+<p>Actor-critic methods keep the policy gradient of REINFORCE but replace the
+Monte Carlo return with a bootstrapped estimate from a learned value function.
+The policy is the actor; the value function is the critic. The critic supplies
+a baseline that changes as the policy improves, and the bootstrap lets the
+actor learn from partial episodes instead of waiting for the end. This atom
+implements one-step, n-step, generalised advantage estimation, synchronous
+A2C and asynchronous A3C on one interface.</p>
+<p>The demo is a four-state fork. State 0 is the start; action 0 moves left into a
+pit (reward -1) and action 1 moves right into state 1 (reward -0.02). From
+state 1, left enters the goal (reward +1) and right returns to state 0 (reward
+-0.02). The optimal policy is right in state 0 and left in state 1, with values
+0.8800 and 1.0000. A tabular softmax actor and a tabular state-value critic are
+trained for 300 updates with <span class="math inline">\(\gamma=0.9\)</span> and both learning rates at 0.2. All
+five variants choose the optimal action in both states. The critic is within
+0.021 of the exact value of the learned policy, the policy is within 0.033 of
+the optimum, and A3C, which applies four worker gradients per iteration, is
+closest at 0.0080.</p>
+<h2 id="intuition">Intuition <a class="header-anchor" href="#intuition">#</a></h2>
+<p>REINFORCE weights the score of each action by the return that followed it. The
+return is an unbiased sample, but it is a noisy one: it contains the randomness
+of every later action and every later transition. The variance grows with the
+horizon, and a long episode produces a gradient that points in many directions
+at once. The fix is to replace the sampled return with a prediction. The critic
+predicts the value of each state; the difference between the return and the
+prediction is the advantage, and the advantage says how much better the action
+was than the policy's usual behaviour in that state.</p>
+<p>A one-step advantage uses the reward and the critic's value of the next state.
+It has low variance because it only samples one reward, but it is biased by the
+critic's error. A long n-step advantage uses more real rewards and fewer
+predictions; it has less bias and more variance. Generalised advantage
+estimation makes the trade-off continuous with a parameter <span class="math inline">\(\lambda\)</span>, which is
+the same idea as the eligibility traces of TD(<span class="math inline">\(\lambda\)</span>). Setting <span class="math inline">\(\lambda=0\)</span>
+recovers the one-step advantage; setting <span class="math inline">\(\lambda=1\)</span> recovers the Monte Carlo
+advantage.</p>
+<p>The critic is trained by the same bootstrapped targets. In the tabular case its
+update is a small step towards the observed return, and it converges to the
+value of the current policy. The actor and the critic therefore chase each
+other: a better critic gives a better advantage, which gives a better policy,
+which changes the value the critic is trying to learn. This coupling is the
+source of both the method's efficiency and its instability.</p>
+<p>A2C and A3C parallelise the collection. A2C runs several workers, averages
+their gradients and applies one synchronous update. A3C lets each worker apply
+its own gradient to shared parameters, so the workers read slightly stale
+weights and race on the writes. The asynchronous version was the first to train
+many Atari games on one multi-core machine; the synchronous version is easier
+to reproduce and often just as good.</p>
+<h2 id="variants">Variants <a class="header-anchor" href="#variants">#</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Variant</th>
+<th style="text-align:left">Advantage</th>
+<th style="text-align:left">Data per update</th>
+<th style="text-align:left">Update</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>td_ac</code></td>
+<td style="text-align:left"><span class="math inline">\(\delta_t\)</span></td>
+<td style="text-align:left">8 episodes</td>
+<td style="text-align:left">one step</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>n_step_ac</code></td>
+<td style="text-align:left"><span class="math inline">\(n\)</span>-step, <span class="math inline">\(n=5\)</span></td>
+<td style="text-align:left">8 episodes</td>
+<td style="text-align:left">one step</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>gae</code></td>
+<td style="text-align:left">GAE, <span class="math inline">\(\lambda=0.95\)</span></td>
+<td style="text-align:left">8 episodes</td>
+<td style="text-align:left">one step</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>a2c</code></td>
+<td style="text-align:left"><span class="math inline">\(n\)</span>-step, <span class="math inline">\(n=5\)</span></td>
+<td style="text-align:left">4 workers × 2 episodes</td>
+<td style="text-align:left">averaged</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>a3c</code></td>
+<td style="text-align:left"><span class="math inline">\(n\)</span>-step, <span class="math inline">\(n=5\)</span></td>
+<td style="text-align:left">4 workers × 2 episodes</td>
+<td style="text-align:left">per worker</td>
+</tr>
+</tbody>
+</table>
+<p>The variants share the actor, the critic, the discount and the episode cap.
+<code>td_ac</code> forces the horizon to one. <code>n_step_ac</code>, <code>a2c</code> and <code>a3c</code> read <code>n_step</code>.
+<code>gae</code> reads <code>lam</code>. <code>a2c</code> and <code>a3c</code> read <code>workers</code> and <code>worker_episodes</code>; the
+single-worker variants read <code>batch_episodes</code>. A3C applies one gradient per
+worker, so its update count is four times A2C's even though both collect the
+same number of episodes.</p>
+<p>The critic and policy errors in the table below are measured against exact
+linear solves, not against sampled estimates. The critic error compares the
+learned <span class="math inline">\(V\)</span> with the value of the learned policy; the policy error compares that
+value with the optimal value.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Variant</th>
+<th style="text-align:right">Critic error</th>
+<th style="text-align:right">Policy error</th>
+<th style="text-align:right">Updates</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>td_ac</code></td>
+<td style="text-align:right">0.0210</td>
+<td style="text-align:right">0.0320</td>
+<td style="text-align:right">300</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>n_step_ac</code></td>
+<td style="text-align:right">0.0055</td>
+<td style="text-align:right">0.0317</td>
+<td style="text-align:right">300</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>gae</code></td>
+<td style="text-align:right">0.0056</td>
+<td style="text-align:right">0.0318</td>
+<td style="text-align:right">300</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>a2c</code></td>
+<td style="text-align:right">0.0113</td>
+<td style="text-align:right">0.0327</td>
+<td style="text-align:right">300</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>a3c</code></td>
+<td style="text-align:right">0.0074</td>
+<td style="text-align:right">0.0080</td>
+<td style="text-align:right">1,200</td>
+</tr>
+</tbody>
+</table>
+<p>The n-step and GAE critics are the most accurate because their targets use more
+real reward and less bootstrapping. The one-step critic is the least accurate
+because it relies on its own next-state estimate at every update. A3C's policy
+is the closest to optimal because four gradient applications per iteration give
+it an effective step size four times larger, not because asynchrony is
+inherently better.</p>
+<h2 id="derivation">Derivation <a class="header-anchor" href="#derivation">#</a></h2>
+<h3 id="the-actor-critic-objective">The actor-critic objective <a class="header-anchor" href="#the-actor-critic-objective">#</a></h3>
+<p>The policy gradient theorem expresses the gradient of the expected return as an
+expectation of the score weighted by the action value,</p>
+<div class="math block">
+\[\nabla_\theta J(\theta)
+=\mathbb{E}_{\pi}\left[Q^{\pi}(S,A)\nabla_\theta\log\pi_\theta(A\mid S)\right].
+\qquad (1)\]
+</div>
+<p>Subtracting a state-dependent baseline does not change the expectation, and the
+natural baseline is the state value. The advantage is</p>
+<div class="math block">
+\[A^{\pi}(s,a)=Q^{\pi}(s,a)-V^{\pi}(s),
+\qquad (2)\]
+</div>
+<p>so the gradient can be written as</p>
+<div class="math block">
+\[\nabla_\theta J(\theta)
+=\mathbb{E}_{\pi}\left[A^{\pi}(S,A)\nabla_\theta\log\pi_\theta(A\mid S)\right].
+\qquad (3)\]
+</div>
+<p>The actor only needs the advantage. The critic's job is to estimate it.</p>
+<h3 id="the-critic-as-a-baseline">The critic as a baseline <a class="header-anchor" href="#the-critic-as-a-baseline">#</a></h3>
+<p>The critic is a value function <span class="math inline">\(V_\phi(s)\)</span>. The one-step TD error is</p>
+<div class="math block">
+\[\delta_t=R_{t+1}+\gamma V_\phi(S_{t+1})-V_\phi(S_t).
+\qquad (4)\]
+</div>
+<p>If <span class="math inline">\(V_\phi=V^{\pi}\)</span>, then taking the expectation over the next state gives</p>
+<div class="math block">
+\[\mathbb{E}\left[\delta_t\mid S_t=s,A_t=a\right]
+=Q^{\pi}(s,a)-V^{\pi}(s)=A^{\pi}(s,a).
+\qquad (5)\]
+</div>
+<p>So the TD error is an unbiased estimate of the advantage when the critic is
+exact. With an imperfect critic, the TD error is biased but has much lower
+variance than the Monte Carlo return, because it samples one reward instead of a
+whole trajectory. The critic is trained to reduce that bias.</p>
+<h3 id="n-step-advantages">n-step advantages <a class="header-anchor" href="#n-step-advantages">#</a></h3>
+<p>An n-step return waits for <span class="math inline">\(n\)</span> rewards and then bootstraps:</p>
+<div class="math block">
+\[G_{t:t+n}=\sum_{k=0}^{n-1}\gamma^k R_{t+k+1}
++\gamma^n V_\phi(S_{t+n}),
+\qquad (6)\]
+</div>
+<p>with the bootstrap dropped if the episode ends before <span class="math inline">\(t+n\)</span>. The advantage is</p>
+<div class="math block">
+\[A_{t:t+n}=G_{t:t+n}-V_\phi(S_t).
+\qquad (7)\]
+</div>
+<p>For <span class="math inline">\(n=1\)</span> this is the TD error. For <span class="math inline">\(n\)</span> larger than the episode length it is the
+Monte Carlo advantage. The variance grows with <span class="math inline">\(n\)</span> because more rewards are
+sampled; the bias falls because fewer predictions are used.</p>
+<h3 id="generalised-advantage-estimation">Generalised advantage estimation <a class="header-anchor" href="#generalised-advantage-estimation">#</a></h3>
+<p>GAE applies the same geometric mixing to the TD errors:</p>
+<div class="math block">
+\[\delta_t=R_{t+1}+\gamma V_\phi(S_{t+1})-V_\phi(S_t),
+\qquad (8)\]
+</div>
+<div class="math block">
+\[A_t^{\mathrm{GAE}}=\sum_{k=0}^{\infty}(\gamma\lambda)^k\delta_{t+k}.
+\qquad (9)\]
+</div>
+<p>The sum is truncated at the end of the episode. The recursion</p>
+<div class="math block">
+\[A_t^{\mathrm{GAE}}=\delta_t+\gamma\lambda A_{t+1}^{\mathrm{GAE}}
+\qquad (10)\]
+</div>
+<p>is what the implementation computes, walking backwards through the episode.
+With <span class="math inline">\(\lambda=0\)</span> only the first TD error survives, so GAE equals <code>td_ac</code>. With
+<span class="math inline">\(\lambda=1\)</span> the telescoping sum leaves</p>
+<div class="math block">
+\[A_t^{\mathrm{GAE}}=\sum_{k=0}^{T-t-1}\gamma^k R_{t+k+1}-V_\phi(S_t),
+\qquad (11)\]
+</div>
+<p>the Monte Carlo advantage. Intermediate values interpolate between the low
+variance of the one-step estimate and the low bias of the Monte Carlo estimate.
+The parameter <span class="math inline">\(\lambda\)</span> is not a property of the environment; it is a choice
+about how much to trust the critic.</p>
+<h3 id="the-critic-update">The critic update <a class="header-anchor" href="#the-critic-update">#</a></h3>
+<p>For a tabular critic <span class="math inline">\(V(s)=w_s\)</span>, the semi-gradient update is</p>
+<div class="math block">
+\[w_s\leftarrow w_s+\alpha_c A_t,
+\qquad (12)\]
+</div>
+<p>because <span class="math inline">\(\partial V(s)/\partial w_s=1\)</span> and the regression target is
+<span class="math inline">\(A_t+V(s)\)</span>. For one-step TD this is <span class="math inline">\(w_s\leftarrow w_s+\alpha_c\delta_t\)</span>. For
+n-step and GAE, <span class="math inline">\(A_t\)</span> is the target minus the current value, so the same line of
+code trains the critic in all variants. The update is a semi-gradient because
+the target contains <span class="math inline">\(V\)</span> at another state, which is treated as constant.</p>
+<h3 id="a2c-and-a3c">A2C and A3C <a class="header-anchor" href="#a2c-and-a3c">#</a></h3>
+<p>A2C collects a rollout from each of <span class="math inline">\(W\)</span> workers, computes a gradient <span class="math inline">\(g_w\)</span> from
+each, and applies the average:</p>
+<div class="math block">
+\[\theta\leftarrow\theta+\alpha_a\frac{1}{W}\sum_{w=1}^{W}g_w.
+\qquad (13)\]
+</div>
+<p>Every worker starts from the same parameters, so the average is a lower-variance
+estimate of the same gradient. A3C lets each worker apply its own gradient to
+the shared parameters:</p>
+<div class="math block">
+\[\theta\leftarrow\theta+\alpha_a g_w
+\qquad\text{for each }w.
+\qquad (14)\]
+</div>
+<p>The workers read the parameters at different times, so their gradients are
+stale by an amount that depends on the race. The demo serialises the workers in
+a fixed order to keep the run deterministic: all workers read the same snapshot,
+then their gradients are applied one after another. That preserves the
+per-worker update structure and the staleness of the local copies, but it does
+not reproduce the wall-clock races of a threaded implementation.</p>
+<h3 id="exact-evaluation">Exact evaluation <a class="header-anchor" href="#exact-evaluation">#</a></h3>
+<p>The demo checks the critic and the policy with the same linear system used in
+the REINFORCE atom:</p>
+<div class="math block">
+\[V^{\pi}=(I-\gamma P^{\pi})^{-1}r^{\pi},
+\qquad (15)\]
+</div>
+<p>restricted to the non-terminal states. <span class="math inline">\(P^{\pi}\)</span> averages the transition
+matrix over the policy's actions and <span class="math inline">\(r^{\pi}\)</span> averages the rewards. The solve
+is exact, so the reported critic and policy errors contain no sampling noise.</p>
+<h2 id="code-walkthrough">Code walkthrough <a class="header-anchor" href="#code-walkthrough">#</a></h2>
+<p>The file has the fork, the advantage estimators, the actor-critic loop and the
+demo. The actor is a table of logits and the critic is a table of values, so the
+whole model has eight policy parameters and four value parameters.</p>
+<h3 id="advantage-estimation">Advantage estimation <a class="header-anchor" href="#advantage-estimation">#</a></h3>
+<p><code>_advantages</code> handles the three estimators in one place. The TD branch is a
+single line; the GAE branch walks backwards and accumulates the discounted TD
+errors; the n-step branch sums rewards until the horizon or a terminal state.</p>
+<pre class="highlight"><code>    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"td"</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">rewards</span> <span class="o">+</span> <span class="n">gamma</span> <span class="o">*</span> <span class="n">next_values</span> <span class="o">-</span> <span class="n">values</span>
+    <span class="k">if</span> <span class="n">kind</span> <span class="o">==</span> <span class="s2">"gae"</span><span class="p">:</span>
+        <span class="n">deltas</span> <span class="o">=</span> <span class="n">rewards</span> <span class="o">+</span> <span class="n">gamma</span> <span class="o">*</span> <span class="n">next_values</span> <span class="o">-</span> <span class="n">values</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">deltas</span><span class="p">)</span>
+        <span class="n">running</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">deltas</span><span class="p">)</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">):</span>
+            <span class="n">running</span> <span class="o">=</span> <span class="n">deltas</span><span class="p">[</span><span class="n">index</span><span class="p">]</span> <span class="o">+</span> <span class="n">gamma</span> <span class="o">*</span> <span class="n">lam</span> <span class="o">*</span> <span class="n">running</span>
+            <span class="n">out</span><span class="p">[</span><span class="n">index</span><span class="p">]</span> <span class="o">=</span> <span class="n">running</span>
+        <span class="k">return</span> <span class="n">out</span>
+</code></pre>
+<p><code>next_values</code> is already zeroed at terminal transitions, so the TD error at the
+last step is <span class="math inline">\(R_T-V(S_T)\)</span>, not <span class="math inline">\(R_T+\gamma V(S_{T+1})\)</span>. The GAE recursion starts
+from zero at the end of each episode because <code>_rollout</code> calls the function once
+per episode. Without that reset, the trace would leak across episode boundaries
+and the advantage of the first state would include rewards from the previous
+episode.</p>
+<p>The n-step branch has to know whether the horizon ended because the episode
+ended. If it did, the last reward is terminal and there is no bootstrap. If it
+did not, the reward sum is followed by the critic's value of the state after the
+last included transition.</p>
+<pre class="highlight"><code>    <span class="n">out</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">rewards</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">start</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">rewards</span><span class="p">)):</span>
+        <span class="n">total</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="n">power</span> <span class="o">=</span> <span class="mf">1.0</span>
+        <span class="n">end</span> <span class="o">=</span> <span class="n">start</span>
+        <span class="n">terminal</span> <span class="o">=</span> <span class="kc">False</span>
+        <span class="k">for</span> <span class="n">offset</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_step</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">start</span> <span class="o">+</span> <span class="n">offset</span> <span class="o">&gt;=</span> <span class="nb">len</span><span class="p">(</span><span class="n">rewards</span><span class="p">):</span>
+                <span class="k">break</span>
+            <span class="n">total</span> <span class="o">+=</span> <span class="n">power</span> <span class="o">*</span> <span class="n">rewards</span><span class="p">[</span><span class="n">start</span> <span class="o">+</span> <span class="n">offset</span><span class="p">]</span>
+            <span class="n">power</span> <span class="o">*=</span> <span class="n">gamma</span>
+            <span class="n">end</span> <span class="o">=</span> <span class="n">start</span> <span class="o">+</span> <span class="n">offset</span>
+            <span class="k">if</span> <span class="n">dones</span><span class="p">[</span><span class="n">start</span> <span class="o">+</span> <span class="n">offset</span><span class="p">]:</span>
+                <span class="n">terminal</span> <span class="o">=</span> <span class="kc">True</span>
+                <span class="k">break</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">terminal</span><span class="p">:</span>
+            <span class="n">total</span> <span class="o">+=</span> <span class="n">power</span> <span class="o">*</span> <span class="n">next_values</span><span class="p">[</span><span class="n">end</span><span class="p">]</span>
+        <span class="n">out</span><span class="p">[</span><span class="n">start</span><span class="p">]</span> <span class="o">=</span> <span class="n">total</span> <span class="o">-</span> <span class="n">values</span><span class="p">[</span><span class="n">start</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">out</span>
+</code></pre>
+<p>The <code>terminal</code> flag is what distinguishes a completed episode from a truncated
+one. A truncated episode has no terminal reward, so it must bootstrap from the
+last next state; a completed episode must not. Confusing the two is a common
+source of silent bias.</p>
+<h3 id="the-rollout">The rollout <a class="header-anchor" href="#the-rollout">#</a></h3>
+<p><code>_rollout</code> samples one episode at a time, stores the five arrays, computes the
+values and next values from the current critic, and calls <code>_advantages</code>.</p>
+<pre class="highlight"><code>            <span class="n">values</span> <span class="o">=</span> <span class="n">w</span><span class="p">[</span><span class="n">state_array</span><span class="p">]</span>
+            <span class="n">next_values</span> <span class="o">=</span> <span class="n">w</span><span class="p">[</span><span class="n">next_array</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="o">~</span><span class="n">done_array</span><span class="p">)</span>
+            <span class="n">advantages</span> <span class="o">=</span> <span class="n">_advantages</span><span class="p">(</span>
+                <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">rewards</span><span class="p">),</span>
+                <span class="n">values</span><span class="p">,</span>
+                <span class="n">next_values</span><span class="p">,</span>
+                <span class="n">done_array</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">gamma</span><span class="p">,</span>
+                <span class="n">kind</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">kind</span><span class="p">,</span>
+                <span class="n">n_step</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">n_step</span><span class="p">,</span>
+                <span class="n">lam</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">lam</span><span class="p">,</span>
+            <span class="p">)</span>
+</code></pre>
+<p>The multiplication by <code>(~done_array)</code> is the terminal mask. It is the only place
+where the terminal flag enters the value estimate, and it is applied before the
+advantage calculation so every estimator sees the same zeroed next values.</p>
+<h3 id="the-gradients">The gradients <a class="header-anchor" href="#the-gradients">#</a></h3>
+<p>The actor gradient is the score times the advantage. The critic gradient is the
+advantage itself, because the value is tabular and its derivative with respect
+to its own weight is one.</p>
+<pre class="highlight"><code>    <span class="n">probs</span> <span class="o">=</span> <span class="n">_softmax</span><span class="p">(</span><span class="n">theta</span><span class="p">[</span><span class="n">states</span><span class="p">])</span>
+    <span class="n">target</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">probs</span><span class="p">)</span>
+    <span class="n">target</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">states</span><span class="p">)),</span> <span class="n">actions</span><span class="p">]</span> <span class="o">=</span> <span class="mf">1.0</span>
+    <span class="n">actor</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">theta</span><span class="p">)</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">add</span><span class="o">.</span><span class="n">at</span><span class="p">(</span>
+        <span class="n">actor</span><span class="p">,</span>
+        <span class="n">states</span><span class="p">,</span>
+        <span class="n">advantages</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="n">target</span> <span class="o">-</span> <span class="n">probs</span><span class="p">)</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">states</span><span class="p">),</span>
+    <span class="p">)</span>
+    <span class="n">critic</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n_states</span><span class="p">)</span>
+    <span class="n">np</span><span class="o">.</span><span class="n">add</span><span class="o">.</span><span class="n">at</span><span class="p">(</span><span class="n">critic</span><span class="p">,</span> <span class="n">states</span><span class="p">,</span> <span class="n">advantages</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">states</span><span class="p">))</span>
+    <span class="k">return</span> <span class="n">actor</span><span class="p">,</span> <span class="n">critic</span>
+</code></pre>
+<p>Both gradients are averaged over the number of transitions, so a long episode
+does not dominate a short one. The actor gradient has the same one-hot-minus-
+probability form as REINFORCE; the only change is the scalar in front.</p>
+<h3 id="the-worker-branch">The worker branch <a class="header-anchor" href="#the-worker-branch">#</a></h3>
+<p>A2C and A3C share the rollout code. The difference is how the per-worker
+gradients are combined.</p>
+<pre class="highlight"><code>                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"a2c"</span><span class="p">:</span>
+                    <span class="n">actor</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">item</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">gradients</span><span class="p">)</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">gradients</span><span class="p">)</span>
+                    <span class="n">critic</span> <span class="o">=</span> <span class="nb">sum</span><span class="p">(</span><span class="n">item</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">gradients</span><span class="p">)</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">gradients</span><span class="p">)</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">_apply</span><span class="p">(</span><span class="n">theta</span><span class="p">,</span> <span class="n">w</span><span class="p">,</span> <span class="n">actor</span><span class="p">,</span> <span class="n">critic</span><span class="p">)</span>
+                <span class="k">else</span><span class="p">:</span>
+                    <span class="k">for</span> <span class="n">actor</span><span class="p">,</span> <span class="n">critic</span> <span class="ow">in</span> <span class="n">gradients</span><span class="p">:</span>
+                        <span class="bp">self</span><span class="o">.</span><span class="n">_apply</span><span class="p">(</span><span class="n">theta</span><span class="p">,</span> <span class="n">w</span><span class="p">,</span> <span class="n">actor</span><span class="p">,</span> <span class="n">critic</span><span class="p">)</span>
+</code></pre>
+<p>A2C averages and applies once. A3C applies each worker's gradient in turn, so
+later workers in the list effectively see a slightly different global parameter
+vector than earlier ones. The local snapshots were taken before any worker ran,
+so every gradient is computed at the same stale parameters; the staleness is in
+the application order, not in the rollout.</p>
+<p><code>_apply</code> is deliberately small: it is the only place that touches the global
+parameters, and it counts the update.</p>
+<pre class="highlight"><code>    <span class="k">def</span><span class="w"> </span><span class="nf">_apply</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">theta</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+        <span class="n">w</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+        <span class="n">actor</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+        <span class="n">critic</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">theta</span> <span class="o">+=</span> <span class="bp">self</span><span class="o">.</span><span class="n">actor_lr</span> <span class="o">*</span> <span class="n">actor</span>
+        <span class="n">w</span> <span class="o">+=</span> <span class="bp">self</span><span class="o">.</span><span class="n">critic_lr</span> <span class="o">*</span> <span class="n">critic</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">updates_</span> <span class="o">+=</span> <span class="mi">1</span>
+</code></pre>
+<p>The two learning rates are separate. A critic that learns too slowly gives a
+biased advantage; an actor that learns too fast chases the critic's noise. The
+demo uses the same value for both because the problem is small.</p>
+<h3 id="exact-evaluation-1">Exact evaluation <a class="header-anchor" href="#exact-evaluation-1">#</a></h3>
+<p>The critic and policy checks use the linear solve from the previous atom. The
+transition matrix is built by averaging the environment's transitions over the
+policy's action probabilities.</p>
+<pre class="highlight"><code>    <span class="k">for</span> <span class="n">position</span><span class="p">,</span> <span class="n">state</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">states</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">action</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">env</span><span class="o">.</span><span class="n">n_actions</span><span class="p">):</span>
+            <span class="n">next_state</span><span class="p">,</span> <span class="n">reward</span><span class="p">,</span> <span class="n">done</span> <span class="o">=</span> <span class="n">env</span><span class="o">.</span><span class="n">transition</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">action</span><span class="p">)</span>
+            <span class="n">rewards</span><span class="p">[</span><span class="n">position</span><span class="p">]</span> <span class="o">+=</span> <span class="n">probs</span><span class="p">[</span><span class="n">state</span><span class="p">,</span> <span class="n">action</span><span class="p">]</span> <span class="o">*</span> <span class="n">reward</span>
+            <span class="k">if</span> <span class="ow">not</span> <span class="n">done</span><span class="p">:</span>
+                <span class="n">transitions</span><span class="p">[</span><span class="n">position</span><span class="p">,</span> <span class="n">index</span><span class="p">[</span><span class="n">next_state</span><span class="p">]]</span> <span class="o">+=</span> <span class="n">probs</span><span class="p">[</span><span class="n">state</span><span class="p">,</span> <span class="n">action</span><span class="p">]</span>
+    <span class="n">system</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">states</span><span class="p">))</span> <span class="o">-</span> <span class="n">gamma</span> <span class="o">*</span> <span class="n">transitions</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">system</span><span class="p">,</span> <span class="n">rewards</span><span class="p">)</span>
+</code></pre>
+<p>The <code>if not done</code> guard is the same terminal mask as in the rollout. A terminal
+transition contributes its reward to <span class="math inline">\(r^\pi\)</span> but no row to <span class="math inline">\(P^\pi\)</span>, because the
+value after termination is zero.</p>
+<h2 id="complexity">Complexity <a class="header-anchor" href="#complexity">#</a></h2>
+<p>Let <span class="math inline">\(n\)</span> be the number of states, <span class="math inline">\(m\)</span> the number of actions, <span class="math inline">\(E\)</span> the number of
+episodes per update, <span class="math inline">\(H\)</span> the episode cap and <span class="math inline">\(W\)</span> the number of workers.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Operation</th>
+<th style="text-align:left">Time</th>
+<th style="text-align:left">Memory</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">One episode</td>
+<td style="text-align:left"><span class="math inline">\(O(Hm)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(H)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">Advantage estimation</td>
+<td style="text-align:left"><span class="math inline">\(O(H)\)</span> per episode</td>
+<td style="text-align:left"><span class="math inline">\(O(H)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">One update, single worker</td>
+<td style="text-align:left"><span class="math inline">\(O(EHm)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(EH)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">A2C update</td>
+<td style="text-align:left"><span class="math inline">\(O(WEHm)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(WEH)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">A3C update</td>
+<td style="text-align:left"><span class="math inline">\(O(WEHm)\)</span> and <span class="math inline">\(W\)</span> applications</td>
+<td style="text-align:left"><span class="math inline">\(O(WEH)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">Exact evaluation</td>
+<td style="text-align:left"><span class="math inline">\(O(n^3)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(n^2)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">Parameters</td>
+<td style="text-align:left"><span class="math inline">\(O(nm+n)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(nm+n)\)</span></td>
+</tr>
+</tbody>
+</table>
+<p>The demo has <span class="math inline">\(n=4\)</span>, <span class="math inline">\(m=2\)</span>, <span class="math inline">\(E=8\)</span>, <span class="math inline">\(H=20\)</span> and <span class="math inline">\(W=4\)</span>. One iteration touches at
+most 160 transitions for a single-worker variant and 160 per worker for the
+parallel variants, although the episodes in this fork are usually one or two
+steps long. The actor has eight logits and the critic has four values. The exact
+evaluation solves a <span class="math inline">\(2\times2\)</span> system.</p>
+<p>The demo runs 300 iterations in about half a second. A3C performs 1,200
+gradient applications and A2C performs 300; the difference explains why A3C's
+policy is closer to the optimum at the same iteration count.</p>
+<h2 id="failure-modes">Failure modes <a class="header-anchor" href="#failure-modes">#</a></h2>
+<ol>
+<li>
+<p><strong>Critic bias becomes actor bias.</strong> The advantage is only as good as the
+critic. A critic that underestimates the goal makes the goal-seeking action
+look mediocre, and the actor learns a timid policy. The demo's one-step
+critic has the largest error (0.021) for exactly this reason: every update
+bootstraps from its own estimate.</p>
+</li>
+<li>
+<p><strong>Critic lag.</strong> The critic is trained on the policy's data, but the policy
+changes after every update. A critic that is too slow describes an old
+policy. A critic that is too fast overfits the noise in a few episodes. The
+balance is a learning-rate choice, not a property of the algorithm.</p>
+</li>
+<li>
+<p><strong>The deadly triad.</strong> Off-policy data, bootstrapping and function
+approximation can diverge together. The tabular critic in this atom cannot
+diverge in the same way, because each state's value is updated independently,
+but a linear or neural critic can. Target networks, small step sizes and
+replay are the usual stabilisers.</p>
+</li>
+<li>
+<p><strong>Terminal masking.</strong> If the next value at a terminal transition is not
+zeroed, the critic bootstraps from a state the agent has already left. The
+error is largest when the terminal reward is large, which is exactly the case
+the critic needs to learn. The demo applies the mask once, before every
+advantage estimator.</p>
+</li>
+<li>
+<p><strong>Truncation versus termination.</strong> A time-limit cap is not a terminal state.
+A truncated episode must bootstrap from its last state; a completed episode
+must not. Treating a time limit as terminal teaches the critic that the value
+of every state near the cap is zero. The demo distinguishes the two with the
+<code>dones</code> array.</p>
+</li>
+<li>
+<p><strong>Too much bootstrapping.</strong> A one-step advantage has low variance but high
+bias when the critic is wrong. A long n-step or <span class="math inline">\(\lambda=1\)</span> advantage has low
+bias but high variance. The right value depends on the critic's accuracy and
+the horizon. The demo's n-step and GAE critics are the most accurate, but
+their policy errors are not uniformly better than the one-step policy's.</p>
+</li>
+<li>
+<p><strong>A3C staleness and races.</strong> A3C's workers read and write shared parameters
+without locks. The resulting updates are not the gradient of any single
+objective, and the run is not reproducible. The demo serialises the workers,
+so it is reproducible but not a faithful timing model. True A3C needs
+per-worker environments and a shared optimiser with atomic or lock-protected
+updates.</p>
+</li>
+<li>
+<p><strong>A2C worker correlation.</strong> Synchronous workers share the same policy, so
+their episodes are not independent samples of the policy's behaviour. More
+workers reduce the variance of the average, but they do not remove the
+correlation introduced by the shared policy and the shared environment.</p>
+</li>
+<li>
+<p><strong>Advantage scale.</strong> The actor step is linear in the advantage. Rewards that
+are ten times larger produce advantages that are ten times larger and an
+effective step size that is ten times larger. Normalising the advantages or
+tuning the actor rate to the reward scale is necessary when the scale
+changes.</p>
+</li>
+<li>
+<p><strong>Policy collapse.</strong> Without an entropy bonus or a trust region, a softmax
+policy can become nearly deterministic before the critic has seen enough of
+the state space. The demo's short episodes and moderate learning rate keep
+the probabilities away from zero and one, but a longer run would need a
+safeguard.</p>
+</li>
+</ol>
+<h2 id="applications">Applications <a class="header-anchor" href="#applications">#</a></h2>
+<p>Actor-critic methods are the workhorse of deep reinforcement learning. A3C
+trained Atari games and continuous-control tasks on multi-core CPUs, and its
+synchronous cousin A2C became a standard baseline because it is simpler to
+reproduce. GAE is the advantage estimator inside PPO and TRPO, where it supplies
+the low-variance signal that makes clipped or trust-region updates stable.
+Maximum-entropy actor-critic methods such as SAC add an entropy term to the
+objective and are among the strongest off-policy algorithms for continuous
+control.</p>
+<p>Outside games, actor-critic appears in robotics, energy management, recommender
+systems and language-model fine-tuning. In RLHF the policy is a language model,
+the critic estimates the value of a partially generated response, and the
+advantage weights the log-probability of each token. The same structure appears
+at a much larger scale: the actor is a transformer, the critic is another
+transformer, and the bootstrapping target is a reward model's score.</p>
+<p>The tabular version in this atom is a testbed. It makes the advantage
+estimators, the terminal mask and the worker updates visible, and it keeps the
+exact values cheap enough to check every variant.</p>
+<h2 id="references">References <a class="header-anchor" href="#references">#</a></h2>
+<ul>
+<li>Barto, Sutton and Anderson (1983), <em>Neuronlike Adaptive Elements That Can
+Solve Difficult Learning Control Problems</em>. The original actor-critic
+architecture.</li>
+<li>Sutton (1984), <em>Temporal Credit Assignment in Reinforcement Learning</em>. The
+TD error as a learning signal.</li>
+<li>Konda and Tsitsiklis (2000), <em>Actor-Critic Algorithms</em>. The convergence
+analysis of the two-timescale update.</li>
+<li>Mnih, Badia, Mirza et al. (2016), <em>Asynchronous Methods for Deep
+Reinforcement Learning</em>. A3C and the shared-parameter worker design.</li>
+<li>Schulman, Moritz, Levine, Jordan and Abbeel (2016), <em>High-Dimensional
+Continuous Control Using Generalized Advantage Estimation</em>. GAE and the
+bias-variance trade-off.</li>
+<li>Wu, Mansimov, Liao and Grosse (2017), <em>Scalable Trust-Region Method for Deep
+Reinforcement Learning Using Kronecker-Factored Approximation</em>. A2C as a
+synchronous baseline.</li>
+<li>Dhariwal, Hesse, Klimov et al. (2017), <em>OpenAI Baselines</em>. The reference A2C
+implementation.</li>
+<li>Sutton and Barto (2018), <em>Reinforcement Learning: An Introduction</em>, chapter
+13. The textbook treatment of actor-critic and eligibility traces.</li>
+</ul>
+</div><nav class="pager" aria-label="Pagination"><a class="prev" href="reinforce.html"><small>Previous</small><span>REINFORCE</span></a><a class="next" href="../19-tabular/index.html"><small>Next</small><span>19 · Tabular frontier</span></a></nav></div><aside class="layout__rail" aria-label="Section"><div class="rail-inner"><p class="rail-title">18 · Reinforcement learning</p><ul class="rail-list"><li><a href="mdp.html"><span class="tick">✓</span><span>MDP solvers</span></a></li><li><a href="td_learning.html"><span class="tick">✓</span><span>Temporal-difference learning</span></a></li><li><a href="dqn.html"><span class="tick">✓</span><span>DQN</span></a></li><li><a href="reinforce.html"><span class="tick">✓</span><span>REINFORCE</span></a></li><li><a href="actor_critic.html" aria-current="page"><span class="tick">✓</span><span>Actor-critic</span></a></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>PPO</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>SAC</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Bandits</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>TRPO</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>DDPG</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>TD3</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Model-based RL</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>AlphaZero</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Imitation learning</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Reward modelling &amp; DPO</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Offline RL</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Exploration bonuses</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Multi-agent RL</span></span></li></ul><div class="rail-sub"><p class="rail-title">Chapters</p><ul class="rail-list"><li><a href="../17-recommender/index.html"><span class="jump">← 17 · Recommenders &amp; ranking</span></a></li><li><a href="../19-tabular/index.html"><span class="jump">19 · Tabular frontier&nbsp;→</span></a></li></ul></div><div class="rail-sub rail-toc"><p class="rail-title">On this page</p><ul class="rail-list"><li class="lvl2"><a href="#intuition">Intuition</a></li><li class="lvl2"><a href="#variants">Variants</a></li><li class="lvl2"><a href="#derivation">Derivation</a></li><li class="lvl3"><a href="#the-actor-critic-objective">The actor-critic objective</a></li><li class="lvl3"><a href="#the-critic-as-a-baseline">The critic as a baseline</a></li><li class="lvl3"><a href="#n-step-advantages">n-step advantages</a></li><li class="lvl3"><a href="#generalised-advantage-estimation">Generalised advantage estimation</a></li><li class="lvl3"><a href="#the-critic-update">The critic update</a></li><li class="lvl3"><a href="#a2c-and-a3c">A2C and A3C</a></li><li class="lvl3"><a href="#exact-evaluation">Exact evaluation</a></li><li class="lvl2"><a href="#code-walkthrough">Code walkthrough</a></li><li class="lvl3"><a href="#advantage-estimation">Advantage estimation</a></li><li class="lvl3"><a href="#the-rollout">The rollout</a></li><li class="lvl3"><a href="#the-gradients">The gradients</a></li><li class="lvl3"><a href="#the-worker-branch">The worker branch</a></li><li class="lvl3"><a href="#exact-evaluation-1">Exact evaluation</a></li><li class="lvl2"><a href="#complexity">Complexity</a></li><li class="lvl2"><a href="#failure-modes">Failure modes</a></li><li class="lvl2"><a href="#applications">Applications</a></li><li class="lvl2"><a href="#references">References</a></li></ul></div></div></aside></div>
+</main>
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <span>MLAtoms · MIT · built from Markdown</span>
+    <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/18-reinforcement-learning/actor_critic.md">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../index.html">Home</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js?v=c30b083d" defer></script>
+</body>
+</html>
