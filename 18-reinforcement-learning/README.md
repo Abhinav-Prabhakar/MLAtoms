@@ -5,7 +5,7 @@
 RL is the study of sequential decisions under delayed reward. This folder builds the Bellman machinery first, then the deep algorithms, then the alignment-flavoured ones (offline RL, reward models, DPO) that dominate current practice.
 
 <!-- catalog:begin -->
-**18 atoms · 87 variants · 7 implemented**
+**18 atoms · 87 variants · 8 implemented**
 
 | Atom | File | Tier | Variants | What it does |
 |:--|:--|:--:|--:|:--|
@@ -16,7 +16,7 @@ RL is the study of sequential decisions under delayed reward. This folder builds
 | ✓ Actor-critic | [`actor_critic.py`](actor_critic.py) | 1 | 5 | A2C and generalised advantage estimation. |
 | ✓ PPO | [`ppo.py`](ppo.py) | 1 | 5 | Clipped surrogate objective and the trust-region intuition. |
 | ✓ SAC | [`sac.py`](sac.py) | 1 | 4 | Maximum-entropy RL with automatic temperature tuning. |
-| · Bandits | [`bandits.py`](bandits.py) | 1 | 7 | Exploration versus exploitation, from UCB to LinUCB. |
+| ✓ Bandits | [`bandits.py`](bandits.py) | 1 | 7 | Exploration versus exploitation, from UCB to LinUCB. |
 | · TRPO | [`trpo.py`](trpo.py) | 2 | 3 | Natural gradient, conjugate gradient and line search. |
 | · DDPG | [`ddpg.py`](ddpg.py) | 2 | 3 | Deterministic policy gradients with target smoothing. |
 | · TD3 | [`td3.py`](td3.py) | 2 | 4 | Twin critics and delayed policy updates. |
