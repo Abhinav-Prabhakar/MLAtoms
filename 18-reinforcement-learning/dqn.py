@@ -285,6 +285,10 @@ class DQN:
         self.buffer_size = _positive_int(buffer_size, "buffer_size")
         self.warmup = _positive_int(warmup, "warmup")
         self.steps = _positive_int(steps, "steps")
+        if self.warmup > self.steps:
+            raise ValueError("warmup must not exceed steps")
+        if self.warmup > self.buffer_size:
+            raise ValueError("warmup must not exceed buffer_size")
         self.target_sync = _positive_int(target_sync, "target_sync")
         self.epsilon = _probability(epsilon, "epsilon")
         n_step = _positive_int(n_step, "n_step")
@@ -522,7 +526,7 @@ class DQN:
         self._pending.clear()
         self.updates_ = 0
         self.transitions_ = 0
-        self.episodes_ = 1
+        self.episodes_ = 0
         state = int(env.reset())
         for step in range(self.steps):
             action = self._behaviour(state, rng)
@@ -717,6 +721,8 @@ def main() -> None:
         lambda: DQN(batch_size=0),
         lambda: DQN(buffer_size=0),
         lambda: DQN(warmup=0),
+        lambda: DQN(warmup=9000),
+        lambda: DQN(warmup=3000, buffer_size=2000, steps=6000),
         lambda: DQN(steps=0),
         lambda: DQN(target_sync=0),
         lambda: DQN(epsilon=1.5),

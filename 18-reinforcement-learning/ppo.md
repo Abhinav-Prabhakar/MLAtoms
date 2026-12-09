@@ -599,7 +599,8 @@ The demo has $n=4$, $m=2$, $E=8$, $H=20$ and $K=4$ on the fork, so an iteration
 touches at most 160 transitions and an epoch is a handful of vector operations.
 The fork episodes are usually one or two steps long, so the realised batch is
 much smaller than the cap. The cue-delay task uses $n=2$, $E=16$ and $H=2$; its
-recurrent table has 8 rows. The bandit uses $n=1$, $E=64$ and $H=1$; its cost
+recurrent table has 4 rows (8 entries). The bandit uses $n=1$, $E=64$ and
+$H=1$; its cost
 critic has one weight.
 
 The whole demo runs in about a second. The dominant cost is the 300 bandit

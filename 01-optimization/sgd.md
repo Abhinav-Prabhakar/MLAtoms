@@ -83,8 +83,13 @@ The class stores `params`, one velocity buffer per parameter, and a variant name
 every variant is the same loop with a few flags switched on in `__init__`:
 
 ```python
+        self.params = params
+        self.lr = lr
+        self.variant = variant
         self.momentum = 0.0 if variant == "vanilla" else momentum
-        ...
+        self.dampening = dampening
+        self.weight_decay = weight_decay
+        self.clip_norm = clip_norm
         self.nesterov = nesterov or variant in ("nesterov", "nesterov_restart")
 ```
 
@@ -133,6 +138,7 @@ The per-parameter body is five lines and the order matters:
             if self.momentum:
                 v *= self.momentum
                 v += (1.0 - self.dampening) * g
+                # Nesterov evaluates the gradient one momentum step ahead.
                 g = v.copy() if (not self.nesterov or restart) else g + self.momentum * v
             p -= self.lr * g
 
