@@ -51,6 +51,18 @@ def _fraction(value, name: str) -> float:
     return number
 
 
+def _unit_interval(value, name: str) -> float:
+    if isinstance(value, bool):
+        raise ValueError(f"{name} must be a number")
+    try:
+        number = float(value)
+    except (TypeError, ValueError) as error:
+        raise ValueError(f"{name} must be a number") from error
+    if not np.isfinite(number) or number < 0.0 or number > 1.0:
+        raise ValueError(f"{name} must lie in [0, 1]")
+    return number
+
+
 def _discount(value) -> float:
     if isinstance(value, bool):
         raise ValueError("gamma must be a number")
@@ -90,12 +102,17 @@ def _gae(
     gamma: float,
     lam: float,
 ) -> np.ndarray:
-    """Return generalised advantage estimates for one episode."""
+    """Return generalised advantage estimates for one episode.
+
+    The trace is reset at terminal transitions, so a mid-array `done` works
+    as well as the usual per-episode call.
+    """
     deltas = rewards + gamma * next_values - values
     out = np.zeros_like(deltas)
     running = 0.0
     for index in range(len(deltas) - 1, -1, -1):
-        running = deltas[index] + gamma * lam * running
+        carry = 0.0 if dones[index] else 1.0
+        running = deltas[index] + gamma * lam * carry * running
         out[index] = running
     return out
 
@@ -335,7 +352,7 @@ class PPO:
             raise ValueError(f"variant must be one of {VARIANTS}, got {variant!r}")
         self.variant = variant
         self.gamma = _discount(gamma)
-        self.lam = _fraction(lam, "lam")
+        self.lam = _unit_interval(lam, "lam")
         self.lr = _positive_float(lr, "lr")
         if variant in ("kl_penalty", "adaptive_kl"):
             self.clip = None
@@ -796,6 +813,12 @@ def main() -> None:
     )
     assert np.allclose(gae_zero, td)
     assert np.allclose(gae_one, mc)
+    assert PPO(lam=0.0).lam == 0.0 and PPO(lam=1.0).lam == 1.0
+    split = _gae(
+        np.ones(3), np.zeros(3), np.zeros(3),
+        np.array([False, True, False]), gamma, 1.0,
+    )
+    assert np.allclose(split, [1.0 + gamma, 1.0, 1.0])
 
     old = np.array([[0.5, 0.5]])
     old_log = np.array([np.log(0.5)])
@@ -845,7 +868,6 @@ def main() -> None:
     bad_calls = [
         lambda: PPO(variant="ppo"),
         lambda: PPO(gamma=1.0),
-        lambda: PPO(lam=1.0),
         lambda: PPO(lr=0.0),
         lambda: PPO(clip=0.0),
         lambda: PPO(clip=1.0),

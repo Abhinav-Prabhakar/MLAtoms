@@ -47,6 +47,24 @@ class SGD:
     ) -> None:
         if variant not in VARIANTS:
             raise ValueError(f"unknown variant {variant!r}")
+        if not params:
+            raise ValueError("params must be a non-empty sequence")
+        lr = float(lr)
+        momentum = float(momentum)
+        dampening = float(dampening)
+        weight_decay = float(weight_decay)
+        if not np.isfinite(lr) or lr <= 0.0:
+            raise ValueError("lr must be positive")
+        if not 0.0 <= momentum < 1.0:
+            raise ValueError("momentum must lie in [0, 1)")
+        if not 0.0 <= dampening < 1.0:
+            raise ValueError("dampening must lie in [0, 1)")
+        if not np.isfinite(weight_decay) or weight_decay < 0.0:
+            raise ValueError("weight_decay must be non-negative")
+        if clip_norm is not None:
+            clip_norm = float(clip_norm)
+            if not np.isfinite(clip_norm) or clip_norm <= 0.0:
+                raise ValueError("clip_norm must be positive when set")
         self.params = params
         self.lr = lr
         self.variant = variant
@@ -74,7 +92,11 @@ class SGD:
     # -- the update -------------------------------------------------------- #
     def step(self, grads: list[np.ndarray], loss: float | None = None) -> None:
         self.t += 1
-        grads = self._clip([np.asarray(g, dtype=float) for g in grads])
+        converted = [np.asarray(g, dtype=float) for g in grads]
+        for param, grad in zip(self.params, converted, strict=True):
+            if grad.shape != param.shape:
+                raise ValueError("gradient shapes must match parameter shapes")
+        grads = self._clip(converted)
 
         restart = False
         if self.variant == "nesterov_restart" and loss is not None:
@@ -184,6 +206,30 @@ def main() -> None:
     plain, restarted = run(False), run(True)
     assert np.isfinite(plain) and restarted < 0.1 * plain, (plain, restarted)
     print(f"restart: loss {restarted:.3e} vs plain nesterov {plain:.3e}")
+    # 7. Invalid hyperparameters and shapes are refused, not silently applied.
+    refused = 0
+    bad_calls = [
+        lambda: SGD([np.array([1.0])], lr=0.0),
+        lambda: SGD([np.array([1.0])], lr=-0.1),
+        lambda: SGD([np.array([1.0])], momentum=1.0),
+        lambda: SGD([np.array([1.0])], dampening=1.0),
+        lambda: SGD([np.array([1.0])], weight_decay=-0.1),
+        lambda: SGD([np.array([1.0])], clip_norm=0.0),
+        lambda: SGD([np.array([1.0])], clip_norm=-1.0),
+        lambda: SGD([], lr=0.1),
+    ]
+    for call in bad_calls:
+        try:
+            call()
+        except ValueError:
+            refused += 1
+    probe = SGD([np.array([1.0, 2.0])], lr=0.1)
+    try:
+        probe.step([np.array([1.0])])
+    except ValueError:
+        refused += 1
+    assert refused == len(bad_calls) + 1, refused
+    print(f"validation: {refused} malformed calls refused")
     print("sgd demo passed")
 
 

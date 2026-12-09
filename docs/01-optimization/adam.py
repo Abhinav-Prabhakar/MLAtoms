@@ -38,6 +38,20 @@ class Adam:
     ) -> None:
         if variant not in VARIANTS:
             raise ValueError(f"unknown variant {variant!r}")
+        if not params:
+            raise ValueError("params must be a non-empty sequence")
+        lr = float(lr)
+        eps = float(eps)
+        weight_decay = float(weight_decay)
+        betas = tuple(float(b) for b in betas)
+        if not np.isfinite(lr) or lr <= 0.0:
+            raise ValueError("lr must be positive")
+        if len(betas) not in (2, 3) or any(not 0.0 <= b < 1.0 for b in betas):
+            raise ValueError("betas must be two or three values in [0, 1)")
+        if not np.isfinite(eps) or eps <= 0.0:
+            raise ValueError("eps must be positive")
+        if not np.isfinite(weight_decay) or weight_decay < 0.0:
+            raise ValueError("weight_decay must be non-negative")
         self.params = params
         self.lr = lr
         self.variant = variant
@@ -66,6 +80,9 @@ class Adam:
         self.t += 1
         t = self.t
         grads = [np.asarray(g, dtype=float) for g in grads]
+        for param, grad in zip(self.params, grads, strict=True):
+            if grad.shape != param.shape:
+                raise ValueError("gradient shapes must match parameter shapes")
 
         for i, (p, g) in enumerate(zip(self.params, grads, strict=True)):
             if self.variant == "adamw" and self.wd:
@@ -224,6 +241,30 @@ def main() -> None:
         opt.step([np.array([1.0])])          # d = 0 from here on
     assert np.allclose(opt.n[0][0], n1 * (1.0 - opt.b3) ** 3, rtol=1e-9)
     print(f"adan: constant gradient -> difference statistic decays {n1:.2e} -> {opt.n[0][0]:.2e}")
+    # 9. Invalid hyperparameters and shapes are refused, not silently applied.
+    refused = 0
+    bad_calls = [
+        lambda: Adam([np.array([1.0])], lr=0.0),
+        lambda: Adam([np.array([1.0])], lr=-0.1),
+        lambda: Adam([np.array([1.0])], eps=0.0),
+        lambda: Adam([np.array([1.0])], eps=-1.0),
+        lambda: Adam([np.array([1.0])], betas=(0.9,)),
+        lambda: Adam([np.array([1.0])], betas=(0.9, 1.0)),
+        lambda: Adam([np.array([1.0])], weight_decay=-1.0),
+        lambda: Adam([], lr=0.1),
+    ]
+    for call in bad_calls:
+        try:
+            call()
+        except ValueError:
+            refused += 1
+    probe = Adam([np.array([1.0, 2.0])], lr=0.1)
+    try:
+        probe.step([np.array([1.0])])
+    except ValueError:
+        refused += 1
+    assert refused == len(bad_calls) + 1, refused
+    print(f"validation: {refused} malformed calls refused")
     print("adam demo passed")
 
 
