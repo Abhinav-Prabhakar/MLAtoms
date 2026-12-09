@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TRPO · MLAtoms</title>
+<meta name="description" content="Natural gradient, conjugate gradient and line search. TRPO makes the trust region literal. Where PPO clips a surrogate or subtracts a KL penalty, TRPO…">
+<meta name="author" content="Abhinav Prabhakar">
+<meta name="generator" content="tools/site.py">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0e10" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://abhinav-prabhakar.github.io/MLAtoms/18-reinforcement-learning/trpo.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="sitemap" href="../sitemap.xml" type="application/xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MLAtoms">
+<meta property="og:title" content="TRPO">
+<meta property="og:description" content="Natural gradient, conjugate gradient and line search. TRPO makes the trust region literal. Where PPO clips a surrogate or subtracts a KL penalty, TRPO…">
+<meta property="og:url" content="https://abhinav-prabhakar.github.io/MLAtoms/18-reinforcement-learning/trpo.html">
+<meta property="og:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MLAtoms — the periodic table of machine learning">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="TRPO">
+<meta name="twitter:description" content="Natural gradient, conjugate gradient and line search. TRPO makes the trust region literal. Where PPO clips a surrogate or subtracts a KL penalty, TRPO…">
+<meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta name="twitter:image:alt" content="The MLAtoms wordmark and tagline">
+<script type="application/ld+json">{"@type": "TechArticle", "headline": "TRPO", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/18-reinforcement-learning/trpo.html", "description": "Natural gradient, conjugate gradient and line search. TRPO makes the trust region literal. Where PPO clips a surrogate or subtracts a KL penalty, TRPO\u2026", "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
+<link rel="stylesheet" href="../assets/style.css?v=c30b083d">
+<script>
+  try {
+    var t = localStorage.getItem("mlatoms-theme");
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+<script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]],displayMath:[["\\[","\\]"]] ,tags:"none",processEscapes:true},options:{skipHtmlTags:["script","noscript","style","textarea","pre","code"]},svg:{fontCache:"global"}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+</head>
+<body data-root="../">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="../index.html">
+      <img src="../assets/favicon.svg" alt="" width="22" height="22">
+      <span>MLAtoms</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html#contents" aria-current="page">Chapters</a><a href="../docs/index.html">Docs</a><a href="https://github.com/Abhinav-Prabhakar/MLAtoms">GitHub</a></nav>
+    <button class="icon-btn" type="button" data-search-open aria-label="Search">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg></span>
+      <span class="icon-btn__label">Search</span>
+      <kbd class="search-key">/</kbd>
+    </button>
+    <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg></span>
+    </button>
+  </div>
+</header>
+<dialog class="search" aria-label="Search MLAtoms">
+  <form class="search__form" method="dialog" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>
+    <input type="search" name="q" placeholder="Search atoms, variants, chapters…" autocomplete="off" spellcheck="false" aria-label="Search query">
+    <kbd class="search-key">esc</kbd>
+  </form>
+  <ul class="search__results"></ul>
+  <p class="search__status search__hint">Type to search atoms, variants, chapters and docs.</p>
+</dialog>
+<main id="main" class="shell">
+<div class="layout"><div><div class="prose"><p class="page-meta"><a href="index.html">18 · Reinforcement learning</a><span class="page-meta__sep">/</span><span class="pill pill--t2">tier 2</span><span class="page-meta__sep">/</span><span>3 variants</span><span class="page-meta__sep">/</span><a href="trpo.py.html">source</a></p><h1>TRPO — natural gradients, conjugate gradients and the KL line search</h1>
+<p>TRPO makes the trust region literal. Where PPO clips a surrogate or subtracts a
+KL penalty, TRPO maximises the same surrogate subject to the mean KL divergence
+from the old policy staying below a radius <span class="math inline">\(\delta\)</span>. The constraint is
+quadratic in the parameters to second order, and the resulting step is the
+natural gradient: the ordinary policy gradient preconditioned by the inverse
+Fisher information matrix. Because the Fisher matrix is never formed in large
+problems, the products it needs are computed by conjugate gradients on
+Fisher-vector products obtained by automatic differentiation. A backtracking
+line search then checks the two things the quadratic model only approximates —
+that the surrogate actually improved and that the KL actually stayed inside the
+radius.</p>
+<p>This atom implements the full method on a tabular softmax policy over the
+four-state fork, plus two ablations: the natural step without the line search,
+and the line search applied to the plain policy gradient. After 80 iterations
+with <span class="math inline">\(\delta=0.02\)</span> all three variants choose the optimal action in both states.
+TRPO and the natural-gradient ablation saturate both states to probability
+1.000 and match the exact values (0.8800, 1.0000) to the printed precision;
+the line-search variant reaches 0.996 and 0.936, a policy error of 0.0214.
+Every accepted TRPO and line-search step respects the KL radius (maxima 0.0199
+and 0.0150), while the unchecked natural step reaches a mean KL of 0.1414 —
+seven times the radius — because the quadratic approximation underestimates
+the true divergence away from the centre. The demo also verifies the Fisher
+matrix's symmetry, positive semidefiniteness and logit-shift nullspace, a
+finite-difference check of the surrogate gradient, and conjugate gradients
+against a direct solve.</p>
+<h2 id="intuition">Intuition <a class="header-anchor" href="#intuition">#</a></h2>
+<h3 id="parameter-distance-is-the-wrong-metric">Parameter distance is the wrong metric <a class="header-anchor" href="#parameter-distance-is-the-wrong-metric">#</a></h3>
+<p>A step of fixed size in logit space changes the policy by very different
+amounts depending on where the policy currently sits. Near a uniform
+distribution a logit change of 0.1 barely moves the probabilities; near
+saturation the same change can halve or double a small probability. The
+surrogate is a local model fitted at the old policy, and its quality degrades
+with the distance the policy moves in distribution space, not in parameter
+space. Measuring the step by KL divergence — the quantity that controls both
+the true objective's change and the variance of the importance weights — is
+what makes the trust region meaningful across the whole run.</p>
+<h3 id="the-natural-gradient-is-steepest-in-distribution-space">The natural gradient is steepest in distribution space <a class="header-anchor" href="#the-natural-gradient-is-steepest-in-distribution-space">#</a></h3>
+<p>Steepest ascent depends on the metric. In Euclidean parameter space the
+steepest direction is the gradient. Under the Fisher-Rao metric, which measures
+distance between nearby distributions, the steepest direction is
+<span class="math inline">\(F^{-1}g\)</span>: the same gradient, preconditioned so that directions the policy is
+insensitive to are amplified and directions it is sensitive to are damped. The
+TRPO step is the natural gradient scaled to exactly fill the KL radius under
+the quadratic approximation <span class="math inline">\(\tfrac12 d^{\top}Fd\le\delta\)</span>. Two policies a
+natural step apart are, to second order, equally far apart in distribution
+space however the logits are parameterised — which is why the same
+<span class="math inline">\(\delta\)</span> works across problems of very different scales.</p>
+<h3 id="the-line-search-buys-back-the-guarantee">The line search buys back the guarantee <a class="header-anchor" href="#the-line-search-buys-back-the-guarantee">#</a></h3>
+<p>The quadratic model is exact only at the centre. TRPO therefore treats its
+step as a proposal and verifies it: shrink by half until the surrogate on the
+batch is at least as good as at the old policy and the exact mean KL is within
+the radius. If no shrink succeeds, the parameters do not move. That check is
+what converts the method from a heuristic step-size rule into one with a
+monotonic-improvement argument (up to batch sampling error): accepted steps do
+not decrease the surrogate, and rejected steps are no-ops. The ablation in
+this atom shows the check matters — the unchecked natural step leaves the
+radius by a factor of seven on this small problem.</p>
+<h3 id="why-conjugate-gradients">Why conjugate gradients <a class="header-anchor" href="#why-conjugate-gradients">#</a></h3>
+<p>The Fisher matrix here has one entry per parameter-pair; for a neural policy
+that is millions of entries, but only its products with vectors are needed.
+Conjugate gradients solves <span class="math inline">\((F+\lambda I)d=g\)</span> using one Fisher-vector product
+per iteration, and Fisher-vector products for a policy are computable without
+forming <span class="math inline">\(F\)</span> (in this tabular implementation they are formed directly, because
+the parameter count is eight). The damping <span class="math inline">\(\lambda I\)</span> handles the nullspace:
+shifting all logits of a state by a constant changes nothing, so <span class="math inline">\(F\)</span> has a zero
+eigenvalue per state, and the damped system is the well-defined version of the
+natural-gradient equation.</p>
+<h2 id="variants">Variants <a class="header-anchor" href="#variants">#</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Variant</th>
+<th style="text-align:left">Direction</th>
+<th style="text-align:left">Step length</th>
+<th style="text-align:left">Check</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>trpo</code></td>
+<td style="text-align:left">natural gradient</td>
+<td style="text-align:left">scaled to <span class="math inline">\(\delta\)</span>, then backtracked</td>
+<td style="text-align:left">surrogate and KL</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>natural_pg</code></td>
+<td style="text-align:left">natural gradient</td>
+<td style="text-align:left">scaled to <span class="math inline">\(\delta\)</span></td>
+<td style="text-align:left">none</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>line_search</code></td>
+<td style="text-align:left">plain gradient</td>
+<td style="text-align:left">fixed start, then backtracked</td>
+<td style="text-align:left">surrogate and KL</td>
+</tr>
+</tbody>
+</table>
+<p>All three share the actor, the critic, the advantage estimator and the batch
+budget: 80 iterations, 8 episodes per iteration, <span class="math inline">\(\gamma=0.9\)</span>,
+<span class="math inline">\(\lambda=0.95\)</span>, <span class="math inline">\(\delta=0.02\)</span>, damping <span class="math inline">\(10^{-3}\)</span> and 20 conjugate-gradient
+iterations.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Variant</th>
+<th style="text-align:right"><span class="math inline">\(\pi(r\mid0)\)</span></th>
+<th style="text-align:right"><span class="math inline">\(\pi(l\mid1)\)</span></th>
+<th style="text-align:right">Critic</th>
+<th style="text-align:right">Policy</th>
+<th style="text-align:right">Accepted</th>
+<th style="text-align:right">Max KL</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>trpo</code></td>
+<td style="text-align:right">1.000</td>
+<td style="text-align:right">1.000</td>
+<td style="text-align:right">0.0000</td>
+<td style="text-align:right">0.0000</td>
+<td style="text-align:right">80/80</td>
+<td style="text-align:right">0.0199</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>natural_pg</code></td>
+<td style="text-align:right">1.000</td>
+<td style="text-align:right">1.000</td>
+<td style="text-align:right">0.0000</td>
+<td style="text-align:right">0.0000</td>
+<td style="text-align:right">80/80</td>
+<td style="text-align:right">0.1414</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>line_search</code></td>
+<td style="text-align:right">0.996</td>
+<td style="text-align:right">0.936</td>
+<td style="text-align:right">0.0382</td>
+<td style="text-align:right">0.0214</td>
+<td style="text-align:right">80/80</td>
+<td style="text-align:right">0.0150</td>
+</tr>
+</tbody>
+</table>
+<p>The three variants converge to the same policy on this problem, which is the
+point of the comparison: the differences are in the path and in the guarantees,
+not the endpoint. <code>natural_pg</code> gets there through steps that violate its own
+radius, <code>trpo</code> stays inside it, and the plain-gradient line search stays inside
+it more slowly because its direction is not preconditioned.</p>
+<h2 id="derivation">Derivation <a class="header-anchor" href="#derivation">#</a></h2>
+<h3 id="the-constrained-problem">The constrained problem <a class="header-anchor" href="#the-constrained-problem">#</a></h3>
+<p>Let <span class="math inline">\(L(\theta)\)</span> be the surrogate objective (the importance-weighted advantage
+mean, as in the PPO atom) and let <span class="math inline">\(\bar D_{\mathrm{KL}}(\theta_{\mathrm{old}},
+\theta)\)</span> be the mean KL divergence under the old policy's state distribution.
+TRPO solves</p>
+<div class="math block">
+\[\max_\theta\ L(\theta)
+\quad\text{subject to}\quad
+\bar D_{\mathrm{KL}}(\theta_{\mathrm{old}},\theta)\le\delta.
+\qquad (1)\]
+</div>
+<p>The theoretical justification is the performance-difference bound: the true
+objective differs from the surrogate by at most a constant times the maximum
+KL divergence, so a step that improves the surrogate while keeping the KL
+small improves the true objective up to that penalty.</p>
+<h3 id="linearisation-and-the-natural-step">Linearisation and the natural step <a class="header-anchor" href="#linearisation-and-the-natural-step">#</a></h3>
+<p>Expand both sides to first and second order around <span class="math inline">\(\theta_{\mathrm{old}}\)</span>.
+The KL divergence has zero first derivative at the centre (it is minimised
+there), and its Hessian is the Fisher information matrix</p>
+<div class="math block">
+\[\bar D_{\mathrm{KL}}\approx\tfrac12(\theta-\theta_{\mathrm{old}})^{\top}
+F(\theta-\theta_{\mathrm{old}}),
+\qquad
+F=\mathbb{E}_{\pi_{\mathrm{old}}}\left[\nabla_\theta\log\pi_\theta(a\mid s)\,
+\nabla_\theta\log\pi_\theta(a\mid s)^{\top}\right].
+\qquad (2)\]
+</div>
+<p>The linearised problem,
+<span class="math inline">\(\max_d\ g^{\top}d\)</span> subject to <span class="math inline">\(\tfrac12 d^{\top}Fd\le\delta\)</span> where
+<span class="math inline">\(g=\nabla L(\theta_{\mathrm{old}})\)</span>, has the closed-form solution</p>
+<div class="math block">
+\[d^\star=\sqrt{\frac{2\delta}{g^{\top}F^{-1}g}}\;F^{-1}g,
+\qquad
+\text{with damped solve }(F+\lambda I)d=g.
+\qquad (3)\]
+</div>
+<p>This is the natural-gradient direction scaled to fill the radius. The damping
+<span class="math inline">\(\lambda\)</span> replaces the exact inverse: <span class="math inline">\(F\)</span> is singular along the per-state
+logit-shift directions (adding a constant to every logit of a state leaves the
+softmax unchanged), and the damped system is also the standard Levenberg
+regularisation of the step.</p>
+<h3 id="the-score-and-the-gradient">The score and the gradient <a class="header-anchor" href="#the-score-and-the-gradient">#</a></h3>
+<p>For a tabular softmax with logits <span class="math inline">\(z(s)\)</span>, the score of a sampled action is</p>
+<div class="math block">
+\[\nabla_{z(s)}\log\pi(a\mid s)=e_a-\pi(\cdot\mid s),
+\qquad (4)\]
+</div>
+<p>placed in the block of parameters belonging to state <span class="math inline">\(s\)</span> and zero elsewhere.
+The surrogate gradient at the old parameters (ratio identically one) is the
+advantage-weighted mean of the scores,</p>
+<div class="math block">
+\[g=\frac{1}{N}\sum_{t=1}^{N}A_t\,\nabla_\theta\log\pi_\theta(a_t\mid s_t),
+\qquad (5)\]
+</div>
+<p>and the Fisher matrix is the unweighted second moment of the same scores,
+<span class="math inline">\(F=\frac1N\sum_t \nabla\log\pi_t\nabla\log\pi_t^{\top}\)</span>. Both are computed from
+one pass over the batch.</p>
+<h3 id="the-kl-of-a-tabular-step">The KL of a tabular step <a class="header-anchor" href="#the-kl-of-a-tabular-step">#</a></h3>
+<p>For a candidate <span class="math inline">\(\theta\)</span>, the exact mean KL used by the line search is</p>
+<div class="math block">
+\[\bar D_{\mathrm{KL}}=\frac{1}{N}\sum_{t=1}^{N}\sum_a
+\pi_{\mathrm{old}}(a\mid s_t)
+\log\frac{\pi_{\mathrm{old}}(a\mid s_t)}{\pi_\theta(a\mid s_t)}.
+\qquad (6)\]
+</div>
+<p>It is zero at <span class="math inline">\(\theta=\theta_{\mathrm{old}}\)</span>, it is not symmetric, and it is
+exactly what the quadratic model (2) approximates. The asymmetry means the
+check penalises losing probability mass the old policy had, the same direction
+as the PPO penalty.</p>
+<h3 id="the-backtracking-acceptance-rule">The backtracking acceptance rule <a class="header-anchor" href="#the-backtracking-acceptance-rule">#</a></h3>
+<p>Starting from the scaled proposal <span class="math inline">\(d^\star\)</span>, the line search tries
+<span class="math inline">\(\theta_{\mathrm{old}}+\beta^k d^\star\)</span> for <span class="math inline">\(k=0,1,2,\dots\)</span> with
+<span class="math inline">\(\beta=0.5\)</span> and accepts the first candidate satisfying</p>
+<div class="math block">
+\[L(\theta_{\mathrm{cand}})\ge L(\theta_{\mathrm{old}})
+\quad\text{and}\quad
+\bar D_{\mathrm{KL}}(\theta_{\mathrm{old}},\theta_{\mathrm{cand}})\le\delta.
+\qquad (7)\]
+</div>
+<p>If all attempts fail the parameters are unchanged. Halving preserves the
+direction, so the search explores the ray of natural steps from the full step
+down to nothing; because both acceptance quantities are continuous and the
+centre satisfies (7) with equality in the surrogate and strict inequality in
+the KL as soon as the step is small enough, the search terminates in exact
+arithmetic. In floating point a finite cap (20 attempts here) bounds the work.</p>
+<h3 id="conjugate-gradients">Conjugate gradients <a class="header-anchor" href="#conjugate-gradients">#</a></h3>
+<p>Solving <span class="math inline">\((F+\lambda I)d=g\)</span> by conjugate gradients needs only products
+<span class="math inline">\((F+\lambda I)v\)</span>. Starting from <span class="math inline">\(d_0=0\)</span> with residual <span class="math inline">\(r_0=g\)</span>, each iteration
+moves along a direction <span class="math inline">\(p_k\)</span> that is conjugate to the previous ones with
+respect to <span class="math inline">\(F+\lambda I\)</span>, which guarantees termination in at most the parameter
+dimension in exact arithmetic and fast convergence in practice because the
+spectrum clusters. The implementation stops on a residual norm below
+<span class="math inline">\(10^{-10}\)</span> or after the iteration cap, and stops entirely if a direction has
+non-positive curvature — impossible for a damped Fisher matrix, but cheap
+insurance against a numerically indefinite product.</p>
+<h2 id="code-walkthrough">Code walkthrough <a class="header-anchor" href="#code-walkthrough">#</a></h2>
+<p>The file mirrors the PPO atom's collection machinery and adds the Fisher
+matrix, the conjugate-gradient solver, and the line search. The policy table
+has eight logits; the Fisher matrix is <span class="math inline">\(8\times8\)</span>.</p>
+<h3 id="scores-and-the-gradient">Scores and the gradient <a class="header-anchor" href="#scores-and-the-gradient">#</a></h3>
+<p><code>_policy_gradient</code> builds each sample's score into the block of its state:</p>
+<pre class="highlight"><code>    <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">count</span><span class="p">):</span>
+        <span class="n">block</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">theta</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">n_actions</span><span class="p">))</span>
+        <span class="n">block</span><span class="p">[</span><span class="n">states</span><span class="p">[</span><span class="n">index</span><span class="p">]]</span> <span class="o">=</span> <span class="n">onehot</span><span class="p">[</span><span class="n">index</span><span class="p">]</span> <span class="o">-</span> <span class="n">probs</span><span class="p">[</span><span class="n">index</span><span class="p">]</span>
+        <span class="n">scores</span><span class="p">[</span><span class="n">index</span><span class="p">]</span> <span class="o">=</span> <span class="n">block</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span>
+    <span class="n">gradient</span> <span class="o">=</span> <span class="p">(</span><span class="n">advantages</span> <span class="o">@</span> <span class="n">scores</span><span class="p">)</span> <span class="o">/</span> <span class="n">count</span>
+</code></pre>
+<p>The gradient is the advantage-weighted mean of the scores, equation (5). The
+demo checks it against finite differences of the surrogate itself, which
+catches a transposed block or a missing normalisation immediately.</p>
+<h3 id="the-natural-direction">The natural direction <a class="header-anchor" href="#the-natural-direction">#</a></h3>
+<p>The direction and its scale are computed together; the scale is (3) with the
+Fisher quadratic form of the damped direction in the denominator:</p>
+<pre class="highlight"><code>                <span class="n">direction</span> <span class="o">=</span> <span class="n">_conjugate_gradient</span><span class="p">(</span>
+                    <span class="k">lambda</span> <span class="n">v</span><span class="p">,</span> <span class="n">f</span><span class="o">=</span><span class="n">fisher</span><span class="p">:</span> <span class="n">f</span> <span class="o">@</span> <span class="n">v</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">damping</span> <span class="o">*</span> <span class="n">v</span><span class="p">,</span>
+                    <span class="n">gradient</span><span class="p">,</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">cg_iterations</span><span class="p">,</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">cg_tol</span><span class="p">,</span>
+                <span class="p">)</span>
+                <span class="n">denom</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">direction</span> <span class="o">@</span> <span class="p">(</span><span class="n">fisher</span> <span class="o">@</span> <span class="n">direction</span><span class="p">))</span>
+                <span class="n">scale</span> <span class="o">=</span> <span class="p">(</span>
+                    <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mf">2.0</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">delta</span> <span class="o">/</span> <span class="n">denom</span><span class="p">))</span> <span class="k">if</span> <span class="n">denom</span> <span class="o">&gt;</span> <span class="mf">0.0</span> <span class="k">else</span> <span class="mf">0.0</span>
+                <span class="p">)</span>
+</code></pre>
+<p>The lambda binds <code>fisher</code> as a default argument so the closure captures the
+matrix of this iteration, not a later rebinding.</p>
+<h3 id="conjugate-gradients-1">Conjugate gradients <a class="header-anchor" href="#conjugate-gradients-1">#</a></h3>
+<p>The solver is the textbook recurrence. Each iteration needs one matvec:</p>
+<pre class="highlight"><code>    <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">iterations</span><span class="p">):</span>
+        <span class="n">projected</span> <span class="o">=</span> <span class="n">matvec</span><span class="p">(</span><span class="n">direction</span><span class="p">)</span>
+        <span class="n">denom</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">direction</span> <span class="o">@</span> <span class="n">projected</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">denom</span> <span class="o">&lt;=</span> <span class="mf">0.0</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">denom</span><span class="p">):</span>
+            <span class="k">break</span>
+        <span class="n">step</span> <span class="o">=</span> <span class="n">residual_sq</span> <span class="o">/</span> <span class="n">denom</span>
+        <span class="n">solution</span> <span class="o">+=</span> <span class="n">step</span> <span class="o">*</span> <span class="n">direction</span>
+        <span class="n">residual</span> <span class="o">-=</span> <span class="n">step</span> <span class="o">*</span> <span class="n">projected</span>
+</code></pre>
+<p>The demo solves the same damped system directly with <code>np.linalg.solve</code> and
+compares. On an eight-parameter problem the two agree to <span class="math inline">\(10^{-6}\)</span>; on a neural
+policy only the iterative version is affordable.</p>
+<h3 id="the-line-search">The line search <a class="header-anchor" href="#the-line-search">#</a></h3>
+<p>The acceptance loop is equation (7) verbatim, with the scale halved on each
+failure:</p>
+<pre class="highlight"><code>                <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">max_backtrack</span><span class="p">):</span>
+                    <span class="n">candidate</span> <span class="o">=</span> <span class="n">theta</span> <span class="o">+</span> <span class="p">(</span><span class="n">scale</span> <span class="o">*</span> <span class="n">direction</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">theta</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+                    <span class="n">kl_value</span> <span class="o">=</span> <span class="n">_kl_mean</span><span class="p">(</span><span class="n">candidate</span><span class="p">,</span> <span class="n">states</span><span class="p">,</span> <span class="n">old_probs</span><span class="p">)</span>
+                    <span class="n">new_surrogate</span> <span class="o">=</span> <span class="n">_surrogate</span><span class="p">(</span>
+                        <span class="n">candidate</span><span class="p">,</span> <span class="n">states</span><span class="p">,</span> <span class="n">actions</span><span class="p">,</span> <span class="n">advantages</span><span class="p">,</span> <span class="n">old_logp</span>
+                    <span class="p">)</span>
+                    <span class="k">if</span> <span class="n">kl_value</span> <span class="o">&lt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">delta</span> <span class="ow">and</span> <span class="n">new_surrogate</span> <span class="o">&gt;=</span> <span class="n">old_surrogate</span><span class="p">:</span>
+                        <span class="n">theta</span> <span class="o">=</span> <span class="n">candidate</span>
+                        <span class="n">accepted</span> <span class="o">=</span> <span class="kc">True</span>
+                        <span class="k">break</span>
+                    <span class="n">scale</span> <span class="o">*=</span> <span class="bp">self</span><span class="o">.</span><span class="n">backtrack</span>
+</code></pre>
+<p>Both conditions are evaluated on the batch that produced the gradient. That is
+the standard TRPO practice and also its weakness: the check certifies the
+batch surrogate, not the true objective, so a small or unrepresentative batch
+can accept a step that the population objective would reject.</p>
+<p><code>natural_pg</code> skips this loop entirely and always accepts. Its KL trace is the
+diagnostic that shows what the check costs and what it buys: a maximum mean KL
+of 0.1414 against a radius of 0.02, reached because (2) underestimates the
+divergence of a long step.</p>
+<h2 id="complexity">Complexity <a class="header-anchor" href="#complexity">#</a></h2>
+<p>Let <span class="math inline">\(P\)</span> be the parameter count (<span class="math inline">\(P=n\,m\)</span> here), <span class="math inline">\(N\)</span> the batch size and <span class="math inline">\(C\)</span> the
+conjugate-gradient iterations.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Operation</th>
+<th style="text-align:left">Time</th>
+<th style="text-align:left">Memory</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">One episode</td>
+<td style="text-align:left"><span class="math inline">\(O(Hm)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(H)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">Scores and gradient</td>
+<td style="text-align:left"><span class="math inline">\(O(NP)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(NP)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">Fisher matrix</td>
+<td style="text-align:left"><span class="math inline">\(O(NP^2)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(P^2)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">One CG iteration</td>
+<td style="text-align:left"><span class="math inline">\(O(P^2)\)</span> with explicit <span class="math inline">\(F\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(P)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">Line search (worst case)</td>
+<td style="text-align:left"><span class="math inline">\(O(BNP)\)</span> for <span class="math inline">\(B\)</span> attempts</td>
+<td style="text-align:left"><span class="math inline">\(O(Nm)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">Parameters</td>
+<td style="text-align:left"><span class="math inline">\(O(P)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(P)\)</span></td>
+</tr>
+</tbody>
+</table>
+<p>The demo has <span class="math inline">\(P=8\)</span>, <span class="math inline">\(N\le160\)</span> and <span class="math inline">\(C=20\)</span>, so an iteration is microseconds of
+vector work plus the episode sampling; the whole file runs in a fraction of a
+second. At neural scale the explicit Fisher matrix is the part that disappears:
+products are computed by double backpropagation through the log-probabilities,
+at <span class="math inline">\(O(C)\)</span> times the cost of one gradient. The line search multiplies the batch
+evaluation cost by the number of attempts actually taken, which is usually one
+or two.</p>
+<h2 id="failure-modes">Failure modes <a class="header-anchor" href="#failure-modes">#</a></h2>
+<ol>
+<li>
+<p><strong>The radius is in KL units, not reward units.</strong> A <span class="math inline">\(\delta\)</span> that is timid on
+one problem is reckless on another, because the same KL buys different
+amounts of surrogate improvement. There is no universal value; 0.01 to 0.05
+in mean KL per update is the usual range and it must be retuned when the
+state distribution changes character.</p>
+</li>
+<li>
+<p><strong>The quadratic model lies far from the centre.</strong> The unchecked
+<code>natural_pg</code> step reaches seven times its radius on this eight-parameter
+problem. The line search is not decoration; without it the trust region is
+a hope.</p>
+</li>
+<li>
+<p><strong>Batch-certified acceptance.</strong> Both conditions in (7) are evaluated on the
+batch that produced the gradient, so the check cannot detect a step that
+overfits the batch. Small batches make the surrogate noisy in exactly the
+direction the step moves. The usual repair is a separate evaluation batch
+for the acceptance test.</p>
+</li>
+<li>
+<p><strong>Fisher singularity.</strong> Per-state logit shifts are exact null directions of
+the tabular Fisher matrix. The damping handles them, but a large damping
+rotates the natural direction back towards the plain gradient, and a small
+one lets CG spend its iterations in the nullspace. The demo's <span class="math inline">\(10^{-3}\)</span> is
+small relative to the Fisher entries here.</p>
+</li>
+<li>
+<p><strong>CG tolerance versus step quality.</strong> Stopping CG early gives a direction
+between the gradient and the natural gradient. That is usually acceptable,
+but the scale formula (3) assumes the direction is the full natural step;
+with a truncated solve the quadratic form in the denominator is computed for
+the truncated direction, so the scaling stays consistent with the direction
+actually taken.</p>
+</li>
+<li>
+<p><strong>Mean KL hides worst-case states.</strong> The radius constrains the mean
+divergence over visited states. A state visited once in the batch can move
+arbitrarily far while the mean stays inside <span class="math inline">\(\delta\)</span>. Rare states are where
+tabular policies are least constrained, and the demo's fork has only two
+non-terminal states, so the effect is invisible here.</p>
+</li>
+<li>
+<p><strong>Rejected steps still cost a batch.</strong> When the line search fails every
+attempt, the iteration collects data and discards the update. With a small
+radius or a badly scaled direction this wastes most of the sample budget.</p>
+</li>
+<li>
+<p><strong>The critic is not part of the guarantee.</strong> The surrogate uses a learned
+critic's advantages. Monotonic improvement of the batch surrogate does not
+imply improvement of the true return if the critic is biased, which is why
+TRPO in practice is paired with GAE and a well-trained value function.</p>
+</li>
+<li>
+<p><strong>Cost of the products.</strong> At neural scale each CG iteration is a
+Fisher-vector product, roughly two backpropagations. Twenty iterations make
+one TRPO update cost tens of gradient evaluations, which is the computational
+motivation for PPO's clipped surrogate.</p>
+</li>
+<li>
+<p><strong>Deterministic overconfidence.</strong> Nothing in the trust region prevents the
+policy from saturating. On the demo both natural variants reach probability
+1.000 in both states; in a stochastic environment that saturation would
+destroy exploration and the Fisher matrix would become singular in the
+directions that matter.</p>
+</li>
+</ol>
+<h2 id="applications">Applications <a class="header-anchor" href="#applications">#</a></h2>
+<p>TRPO was the first widely used deep RL algorithm with a monotonic-improvement
+argument, and its descendants fill the safety-critical end of the spectrum:
+robotics fine-tuning where a bad update can damage hardware, and any setting
+where a policy must not regress between deployments. The natural-gradient step
+with a KL constraint appears again inside PPO's penalty form, inside
+trust-region variants of actor-critic for continuous control, and in
+natural-gradient methods for variational inference and policy search more
+broadly, wherever the metric on distributions matters more than the metric on
+parameters.</p>
+<p>In language-model training the literal constrained problem is almost never
+solved — the cost of the Fisher products at transformer scale is prohibitive —
+but the KL radius survives as the penalty and clipping machinery of PPO and as
+explicit KL budgets in RLHF pipelines. The line-search acceptance test is the
+part that modern implementations most often drop, and the <code>natural_pg</code>
+ablation here shows the size of the resulting excursion on a problem small
+enough to measure exactly.</p>
+<h2 id="references">References <a class="header-anchor" href="#references">#</a></h2>
+<ul>
+<li>Kakade (2001), <em>A Natural Policy Gradient</em>. The natural gradient for
+policies.</li>
+<li>Amari (1998), <em>Natural Gradient Works Efficiently in Learning</em>. The
+Fisher-Rao metric.</li>
+<li>Schulman, Levine, Abbeel, Jordan and Moritz (2015), <em>Trust Region Policy
+Optimization</em>. The constrained problem, the natural step and the line
+search.</li>
+<li>Schulman, Moritz, Levine, Jordan and Abbeel (2016), <em>High-Dimensional
+Continuous Control Using Generalized Advantage Estimation</em>. The advantage
+estimator used here.</li>
+<li>Schulman, Wolski, Dhariwal, Radford and Klimov (2017), <em>Proximal Policy
+Optimization Algorithms</em>. The first-order approximation of TRPO.</li>
+<li>Nocedal and Wright (2006), <em>Numerical Optimization</em>, chapter 5. Conjugate
+gradients and line searches.</li>
+<li>Martens (2020), <em>New Insights and Perspectives on the Natural Gradient</em>.
+The modern treatment of natural-gradient methods.</li>
+<li>Sutton and Barto (2018), <em>Reinforcement Learning: An Introduction</em>.
+Policy gradients and trust regions in textbook form.</li>
+</ul>
+</div><nav class="pager" aria-label="Pagination"><a class="prev" href="bandits.html"><small>Previous</small><span>Bandits</span></a><a class="next" href="../19-tabular/index.html"><small>Next</small><span>19 · Tabular frontier</span></a></nav></div><aside class="layout__rail" aria-label="Section"><div class="rail-inner"><p class="rail-title">18 · Reinforcement learning</p><ul class="rail-list"><li><a href="mdp.html"><span class="tick">✓</span><span>MDP solvers</span></a></li><li><a href="td_learning.html"><span class="tick">✓</span><span>Temporal-difference learning</span></a></li><li><a href="dqn.html"><span class="tick">✓</span><span>DQN</span></a></li><li><a href="reinforce.html"><span class="tick">✓</span><span>REINFORCE</span></a></li><li><a href="actor_critic.html"><span class="tick">✓</span><span>Actor-critic</span></a></li><li><a href="ppo.html"><span class="tick">✓</span><span>PPO</span></a></li><li><a href="sac.html"><span class="tick">✓</span><span>SAC</span></a></li><li><a href="bandits.html"><span class="tick">✓</span><span>Bandits</span></a></li><li><a href="trpo.html" aria-current="page"><span class="tick">✓</span><span>TRPO</span></a></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>DDPG</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>TD3</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Model-based RL</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>AlphaZero</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Imitation learning</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Reward modelling &amp; DPO</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Offline RL</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Exploration bonuses</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Multi-agent RL</span></span></li></ul><div class="rail-sub"><p class="rail-title">Chapters</p><ul class="rail-list"><li><a href="../17-recommender/index.html"><span class="jump">← 17 · Recommenders &amp; ranking</span></a></li><li><a href="../19-tabular/index.html"><span class="jump">19 · Tabular frontier&nbsp;→</span></a></li></ul></div><div class="rail-sub rail-toc"><p class="rail-title">On this page</p><ul class="rail-list"><li class="lvl2"><a href="#intuition">Intuition</a></li><li class="lvl3"><a href="#parameter-distance-is-the-wrong-metric">Parameter distance is the wrong metric</a></li><li class="lvl3"><a href="#the-natural-gradient-is-steepest-in-distribution-space">The natural gradient is steepest in distribution space</a></li><li class="lvl3"><a href="#the-line-search-buys-back-the-guarantee">The line search buys back the guarantee</a></li><li class="lvl3"><a href="#why-conjugate-gradients">Why conjugate gradients</a></li><li class="lvl2"><a href="#variants">Variants</a></li><li class="lvl2"><a href="#derivation">Derivation</a></li><li class="lvl3"><a href="#the-constrained-problem">The constrained problem</a></li><li class="lvl3"><a href="#linearisation-and-the-natural-step">Linearisation and the natural step</a></li><li class="lvl3"><a href="#the-score-and-the-gradient">The score and the gradient</a></li><li class="lvl3"><a href="#the-kl-of-a-tabular-step">The KL of a tabular step</a></li><li class="lvl3"><a href="#the-backtracking-acceptance-rule">The backtracking acceptance rule</a></li><li class="lvl3"><a href="#conjugate-gradients">Conjugate gradients</a></li><li class="lvl2"><a href="#code-walkthrough">Code walkthrough</a></li><li class="lvl3"><a href="#scores-and-the-gradient">Scores and the gradient</a></li><li class="lvl3"><a href="#the-natural-direction">The natural direction</a></li><li class="lvl3"><a href="#conjugate-gradients-1">Conjugate gradients</a></li><li class="lvl3"><a href="#the-line-search">The line search</a></li><li class="lvl2"><a href="#complexity">Complexity</a></li><li class="lvl2"><a href="#failure-modes">Failure modes</a></li><li class="lvl2"><a href="#applications">Applications</a></li><li class="lvl2"><a href="#references">References</a></li></ul></div></div></aside></div>
+</main>
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <span>MLAtoms · MIT · built from Markdown</span>
+    <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/18-reinforcement-learning/trpo.md">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../index.html">Home</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js?v=c30b083d" defer></script>
+</body>
+</html>
