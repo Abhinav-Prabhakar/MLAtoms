@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A/B testing · MLAtoms</title>
+<meta name="description" content="Power, sequential tests and CUPED variance reduction. The demo ends the peeking question with a simulation: over 2000 null trials with five interim looks…">
+<meta name="author" content="Abhinav Prabhakar">
+<meta name="generator" content="tools/site.py">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0e10" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://abhinav-prabhakar.github.io/MLAtoms/20-evaluation/ab_testing.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="sitemap" href="../sitemap.xml" type="application/xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MLAtoms">
+<meta property="og:title" content="A/B testing">
+<meta property="og:description" content="Power, sequential tests and CUPED variance reduction. The demo ends the peeking question with a simulation: over 2000 null trials with five interim looks…">
+<meta property="og:url" content="https://abhinav-prabhakar.github.io/MLAtoms/20-evaluation/ab_testing.html">
+<meta property="og:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MLAtoms — the periodic table of machine learning">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="A/B testing">
+<meta name="twitter:description" content="Power, sequential tests and CUPED variance reduction. The demo ends the peeking question with a simulation: over 2000 null trials with five interim looks…">
+<meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta name="twitter:image:alt" content="The MLAtoms wordmark and tagline">
+<script type="application/ld+json">{"@type": "TechArticle", "headline": "A/B testing", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/20-evaluation/ab_testing.html", "description": "Power, sequential tests and CUPED variance reduction. The demo ends the peeking question with a simulation: over 2000 null trials with five interim looks\u2026", "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
+<link rel="stylesheet" href="../assets/style.css?v=c30b083d">
+<script>
+  try {
+    var t = localStorage.getItem("mlatoms-theme");
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+<script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]],displayMath:[["\\[","\\]"]] ,tags:"none",processEscapes:true},options:{skipHtmlTags:["script","noscript","style","textarea","pre","code"]},svg:{fontCache:"global"}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+</head>
+<body data-root="../">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="../index.html">
+      <img src="../assets/favicon.svg" alt="" width="22" height="22">
+      <span>MLAtoms</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html#contents" aria-current="page">Chapters</a><a href="../docs/index.html">Docs</a><a href="https://github.com/Abhinav-Prabhakar/MLAtoms">GitHub</a></nav>
+    <button class="icon-btn" type="button" data-search-open aria-label="Search">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg></span>
+      <span class="icon-btn__label">Search</span>
+      <kbd class="search-key">/</kbd>
+    </button>
+    <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg></span>
+    </button>
+  </div>
+</header>
+<dialog class="search" aria-label="Search MLAtoms">
+  <form class="search__form" method="dialog" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>
+    <input type="search" name="q" placeholder="Search atoms, variants, chapters…" autocomplete="off" spellcheck="false" aria-label="Search query">
+    <kbd class="search-key">esc</kbd>
+  </form>
+  <ul class="search__results"></ul>
+  <p class="search__status search__hint">Type to search atoms, variants, chapters and docs.</p>
+</dialog>
+<main id="main" class="shell">
+<div class="layout"><div><div class="prose"><p class="page-meta"><a href="index.html">20 · Evaluation &amp; uncertainty</a><span class="page-meta__sep">/</span><span class="pill pill--t2">tier 2</span><span class="page-meta__sep">/</span><span>5 variants</span><span class="page-meta__sep">/</span><a href="ab_testing.py.html">source</a></p><h1>A/B testing</h1>
+<h2 id="intuition">Intuition <a class="header-anchor" href="#intuition">#</a></h2>
+<p>The demo ends the peeking question with a simulation: over 2000 null
+trials with five interim looks, checking <span class="math inline">\(|z| > 1.96\)</span> at every look
+rejects falsely <code>0.137</code> of the time, O'Brien–Fleming boundaries reject
+<code>0.059</code> of the time, and looking only at the final look gives <code>0.045</code>
+against a nominal <code>0.050</code>. The other variants each buy something
+specific: CUPED cuts the standard error from <code>0.048</code> to <code>0.015</code>
+(variance reduction <code>0.91</code>) at a fitted <span class="math inline">\(\theta = 0.907\)</span> against a
+planted <code>0.9</code>; the delta method estimates a revenue-per-pageview lift
+of <code>0.412</code> against a planted <code>0.400</code> with interval <code>[0.389, 0.436]</code>;
+and the Bayesian analysis puts probability <code>0.9996</code> on treatment
+beating control for conversion rates planted at <code>0.10</code> versus <code>0.13</code>.</p>
+<p>Every variant estimates the same treatment-minus-control difference.
+They differ in what surrounds that estimate: how often you may look at
+it, what pre-experiment information you may subtract before estimating
+it, whether the estimand is a mean or a ratio, and whether the answer
+is a <span class="math inline">\(p\)</span>-value or a posterior probability. Picking a variant is
+picking which of those surroundings matches your experiment.</p>
+<h2 id="variants">Variants <a class="header-anchor" href="#variants">#</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Variant</th>
+<th style="text-align:left">Estimand</th>
+<th style="text-align:left">Extra data</th>
+<th style="text-align:left">Headline output</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>frequentist</code></td>
+<td style="text-align:left">mean difference</td>
+<td style="text-align:left">none</td>
+<td style="text-align:left"><span class="math inline">\(z\)</span>, <span class="math inline">\(p\)</span>, CI</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>sequential</code></td>
+<td style="text-align:left">mean difference</td>
+<td style="text-align:left">interim looks</td>
+<td style="text-align:left">look-wise <span class="math inline">\(z\)</span> tests</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>cuped</code></td>
+<td style="text-align:left">adjusted mean diff.</td>
+<td style="text-align:left">pre-period values</td>
+<td style="text-align:left"><span class="math inline">\(\theta\)</span>, reduced SE</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>bayesian</code></td>
+<td style="text-align:left">posterior difference</td>
+<td style="text-align:left">prior choice</td>
+<td style="text-align:left"><span class="math inline">\(P(\delta > 0)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>delta_method</code></td>
+<td style="text-align:left">ratio difference</td>
+<td style="text-align:left">num./den. pairs</td>
+<td style="text-align:left">ratio CI</td>
+</tr>
+</tbody>
+</table>
+<p><code>frequentist</code> is the baseline: a Welch two-sample test under a normal
+approximation. Choose <code>sequential</code> when the experiment genuinely must
+be monitored and stopped early; the price of looking is paid up front
+in the boundaries. Choose <code>cuped</code> when a pre-experiment covariate
+exists per unit, because subtracting a fitted fraction of its
+deviation can remove most of the noise before the test ever sees it.
+Choose <code>bayesian</code> when stakeholders ask &quot;how likely is treatment
+better, and by how much might we lose?&quot;, which is a posterior
+statement a <span class="math inline">\(p\)</span>-value cannot make. Choose <code>delta_method</code> when the
+metric is a ratio of sums (revenue per session, clicks per impression
+aggregated per user), where the ratio of two random sums needs its
+own variance rather than a <span class="math inline">\(t\)</span>-test on per-user ratios, which is
+undefined or wildly unstable for small denominators.</p>
+<h2 id="derivation">Derivation <a class="header-anchor" href="#derivation">#</a></h2>
+<h3 id="welch-estimate-and--test">Welch estimate and <span class="math inline">\(z\)</span>-test <a class="header-anchor" href="#welch-estimate-and--test">#</a></h3>
+<p>With arm means <span class="math inline">\(\bar{x}_T, \bar{x}_C\)</span>, sizes <span class="math inline">\(n_T, n_C\)</span> and sample
+variances <span class="math inline">\(s_T^2, s_C^2\)</span>, the effect and its standard error are</p>
+<div class="math block">
+\[\hat{\delta} = \bar{x}_T - \bar{x}_C, \qquad
+\mathrm{SE}(\hat{\delta}) =
+\sqrt{\frac{s_T^2}{n_T} + \frac{s_C^2}{n_C}}, \qquad
+z = \frac{\hat{\delta}}{\mathrm{SE}(\hat{\delta})}.
+\qquad (1)\]
+</div>
+<p>No equal-variance assumption is made (Welch), and intervals are
+<span class="math inline">\(\hat{\delta} \pm z_{1-\alpha/2}\,\mathrm{SE}\)</span> read off the same
+standard error.</p>
+<h3 id="cuped-variance-reduction">CUPED variance reduction <a class="header-anchor" href="#cuped-variance-reduction">#</a></h3>
+<p>Let <span class="math inline">\(Y\)</span> be the experiment metric and <span class="math inline">\(X\)</span> a pre-period value for the
+same unit, with pooled mean <span class="math inline">\(\mu_X\)</span>. The adjusted outcome</p>
+<div class="math block">
+\[Y^{adj} = Y - \theta\,(X - \mu_X), \qquad
+\theta = \frac{\mathrm{Cov}(X, Y)}{\mathrm{Var}(X)},
+\qquad (2)\]
+</div>
+<p>has variance <span class="math inline">\(\mathrm{Var}(Y^{adj}) = (1 - \rho^2)\,\mathrm{Var}(Y)\)</span>
+where <span class="math inline">\(\rho\)</span> is the <span class="math inline">\(X\)</span>–<span class="math inline">\(Y\)</span> correlation, and the same arm means in
+expectation because the adjustment is centred. At the planted
+<span class="math inline">\(\rho \approx 0.95\)</span> in the demo that factor is about <span class="math inline">\(0.09\)</span>, which is
+the <code>0.91</code> variance reduction observed. <span class="math inline">\(\theta\)</span> is fitted pooled
+across arms so that it cannot absorb any part of the treatment effect.</p>
+<h3 id="sequential-boundaries">Sequential boundaries <a class="header-anchor" href="#sequential-boundaries">#</a></h3>
+<p>With information fractions <span class="math inline">\(t_k\)</span> (effective sample size at look <span class="math inline">\(k\)</span>
+relative to the final look), the O'Brien–Fleming boundary is</p>
+<div class="math block">
+\[b_k = \frac{z_{1-\alpha/2}}{\sqrt{t_k}}, \qquad
+\text{stop at the first look with } \lvert z_k\rvert > b_k.
+\qquad (3)\]
+</div>
+<p>Early looks need a large <span class="math inline">\(|z|\)</span> to stop (bound <code>4.38</code> at <span class="math inline">\(t = 0.2\)</span> in
+the demo), the final boundary is the usual <code>1.96</code>, and the overall
+Type-I error stays at <span class="math inline">\(\alpha\)</span> by alpha-spending rather than by
+ignoring the interim looks. The naive <code>0.137</code> in the Intuition is the
+cost of spending the same <span class="math inline">\(\alpha\)</span> five times.</p>
+<h3 id="ratio-metrics-by-the-delta-method">Ratio metrics by the delta method <a class="header-anchor" href="#ratio-metrics-by-the-delta-method">#</a></h3>
+<p>For per-unit numerator <span class="math inline">\(Y\)</span> and denominator <span class="math inline">\(D\)</span>, the arm ratio is
+<span class="math inline">\(R = \bar{Y}/\bar{D}\)</span>, a ratio of random quantities. Linearising
+<span class="math inline">\(g(\bar{Y}, \bar{D}) = \bar{Y}/\bar{D}\)</span> around its expectation gives</p>
+<div class="math block">
+\[\mathrm{Var}(\hat{R}) \approx \frac{1}{n}\,
+\frac{\mathrm{Var}(Y_i - R D_i)}{\bar{D}^{\,2}},
+\qquad
+\mathrm{Var}(\hat{R}_T - \hat{R}_C) =
+\mathrm{Var}(\hat{R}_T) + \mathrm{Var}(\hat{R}_C),
+\qquad (4)\]
+</div>
+<p>where the residual <span class="math inline">\(Y_i - R D_i\)</span> is exactly the linearisation error
+term per unit. This is why the demo's interval is tight: the
+denominator noise largely cancels inside the residual because
+revenue scales with pageviews.</p>
+<h3 id="bayesian-difference">Bayesian difference <a class="header-anchor" href="#bayesian-difference">#</a></h3>
+<p>For binary outcomes with a <span class="math inline">\(\mathrm{Beta}(a_0, b_0)\)</span> prior, arm
+success probabilities are <span class="math inline">\(\mathrm{Beta}(a_0 + s, b_0 + n - s)\)</span>
+posteriorly, and the analysis reports</p>
+<div class="math block">
+\[P(\delta > 0 \mid \text{data}) =
+\frac{1}{M}\sum_{m=1}^{M} \mathbf{1}\bigl[\theta_T^{(m)} >
+\theta_C^{(m)}\bigr], \qquad
+\text{expected loss} = \mathbb{E}\bigl[\max(-\delta, 0)\mid
+\text{data}\bigr],
+\qquad (5)\]
+</div>
+<p>estimated from <span class="math inline">\(M\)</span> seeded posterior draws. Non-binary arms use
+independent normal posteriors for the arm means instead, with the
+same draw-based summaries.</p>
+<h2 id="code-walkthrough">Code walkthrough <a class="header-anchor" href="#code-walkthrough">#</a></h2>
+<p>The Welch core is shared by every normal variant:</p>
+<pre class="highlight"><code><span class="k">def</span><span class="w"> </span><span class="nf">_welch</span><span class="p">(</span><span class="n">control</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">treatment</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+    <span class="n">diff</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">treatment</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span> <span class="o">-</span> <span class="n">control</span><span class="o">.</span><span class="n">mean</span><span class="p">())</span>
+    <span class="n">var</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span>
+        <span class="n">treatment</span><span class="o">.</span><span class="n">var</span><span class="p">(</span><span class="n">ddof</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="n">treatment</span><span class="o">.</span><span class="n">size</span>
+        <span class="o">+</span> <span class="n">control</span><span class="o">.</span><span class="n">var</span><span class="p">(</span><span class="n">ddof</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="n">control</span><span class="o">.</span><span class="n">size</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">diff</span><span class="p">,</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">var</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">))</span>
+</code></pre>
+<p>Equation (1) verbatim: separate variances per arm (no pooling), so
+unequal arm spreads do not distort the standard error.</p>
+<p>CUPED fits <span class="math inline">\(\theta\)</span> pooled across both arms, then adjusts each arm
+around the pooled pre-period mean:</p>
+<pre class="highlight"><code>        <span class="n">theta</span> <span class="o">=</span> <span class="n">num</span> <span class="o">/</span> <span class="n">den</span>
+        <span class="n">adj_c</span> <span class="o">=</span> <span class="n">control</span> <span class="o">-</span> <span class="n">theta</span> <span class="o">*</span> <span class="p">(</span><span class="n">pre_c</span> <span class="o">-</span> <span class="n">pooled_pre_mean</span><span class="p">)</span>
+        <span class="n">adj_t</span> <span class="o">=</span> <span class="n">treatment</span> <span class="o">-</span> <span class="n">theta</span> <span class="o">*</span> <span class="p">(</span><span class="n">pre_t</span> <span class="o">-</span> <span class="n">pooled_pre_mean</span><span class="p">)</span>
+        <span class="n">estimate</span><span class="p">,</span> <span class="n">se</span> <span class="o">=</span> <span class="n">_welch</span><span class="p">(</span><span class="n">adj_c</span><span class="p">,</span> <span class="n">adj_t</span><span class="p">)</span>
+</code></pre>
+<p>Centring on the pooled mean (not per-arm means) is what keeps the
+adjustment from touching the treatment effect: each arm's adjustment
+has the same expectation, so it cancels in the difference.</p>
+<p>Sequential boundaries come from effective sample sizes rather than
+calendar fractions:</p>
+<pre class="highlight"><code>        <span class="n">fractions</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span>
+            <span class="p">[</span><span class="nb">min</span><span class="p">(</span><span class="n">n_eff</span><span class="p">(</span><span class="n">c_i</span><span class="p">,</span> <span class="n">t_i</span><span class="p">)</span> <span class="o">/</span> <span class="n">final_eff</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span> <span class="k">for</span> <span class="n">c_i</span><span class="p">,</span> <span class="n">t_i</span> <span class="ow">in</span> <span class="n">snapshots</span><span class="p">]</span>
+        <span class="p">)</span>
+        <span class="n">fractions</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="o">.</span><span class="n">accumulate</span><span class="p">(</span><span class="n">fractions</span><span class="p">)</span>
+        <span class="n">crit</span> <span class="o">=</span> <span class="n">_norm_ppf</span><span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">alpha</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">)</span>
+        <span class="n">boundaries</span> <span class="o">=</span> <span class="n">crit</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">fractions</span><span class="p">)</span>
+</code></pre>
+<p><code>n_eff</code> is the harmonic effective size <span class="math inline">\(1/(1/n_C + 1/n_T)\)</span>, so
+unbalanced ramping still maps to the right information fraction in
+(3); <code>maximum.accumulate</code> guards against non-monotone snapshots.</p>
+<p>The Bayesian variant is draw-based, with a Beta posterior for binary
+arms and a normal posterior otherwise:</p>
+<pre class="highlight"><code>        <span class="n">diff_draws</span> <span class="o">=</span> <span class="n">draw_t</span> <span class="o">-</span> <span class="n">draw_c</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">estimate_</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">treatment</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span> <span class="o">-</span> <span class="n">control</span><span class="o">.</span><span class="n">mean</span><span class="p">())</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prob_better_</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">diff_draws</span> <span class="o">&gt;</span> <span class="mf">0.0</span><span class="p">))</span>
+</code></pre>
+<p>Equation (5)'s probability is the empirical frequency of positive
+draws. The draws use <code>self.seed</code>, so a refit returns the identical
+posterior summary (the demo asserts this exactly).</p>
+<p>The delta method linearises through residuals <span class="math inline">\(Y_i - R D_i\)</span> as in (4):</p>
+<pre class="highlight"><code>        <span class="k">def</span><span class="w"> </span><span class="nf">ratio_and_var</span><span class="p">(</span><span class="n">num</span><span class="p">,</span> <span class="n">den</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">den</span> <span class="o">==</span> <span class="mf">0.0</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"denominators must be non-zero"</span><span class="p">)</span>
+            <span class="n">ratio</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">num</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">/</span> <span class="n">den</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span>
+            <span class="n">resid</span> <span class="o">=</span> <span class="n">num</span> <span class="o">-</span> <span class="n">ratio</span> <span class="o">*</span> <span class="n">den</span>
+            <span class="n">var</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span>
+                <span class="n">resid</span><span class="o">.</span><span class="n">var</span><span class="p">(</span><span class="n">ddof</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">num</span><span class="o">.</span><span class="n">size</span> <span class="o">*</span> <span class="n">den</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span>
+            <span class="p">)</span>
+            <span class="k">return</span> <span class="n">ratio</span><span class="p">,</span> <span class="n">var</span>
+</code></pre>
+<p>Note the ratio is a ratio of sums, <span class="math inline">\(\sum Y / \sum D\)</span>, not a mean of
+per-user ratios, and the variance divides by <span class="math inline">\(n\bar{D}^2\)</span> exactly as
+(4) requires.</p>
+<h2 id="complexity">Complexity <a class="header-anchor" href="#complexity">#</a></h2>
+<p>Let <span class="math inline">\(n\)</span> be the larger arm size, <span class="math inline">\(L\)</span> the number of sequential looks,
+<span class="math inline">\(M\)</span> posterior draws.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Variant</th>
+<th style="text-align:left">Fit cost</th>
+<th style="text-align:left">Memory</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>frequentist</code>, <code>cuped</code>, <code>delta_method</code></td>
+<td style="text-align:left"><span class="math inline">\(O(n)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(n)\)</span> inputs</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>sequential</code></td>
+<td style="text-align:left"><span class="math inline">\(O(Ln)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(Ln)\)</span> snapshots</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>bayesian</code></td>
+<td style="text-align:left"><span class="math inline">\(O(n + M)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(M)\)</span> draws</td>
+</tr>
+</tbody>
+</table>
+<p>The normal quantile is an 80-step bisection on the erf CDF, so it is
+<span class="math inline">\(O(1)\)</span> and never the bottleneck at these sizes.</p>
+<h2 id="failure-modes">Failure modes <a class="header-anchor" href="#failure-modes">#</a></h2>
+<ol>
+<li><strong>Peeking without spending.</strong> Reading a fixed-horizon <span class="math inline">\(p\)</span>-value at
+every interim look inflates Type-I error from <code>0.05</code> to <code>0.137</code> in
+the demo simulation. <code>sequential</code> only protects the looks it is
+given; unplanned extra looks (checking &quot;just once more&quot; outside
+<code>looks</code>) are unprotected.</li>
+<li><strong>CUPED with a post-treatment covariate.</strong> Equation (2) requires
+<span class="math inline">\(X\)</span> measured before randomisation. A covariate affected by
+treatment absorbs part of the effect into <span class="math inline">\(\theta (X - \mu_X)\)</span> and
+biases <span class="math inline">\(\hat{\delta}\)</span> toward zero; the pooled fit cannot detect
+this.</li>
+<li><strong>Ratio metrics with near-zero denominators.</strong> If
+<span class="math inline">\(\bar{D} \approx 0\)</span>, the <span class="math inline">\(1/\bar{D}^2\)</span> term in (4) explodes and the
+interval is uninformative; per-unit zero denominators raise
+immediately. Heavy-tailed denominators also break the linearisation
+behind the delta method.</li>
+<li><strong>Normal approximation on skewed metrics.</strong> Revenue and
+engagement metrics are usually right-skewed; (1) is a central-limit
+statement, so small samples understate the tails. The demo's
+<span class="math inline">\(n = 800\)</span> per arm is comfortable; <span class="math inline">\(n = 30\)</span> would not be.</li>
+<li><strong>Bayesian prior sensitivity at small <span class="math inline">\(n\)</span>.</strong> With few conversions,
+the Beta prior in (5) pulls <span class="math inline">\(P(\delta > 0)\)</span> toward <span class="math inline">\(0.5\)</span> (or
+wherever the prior odds sit). The demo's <span class="math inline">\(n = 5000\)</span> per arm makes
+the likelihood dominate; report the prior alongside the probability.</li>
+<li><strong>Constant arms.</strong> Zero within-arm variance makes the standard
+error in (1) zero and the <span class="math inline">\(z\)</span>-test is refused rather than returning
+a spurious <span class="math inline">\(p = 0\)</span>; genuinely constant metrics carry no information
+about a difference anyway.</li>
+</ol>
+<h2 id="applications">Applications <a class="header-anchor" href="#applications">#</a></h2>
+<ul>
+<li><strong>Product experiments.</strong> The frequentist test is the default
+read-out; <code>sequential</code> when a launch decision must be reversible
+mid-flight with a controlled error budget.</li>
+<li><strong>Long-running metrics with history.</strong> CUPED when pre-period
+behaviour per user is available, which is the common case for
+retained-user products.</li>
+<li><strong>Monetisation.</strong> The delta method for revenue per session or per
+active user, where the denominator is itself random.</li>
+<li><strong>Decision reporting.</strong> The Bayesian variant when the price of
+being wrong (expected loss) matters more than a significance star.</li>
+</ul>
+<h2 id="references">References <a class="header-anchor" href="#references">#</a></h2>
+<ul>
+<li>Welch, <em>The Generalization of ‘Student’s’ Problem when Several
+Different Populations have Different Variances</em>, 1947, Biometrika —
+equation (1).</li>
+<li>Deng, Deng, Ji and Zhang, <em>Improving the Sensitivity of Online
+Controlled Experiments by Utilizing Pre-Experimental Data</em>, 2013,
+WSDM — CUPED and equation (2).</li>
+<li>O’Brien and Fleming, <em>A Multiple Testing Procedure for Clinical
+Trials</em>, 1979, Biometrics — the boundaries in (3).</li>
+<li>Oehlert, <em>A Note on the Delta Method</em>, 1992, The American
+Statistician — the ratio variance in (4).</li>
+<li>Gelman, Carlin, Stern, Dunson, Vehtari and Rubin, <em>Bayesian Data
+Analysis</em>, 2013, third edition, CRC Press — the posterior
+summaries in (5).</li>
+</ul>
+</div><nav class="pager" aria-label="Pagination"><a class="prev" href="drift_detection.html"><small>Previous</small><span>Drift detection</span></a><a class="next" href="hypothesis_tests.html"><small>Next</small><span>Hypothesis tests</span></a></nav></div><aside class="layout__rail" aria-label="Section"><div class="rail-inner"><p class="rail-title">20 · Evaluation &amp; uncertainty</p><ul class="rail-list"><li><a href="resampling.html"><span>Resampling</span></a></li><li><a href="bootstrap.html"><span>Bootstrap</span></a></li><li><a href="calibration.html"><span>Calibration</span></a></li><li><a href="interpretability.html"><span>Interpretability</span></a></li><li><a href="conformal.html"><span>Conformal prediction</span></a></li><li><a href="uncertainty.html"><span>Uncertainty estimation</span></a></li><li><a href="drift_detection.html"><span>Drift detection</span></a></li><li><a href="ab_testing.html" aria-current="page"><span>A/B testing</span></a></li><li><a href="hypothesis_tests.html"><span>Hypothesis tests</span></a></li><li><a href="selective_prediction.html"><span>Selective prediction</span></a></li><li><a href="fairness.html"><span>Fairness metrics</span></a></li></ul><div class="rail-sub"><p class="rail-title">Chapters</p><ul class="rail-list"><li><a href="../19-tabular/index.html"><span class="jump">← 19 · Tabular frontier</span></a></li><li><a href="../21-causality/index.html"><span class="jump">21 · Causality&nbsp;→</span></a></li></ul></div><div class="rail-sub rail-toc"><p class="rail-title">On this page</p><ul class="rail-list"><li class="lvl2"><a href="#intuition">Intuition</a></li><li class="lvl2"><a href="#variants">Variants</a></li><li class="lvl2"><a href="#derivation">Derivation</a></li><li class="lvl3"><a href="#welch-estimate-and--test">Welch estimate and z-test</a></li><li class="lvl3"><a href="#cuped-variance-reduction">CUPED variance reduction</a></li><li class="lvl3"><a href="#sequential-boundaries">Sequential boundaries</a></li><li class="lvl3"><a href="#ratio-metrics-by-the-delta-method">Ratio metrics by the delta method</a></li><li class="lvl3"><a href="#bayesian-difference">Bayesian difference</a></li><li class="lvl2"><a href="#code-walkthrough">Code walkthrough</a></li><li class="lvl2"><a href="#complexity">Complexity</a></li><li class="lvl2"><a href="#failure-modes">Failure modes</a></li><li class="lvl2"><a href="#applications">Applications</a></li><li class="lvl2"><a href="#references">References</a></li></ul></div></div></aside></div>
+</main>
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <span>MLAtoms · MIT · built from Markdown</span>
+    <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/20-evaluation/ab_testing.md">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../index.html">Home</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js?v=c30b083d" defer></script>
+</body>
+</html>

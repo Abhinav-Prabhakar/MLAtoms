@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lion · MLAtoms</title>
+<meta name="description" content="Sign-based momentum from a single EMA; memory-light and strong on transformers. Lion throws away Adam&#x27;s second moment and most of the gradient&#x27;s magnitude…">
+<meta name="author" content="Abhinav Prabhakar">
+<meta name="generator" content="tools/site.py">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0e10" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://abhinav-prabhakar.github.io/MLAtoms/01-optimization/lion.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="sitemap" href="../sitemap.xml" type="application/xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MLAtoms">
+<meta property="og:title" content="Lion">
+<meta property="og:description" content="Sign-based momentum from a single EMA; memory-light and strong on transformers. Lion throws away Adam&#x27;s second moment and most of the gradient&#x27;s magnitude…">
+<meta property="og:url" content="https://abhinav-prabhakar.github.io/MLAtoms/01-optimization/lion.html">
+<meta property="og:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MLAtoms — the periodic table of machine learning">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Lion">
+<meta name="twitter:description" content="Sign-based momentum from a single EMA; memory-light and strong on transformers. Lion throws away Adam&#x27;s second moment and most of the gradient&#x27;s magnitude…">
+<meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta name="twitter:image:alt" content="The MLAtoms wordmark and tagline">
+<script type="application/ld+json">{"@type": "TechArticle", "headline": "Lion", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/01-optimization/lion.html", "description": "Sign-based momentum from a single EMA; memory-light and strong on transformers. Lion throws away Adam's second moment and most of the gradient's magnitude\u2026", "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
+<link rel="stylesheet" href="../assets/style.css?v=c30b083d">
+<script>
+  try {
+    var t = localStorage.getItem("mlatoms-theme");
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+<script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]],displayMath:[["\\[","\\]"]] ,tags:"none",processEscapes:true},options:{skipHtmlTags:["script","noscript","style","textarea","pre","code"]},svg:{fontCache:"global"}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+</head>
+<body data-root="../">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="../index.html">
+      <img src="../assets/favicon.svg" alt="" width="22" height="22">
+      <span>MLAtoms</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html#contents" aria-current="page">Chapters</a><a href="../docs/index.html">Docs</a><a href="https://github.com/Abhinav-Prabhakar/MLAtoms">GitHub</a></nav>
+    <button class="icon-btn" type="button" data-search-open aria-label="Search">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg></span>
+      <span class="icon-btn__label">Search</span>
+      <kbd class="search-key">/</kbd>
+    </button>
+    <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg></span>
+    </button>
+  </div>
+</header>
+<dialog class="search" aria-label="Search MLAtoms">
+  <form class="search__form" method="dialog" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>
+    <input type="search" name="q" placeholder="Search atoms, variants, chapters…" autocomplete="off" spellcheck="false" aria-label="Search query">
+    <kbd class="search-key">esc</kbd>
+  </form>
+  <ul class="search__results"></ul>
+  <p class="search__status search__hint">Type to search atoms, variants, chapters and docs.</p>
+</dialog>
+<main id="main" class="shell">
+<div class="layout"><div><div class="prose"><p class="page-meta"><a href="index.html">01 · Optimization</a><span class="page-meta__sep">/</span><span class="pill pill--t2">tier 2</span><span class="page-meta__sep">/</span><span>4 variants</span><span class="page-meta__sep">/</span><a href="lion.py.html">source</a></p><h1>Lion — sign-based momentum from a single buffer</h1>
+<p>Lion throws away Adam's second moment and most of the gradient's magnitude:
+every coordinate moves by exactly the learning rate, in the direction of the
+sign of a momentum-interpolated gradient. On the demo quadratic all four
+variants converge at <span class="math inline">\(\eta=0.02\)</span> (Lion and <code>lion_tiny</code> land within 0.001 of
+the optimum; the signum family oscillates at the expected
+<span class="math inline">\(O(\eta)\)</span> neighbourhood, 0.057 away). The appeal is memory (<span class="math inline">\(O(P)\)</span> state,
+one buffer) and a step that cannot explode in a single coordinate; the price
+is a learning rate roughly ten times smaller than Adam's and no per-coordinate
+scaling.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Variant</th>
+<th style="text-align:right"><span class="math inline">\(|x-x^*|\)</span> after 1200 steps</th>
+<th style="text-align:left">State per parameter</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>lion</code></td>
+<td style="text-align:right">0.000</td>
+<td style="text-align:left">1 buffer</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>signum</code></td>
+<td style="text-align:right">0.057</td>
+<td style="text-align:left">1 buffer</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>signsgd_momentum</code></td>
+<td style="text-align:right">0.057</td>
+<td style="text-align:left">1 buffer</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>lion_tiny</code></td>
+<td style="text-align:right">0.000</td>
+<td style="text-align:left">1 buffer</td>
+</tr>
+</tbody>
+</table>
+<h2 id="intuition">Intuition <a class="header-anchor" href="#intuition">#</a></h2>
+<h3 id="the-sign-is-the-update">The sign is the update <a class="header-anchor" href="#the-sign-is-the-update">#</a></h3>
+<p>Lion's update (Chen et al., discovered by program search over optimiser
+rules) is</p>
+<div class="math block">
+\[\theta\leftarrow\theta-\eta\left(
+\mathrm{sign}(c)+\lambda\theta\right),
+\qquad c=\beta_1 m+(1-\beta_1)g,
+\qquad m\leftarrow\beta_2 m+(1-\beta_2)g.
+\qquad (1)\]
+</div>
+<p>Two features matter. First, the sign is taken of an <em>interpolation</em> <span class="math inline">\(c\)</span>
+between the buffer and the current gradient — a lookahead-flavoured step
+that reacts to fresh gradient information faster than the buffer alone
+would. Second, weight decay is decoupled and folded into the signed step,
+so decay still acts at zero gradient (demo check 3: <span class="math inline">\(2.00\to1.90\)</span> in one
+step at <span class="math inline">\(\eta=0.1\)</span>, <span class="math inline">\(\lambda=0.5\)</span>).</p>
+<h3 id="lion-versus-signumsignsgd">Lion versus Signum/SignSGD <a class="header-anchor" href="#lion-versus-signumsignsgd">#</a></h3>
+<p>Signum (Bernstein et al.) keeps an <em>unnormalised</em> momentum accumulation
+<span class="math inline">\(m\leftarrow\beta m+g\)</span> and steps by <span class="math inline">\(\mathrm{sign}(m)\)</span>; SignSGD with momentum
+keeps the normalised EMA form. The demo proves they are the same algorithm
+up to the factor <span class="math inline">\((1-\beta)\)</span>: with matched decay their buffers differ by
+exactly that constant (0.500 vs 0.250 at <span class="math inline">\(\beta=0.5\)</span>) and their trajectories
+coincide. They differ from Lion only in using the buffer itself as the sign
+statistic, with no current-gradient interpolation and no decay term.</p>
+<h2 id="variants">Variants <a class="header-anchor" href="#variants">#</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Variant</th>
+<th style="text-align:left">Sign statistic</th>
+<th style="text-align:left">Buffer update</th>
+<th style="text-align:left">Decay</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>lion</code></td>
+<td style="text-align:left"><span class="math inline">\(\beta_1m+(1-\beta_1)g\)</span></td>
+<td style="text-align:left"><span class="math inline">\(\beta_2m+(1-\beta_2)g\)</span></td>
+<td style="text-align:left">decoupled</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>signum</code></td>
+<td style="text-align:left"><span class="math inline">\(m\)</span> (unnormalised)</td>
+<td style="text-align:left"><span class="math inline">\(\beta m+g\)</span></td>
+<td style="text-align:left">none</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>signsgd_momentum</code></td>
+<td style="text-align:left"><span class="math inline">\(m\)</span> (EMA)</td>
+<td style="text-align:left"><span class="math inline">\(\beta m+(1-\beta)g\)</span></td>
+<td style="text-align:left">none</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>lion_tiny</code></td>
+<td style="text-align:left">as <code>lion</code></td>
+<td style="text-align:left">betas (0.95, 0.98)</td>
+<td style="text-align:left">as <code>lion</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>lion_tiny</code> is Lion with the tighter small-model configuration
+<span class="math inline">\(\beta_1=0.95\)</span>, <span class="math inline">\(\beta_2=0.98\)</span> in place of the defaults (0.9, 0.99): the
+buffer forgets faster, which suits shorter runs and smaller models. It is a
+configuration variant, not a different recurrence — the code path is shared.</p>
+<h2 id="derivation">Derivation <a class="header-anchor" href="#derivation">#</a></h2>
+<h3 id="why-the-first-step-is-exactly-">Why the first step is exactly <span class="math inline">\(\eta\)</span> <a class="header-anchor" href="#why-the-first-step-is-exactly-">#</a></h3>
+<p>At initialisation <span class="math inline">\(m=0\)</span>, so <span class="math inline">\(c=(1-\beta_1)g\)</span> and <span class="math inline">\(\mathrm{sign}(c)=
+\mathrm{sign}(g)\)</span> coordinatewise. Lion's first step is therefore exactly
+<span class="math inline">\(\eta\)</span> against the gradient sign on every coordinate — the demo asserts
+<span class="math inline">\([1,-1]\to[0.9,-0.9]\)</span> at <span class="math inline">\(\eta=0.1\)</span>. Adam's identical property needs bias
+correction; Lion has no second moment to correct.</p>
+<h3 id="signum--signsgd-momentum">Signum ≡ SignSGD-momentum <a class="header-anchor" href="#signum--signsgd-momentum">#</a></h3>
+<p>Unrolling Signum's buffer, <span class="math inline">\(m_t=\sum_{k\le t}\beta^{t-k}g_k\)</span>; SignSGD's EMA
+is <span class="math inline">\(b_t=(1-\beta)m_t\)</span>. Sign is scale-invariant for positive factors, so
+<span class="math inline">\(\mathrm{sign}(b_t)=\mathrm{sign}(m_t)\)</span> for all <span class="math inline">\(t\)</span> whenever the decays
+match — an exact equivalence, verified numerically in the demo.</p>
+<h3 id="convergence-neighbourhood">Convergence neighbourhood <a class="header-anchor" href="#convergence-neighbourhood">#</a></h3>
+<p>Because the step magnitude never drops below <span class="math inline">\(\eta\)</span> per active coordinate,
+sign methods do not converge to a point at constant <span class="math inline">\(\eta\)</span>: they enter an
+<span class="math inline">\(O(\eta)\)</span> neighbourhood of the optimum and bounce inside it (the 0.057
+residual above at <span class="math inline">\(\eta=0.02\)</span>). Lion's interpolation shrinks the effective
+bounce because <span class="math inline">\(c\)</span> flips sign sooner near the optimum — on the demo it
+lands essentially on <span class="math inline">\(x^*\)</span> — but production runs still decay <span class="math inline">\(\eta\)</span> or
+average (see <code>weight_averaging.py</code>).</p>
+<h2 id="code-walkthrough">Code walkthrough <a class="header-anchor" href="#code-walkthrough">#</a></h2>
+<p>The whole optimiser is one branch per variant:</p>
+<pre class="highlight"><code>            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"lion"</span><span class="p">,</span> <span class="s2">"lion_tiny"</span><span class="p">):</span>
+                <span class="n">interp</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">beta1</span> <span class="o">*</span> <span class="n">buf</span> <span class="o">+</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">beta1</span><span class="p">)</span> <span class="o">*</span> <span class="n">grad</span>
+                <span class="n">param</span> <span class="o">-=</span> <span class="bp">self</span><span class="o">.</span><span class="n">lr</span> <span class="o">*</span> <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sign</span><span class="p">(</span><span class="n">interp</span><span class="p">)</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">weight_decay</span> <span class="o">*</span> <span class="n">param</span><span class="p">)</span>
+                <span class="n">buf</span> <span class="o">*=</span> <span class="bp">self</span><span class="o">.</span><span class="n">beta2</span>
+                <span class="n">buf</span> <span class="o">+=</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">beta2</span><span class="p">)</span> <span class="o">*</span> <span class="n">grad</span>
+</code></pre>
+<p>Order matters twice over. The sign statistic <code>interp</code> is formed <em>before</em>
+the buffer update, so it mixes the old buffer with the fresh gradient; and
+the decay term multiplies the parameter inside the same <span class="math inline">\(\eta\)</span> bracket,
+which is what &quot;decoupled&quot; means for a sign method — decay is never passed
+through the sign.</p>
+<p>The signum pair shows the equivalence directly:</p>
+<pre class="highlight"><code>            <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"signum"</span><span class="p">:</span>
+                <span class="n">buf</span> <span class="o">*=</span> <span class="bp">self</span><span class="o">.</span><span class="n">beta1</span>
+                <span class="n">buf</span> <span class="o">+=</span> <span class="n">grad</span>
+                <span class="n">param</span> <span class="o">-=</span> <span class="bp">self</span><span class="o">.</span><span class="n">lr</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sign</span><span class="p">(</span><span class="n">buf</span><span class="p">)</span>
+            <span class="k">else</span><span class="p">:</span>  <span class="c1"># signsgd_momentum</span>
+                <span class="n">buf</span> <span class="o">*=</span> <span class="bp">self</span><span class="o">.</span><span class="n">beta1</span>
+                <span class="n">buf</span> <span class="o">+=</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">beta1</span><span class="p">)</span> <span class="o">*</span> <span class="n">grad</span>
+                <span class="n">param</span> <span class="o">-=</span> <span class="bp">self</span><span class="o">.</span><span class="n">lr</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sign</span><span class="p">(</span><span class="n">buf</span><span class="p">)</span>
+</code></pre>
+<p>Identical except for the <span class="math inline">\((1-\beta_1)\)</span> factor on the incoming gradient —
+exactly the constant the demo measures between the two buffers.</p>
+<h2 id="complexity">Complexity <a class="header-anchor" href="#complexity">#</a></h2>
+<p><span class="math inline">\(P\)</span> total parameters, one buffer per parameter tensor.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Variant</th>
+<th style="text-align:left">Time per step</th>
+<th style="text-align:left">State</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">all four</td>
+<td style="text-align:left"><span class="math inline">\(O(P)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(P)\)</span> (one buffer)</td>
+</tr>
+</tbody>
+</table>
+<p>Half of Adam's <span class="math inline">\(O(2P)\)</span> state and no second-moment reductions; on memory-bound
+accelerators this, not FLOPs, is the binding constraint Lion optimises for.</p>
+<h2 id="failure-modes">Failure modes <a class="header-anchor" href="#failure-modes">#</a></h2>
+<ol>
+<li><strong>Constant-<span class="math inline">\(\eta\)</span> limit cycle.</strong> Sign steps do not shrink near the
+optimum, so the residual floors at <span class="math inline">\(O(\eta)\)</span> (0.057 at <span class="math inline">\(\eta=0.02\)</span> for
+signum here). Decay <span class="math inline">\(\eta\)</span>, average iterates, or accept the neighbourhood
+— reporting &quot;convergence&quot; from the loss curve alone hides the bounce.</li>
+<li><strong>Learning rate scale.</strong> Lion's published recipe uses <span class="math inline">\(\eta\)</span> 3–10×
+smaller than AdamW's for the same model. Porting an Adam LR directly
+overshoots on every coordinate simultaneously; the demo's <span class="math inline">\(\eta=0.02\)</span>
+quadratic run is the scale that works there.</li>
+<li><strong>Sign discards magnitude information.</strong> A coordinate with gradient
+<span class="math inline">\(10^{-6}\)</span> and one with gradient <span class="math inline">\(10^{3}\)</span> move identically. When gradient
+magnitudes carry the signal (rare-feature embeddings), sign methods
+under-train the small-gradient coordinates unless <span class="math inline">\(\eta\)</span> is scheduled.</li>
+<li><strong>signum ≡ signsgd_momentum.</strong> Do not tune them as if they were different
+algorithms: with matched decay they are trajectory-identical (proven in
+the demo). Only the buffer's <em>scale</em> differs, which matters only if
+something else reads the buffer.</li>
+<li><strong><code>lion_tiny</code> is a configuration, not a new method.</strong> Its tighter betas
+help short runs forget stale buffers, but there is no separate theory:
+treat unexpected behaviour as Lion behaviour, not as a distinct failure
+mode.</li>
+</ol>
+<h2 id="applications">Applications <a class="header-anchor" href="#applications">#</a></h2>
+<p>Lion was designed for large transformer training, where halving optimiser
+state matters and its reported gains at scale (vision and language) come
+with a smaller <span class="math inline">\(\eta\)</span>. Signum/SignSGD-momentum appear in distributed
+training, where the sign doubles as a compressor (1 bit per coordinate).
+Small-model and edge training is the niche for <code>lion_tiny</code>'s tighter
+memory. None of the four should be the default for a first training run:
+AdamW's per-coordinate scaling is more forgiving, and the demo-sized problems
+here show why — the signum family's neighbourhood floor is visible at once.</p>
+<h2 id="references">References <a class="header-anchor" href="#references">#</a></h2>
+<ul>
+<li>Chen, X., Liang, C., Huang, D., Real, E., Wang, K., Pham, H., Dong, X.,
+Luong, T., Hsieh, C.-J., Lu, Y., Le, Q. V., Norouzi, M. and Dai, A. M.
+(2023). <em>Symbolic Discovery of Optimization Algorithms</em>. arXiv:2302.06675.
+(Lion)</li>
+<li>Bernstein, J., Wang, Y.-X., Azizzadenesheli, K. and Anandkumar, A. (2018).
+<em>signSGD: Compressed Optimisers for Non-Convex Problems</em>. International
+Conference on Machine Learning. (Signum / signSGD with momentum)</li>
+<li>Marten, K., Vyas, N., Sardana, N., Chen, X. and Ravichandran, P. (2024).
+<em>Lion Does Not Beat AdamW in Training Language Models</em>. arXiv:2403.11800.
+(The cautionary replication)</li>
+</ul>
+</div><nav class="pager" aria-label="Pagination"><a class="prev" href="weight_averaging.html"><small>Previous</small><span>Weight averaging</span></a><a class="next" href="lamb.html"><small>Next</small><span>LAMB</span></a></nav></div><aside class="layout__rail" aria-label="Section"><div class="rail-inner"><p class="rail-title">01 · Optimization</p><ul class="rail-list"><li><a href="sgd.html"><span>SGD</span></a></li><li><a href="adam.html"><span>Adam / AdamW</span></a></li><li><a href="adaptive.html"><span>Adaptive methods</span></a></li><li><a href="schedules.html"><span>Schedules</span></a></li><li><a href="em.html"><span>EM / MM</span></a></li><li><a href="second_order.html"><span>Second-order</span></a></li><li><a href="proximal.html"><span>Proximal methods</span></a></li><li><a href="weight_averaging.html"><span>Weight averaging</span></a></li><li><a href="lion.html" aria-current="page"><span>Lion</span></a></li><li><a href="lamb.html"><span>LAMB</span></a></li><li><a href="muon.html"><span>Muon</span></a></li><li><a href="soap.html"><span>SOAP</span></a></li><li><a href="natural_gradient.html"><span>Natural gradient</span></a></li><li><a href="sam.html"><span>SAM</span></a></li><li><a href="zeroth_order.html"><span>Zeroth-order</span></a></li><li><a href="lookahead.html"><span>Lookahead</span></a></li></ul><div class="rail-sub"><p class="rail-title">Chapters</p><ul class="rail-list"><li><a href="../00-primitives/index.html"><span class="jump">← 00 · Primitives</span></a></li><li><a href="../02-linear-models/index.html"><span class="jump">02 · Linear models&nbsp;→</span></a></li></ul></div><div class="rail-sub rail-toc"><p class="rail-title">On this page</p><ul class="rail-list"><li class="lvl2"><a href="#intuition">Intuition</a></li><li class="lvl3"><a href="#the-sign-is-the-update">The sign is the update</a></li><li class="lvl3"><a href="#lion-versus-signumsignsgd">Lion versus Signum/SignSGD</a></li><li class="lvl2"><a href="#variants">Variants</a></li><li class="lvl2"><a href="#derivation">Derivation</a></li><li class="lvl3"><a href="#why-the-first-step-is-exactly-">Why the first step is exactly \eta</a></li><li class="lvl3"><a href="#signum--signsgd-momentum">Signum ≡ SignSGD-momentum</a></li><li class="lvl3"><a href="#convergence-neighbourhood">Convergence neighbourhood</a></li><li class="lvl2"><a href="#code-walkthrough">Code walkthrough</a></li><li class="lvl2"><a href="#complexity">Complexity</a></li><li class="lvl2"><a href="#failure-modes">Failure modes</a></li><li class="lvl2"><a href="#applications">Applications</a></li><li class="lvl2"><a href="#references">References</a></li></ul></div></div></aside></div>
+</main>
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <span>MLAtoms · MIT · built from Markdown</span>
+    <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/01-optimization/lion.md">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../index.html">Home</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js?v=c30b083d" defer></script>
+</body>
+</html>

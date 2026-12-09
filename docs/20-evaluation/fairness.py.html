@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fairness metrics — fairness.py · MLAtoms</title>
+<meta name="description" content="Source of fairness.py: Demographic parity, equalised odds and group calibration.">
+<meta name="author" content="Abhinav Prabhakar">
+<meta name="generator" content="tools/site.py">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0e10" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://abhinav-prabhakar.github.io/MLAtoms/20-evaluation/fairness.py.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="sitemap" href="../sitemap.xml" type="application/xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MLAtoms">
+<meta property="og:title" content="Fairness metrics — fairness.py">
+<meta property="og:description" content="Source of fairness.py: Demographic parity, equalised odds and group calibration.">
+<meta property="og:url" content="https://abhinav-prabhakar.github.io/MLAtoms/20-evaluation/fairness.py.html">
+<meta property="og:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MLAtoms — the periodic table of machine learning">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Fairness metrics — fairness.py">
+<meta name="twitter:description" content="Source of fairness.py: Demographic parity, equalised odds and group calibration.">
+<meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta name="twitter:image:alt" content="The MLAtoms wordmark and tagline">
+<script type="application/ld+json">{"@type": "SoftwareSourceCode", "name": "Fairness metrics \u2014 fairness.py", "programmingLanguage": "Python", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/20-evaluation/fairness.py.html", "description": "Source of fairness.py: Demographic parity, equalised odds and group calibration.", "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
+<link rel="stylesheet" href="../assets/style.css?v=c30b083d">
+<script>
+  try {
+    var t = localStorage.getItem("mlatoms-theme");
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+</head>
+<body data-root="../">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="../index.html">
+      <img src="../assets/favicon.svg" alt="" width="22" height="22">
+      <span>MLAtoms</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html#contents" aria-current="page">Chapters</a><a href="../docs/index.html">Docs</a><a href="https://github.com/Abhinav-Prabhakar/MLAtoms">GitHub</a></nav>
+    <button class="icon-btn" type="button" data-search-open aria-label="Search">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg></span>
+      <span class="icon-btn__label">Search</span>
+      <kbd class="search-key">/</kbd>
+    </button>
+    <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg></span>
+    </button>
+  </div>
+</header>
+<dialog class="search" aria-label="Search MLAtoms">
+  <form class="search__form" method="dialog" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>
+    <input type="search" name="q" placeholder="Search atoms, variants, chapters…" autocomplete="off" spellcheck="false" aria-label="Search query">
+    <kbd class="search-key">esc</kbd>
+  </form>
+  <ul class="search__results"></ul>
+  <p class="search__status search__hint">Type to search atoms, variants, chapters and docs.</p>
+</dialog>
+<main id="main" class="shell">
+<div class="layout layout--wide"><div><div class="prose code-page"><p class="page-meta"><a href="./index.html">20 · Evaluation &amp; uncertainty</a><span class="page-meta__sep">/</span><a href="fairness.html">Fairness metrics</a><span class="page-meta__sep">/</span><span>source</span></p><h1>fairness.py</h1><p class="code-page__bar"><span>344 lines</span><span>·</span><span>5 variants</span><a class="btn" href="fairness.py">Raw file</a><a class="btn" href="fairness.html">Companion</a></p><pre class="highlight"><code><span class="sd">"""Fairness metrics — group rates, and which equality they measure.</span>
+
+<span class="sd">Chapter:   20-evaluation</span>
+<span class="sd">Companion: fairness.md</span>
+<span class="sd">Tier 3 · 5 variants: demographic_parity, equalized_odds, equal_opportunity,</span>
+<span class="sd">calibration_by_group, disparate_impact</span>
+
+<span class="sd">Every variant reads the same two tables — selection rates by group, and</span>
+<span class="sd">error rates by group — and summarises a different column:</span>
+
+<span class="sd">    demographic_parity   selection rates equal across groups</span>
+<span class="sd">    equal_opportunity    true positive rates equal (among the positives)</span>
+<span class="sd">    equalized_odds       TPRs and FPRs both equal across groups</span>
+<span class="sd">    disparate_impact     worst/best selection ratio (the four-fifths rule)</span>
+<span class="sd">    calibration_by_group predicted probabilities mean the same thing in</span>
+<span class="sd">                         every group (per-group ECE and calibration gap)</span>
+
+<span class="sd">`fit(y_true, scores, groups)` takes binary `y_true` of shape `(n,)`, a</span>
+<span class="sd">`scores` array of shape `(n,)` that is either binary predictions in</span>
+<span class="sd">{0, 1} or probabilities in [0, 1] (thresholded at `threshold` to form</span>
+<span class="sd">predictions), and group labels `groups` of shape `(n,)`. `summary()`</span>
+<span class="sd">returns the full report dict regardless of variant; `variant` picks</span>
+<span class="sd">which headline number is also exposed as `statistic`.</span>
+<span class="sd">"""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="n">VARIANTS</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"demographic_parity"</span><span class="p">,</span>
+    <span class="s2">"equalized_odds"</span><span class="p">,</span>
+    <span class="s2">"equal_opportunity"</span><span class="p">,</span>
+    <span class="s2">"calibration_by_group"</span><span class="p">,</span>
+    <span class="s2">"disparate_impact"</span><span class="p">,</span>
+<span class="p">)</span>
+
+
+<span class="c1"># --------------------------------------------------------------------------- #</span>
+<span class="c1"># Validation</span>
+<span class="c1"># --------------------------------------------------------------------------- #</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_check_binary</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+    <span class="n">arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">arr</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must be a 1-D array"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">arr</span><span class="o">.</span><span class="n">size</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> needs at least 2 values"</span><span class="p">)</span>
+    <span class="n">vals</span> <span class="o">=</span> <span class="n">arr</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">vals</span><span class="p">)):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must be finite"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">vals</span><span class="p">,</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">])):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must be binary (0/1)"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">vals</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_ece</span><span class="p">(</span><span class="n">scores</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">y</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">n_bins</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+    <span class="n">edges</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="n">n_bins</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="n">idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">digitize</span><span class="p">(</span><span class="n">scores</span><span class="p">,</span> <span class="n">edges</span><span class="p">[</span><span class="mi">1</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]),</span> <span class="mi">0</span><span class="p">,</span> <span class="n">n_bins</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="n">counts</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">bincount</span><span class="p">(</span><span class="n">idx</span><span class="p">,</span> <span class="n">minlength</span><span class="o">=</span><span class="n">n_bins</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>
+    <span class="n">score_sum</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">bincount</span><span class="p">(</span><span class="n">idx</span><span class="p">,</span> <span class="n">weights</span><span class="o">=</span><span class="n">scores</span><span class="p">,</span> <span class="n">minlength</span><span class="o">=</span><span class="n">n_bins</span><span class="p">)</span>
+    <span class="n">pos_sum</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">bincount</span><span class="p">(</span><span class="n">idx</span><span class="p">,</span> <span class="n">weights</span><span class="o">=</span><span class="n">y</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">),</span> <span class="n">minlength</span><span class="o">=</span><span class="n">n_bins</span><span class="p">)</span>
+    <span class="n">keep</span> <span class="o">=</span> <span class="n">counts</span> <span class="o">&gt;</span> <span class="mi">0</span>
+    <span class="n">gaps</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">pos_sum</span><span class="p">[</span><span class="n">keep</span><span class="p">]</span> <span class="o">/</span> <span class="n">counts</span><span class="p">[</span><span class="n">keep</span><span class="p">]</span> <span class="o">-</span> <span class="n">score_sum</span><span class="p">[</span><span class="n">keep</span><span class="p">]</span> <span class="o">/</span> <span class="n">counts</span><span class="p">[</span><span class="n">keep</span><span class="p">])</span>
+    <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">counts</span><span class="p">[</span><span class="n">keep</span><span class="p">]</span> <span class="o">/</span> <span class="n">scores</span><span class="o">.</span><span class="n">size</span> <span class="o">*</span> <span class="n">gaps</span><span class="p">))</span>
+
+
+<span class="c1"># --------------------------------------------------------------------------- #</span>
+<span class="c1"># Fairness report</span>
+<span class="c1"># --------------------------------------------------------------------------- #</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Fairness</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Group fairness metrics for a binary decision rule.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    variant : one of VARIANTS</span>
+<span class="sd">        Headline metric exposed as `summary()["statistic"]`.</span>
+<span class="sd">    threshold : float, default 0.5</span>
+<span class="sd">        Cut applied to non-binary scores to form predictions.</span>
+<span class="sd">    n_bins : int, default 10</span>
+<span class="sd">        Equal-width bins for per-group calibration error.</span>
+<span class="sd">    """</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">variant</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"demographic_parity"</span><span class="p">,</span>
+        <span class="n">threshold</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.5</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">n_bins</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">10</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">variant</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">VARIANTS</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"variant must be one of </span><span class="si">{</span><span class="n">VARIANTS</span><span class="si">}</span><span class="s2">, got </span><span class="si">{</span><span class="n">variant</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="n">thresh</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">threshold</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">thresh</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="mf">0.0</span> <span class="o">&lt;</span> <span class="n">thresh</span> <span class="o">&lt;</span> <span class="mf">1.0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"threshold must lie in (0, 1)"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">n_bins</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">int</span><span class="p">(</span><span class="n">n_bins</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"n_bins must be at least 2"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">=</span> <span class="n">variant</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">threshold</span> <span class="o">=</span> <span class="n">thresh</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">n_bins</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">n_bins</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">result_</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">y_true</span><span class="p">,</span> <span class="n">scores</span><span class="p">,</span> <span class="n">groups</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Fairness</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Compute every group metric; store the report in `result_`."""</span>
+        <span class="n">y</span> <span class="o">=</span> <span class="n">_check_binary</span><span class="p">(</span><span class="n">y_true</span><span class="p">,</span> <span class="s2">"y_true"</span><span class="p">)</span>
+        <span class="n">groups_arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">groups</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">groups_arr</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span> <span class="ow">or</span> <span class="n">groups_arr</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="n">y</span><span class="o">.</span><span class="n">shape</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"groups must be a 1-D array matching y_true"</span><span class="p">)</span>
+        <span class="n">score_arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">scores</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">score_arr</span><span class="o">.</span><span class="n">shape</span> <span class="o">!=</span> <span class="n">y</span><span class="o">.</span><span class="n">shape</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"scores must be a 1-D array matching y_true"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">score_arr</span><span class="p">)):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"scores must be finite"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">score_arr</span> <span class="o">&lt;</span> <span class="mf">0.0</span><span class="p">)</span> <span class="ow">or</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">score_arr</span> <span class="o">&gt;</span> <span class="mf">1.0</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"scores must lie in [0, 1]"</span><span class="p">)</span>
+        <span class="n">unique_groups</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">groups_arr</span><span class="p">))</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">unique_groups</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"fairness metrics need at least 2 groups"</span><span class="p">)</span>
+        <span class="n">is_binary_scores</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">score_arr</span><span class="p">,</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">])))</span>
+        <span class="n">y_pred</span> <span class="o">=</span> <span class="n">score_arr</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span> <span class="k">if</span> <span class="n">is_binary_scores</span> <span class="k">else</span> <span class="p">(</span>
+            <span class="n">score_arr</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">threshold</span>
+        <span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">)</span>
+
+        <span class="n">selection</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="n">tpr</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="n">fpr</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="n">prevalence</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="n">calibration_gap</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="n">ece_by_group</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{}</span>
+        <span class="k">for</span> <span class="n">g</span> <span class="ow">in</span> <span class="n">unique_groups</span><span class="p">:</span>
+            <span class="n">mask</span> <span class="o">=</span> <span class="n">groups_arr</span> <span class="o">==</span> <span class="n">g</span>
+            <span class="n">key</span> <span class="o">=</span> <span class="n">g</span><span class="o">.</span><span class="n">item</span><span class="p">()</span> <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">g</span><span class="p">,</span> <span class="s2">"item"</span><span class="p">)</span> <span class="k">else</span> <span class="n">g</span>
+            <span class="n">selection</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">y_pred</span><span class="p">[</span><span class="n">mask</span><span class="p">]))</span>
+            <span class="n">prevalence</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">y</span><span class="p">[</span><span class="n">mask</span><span class="p">]))</span>
+            <span class="n">pos</span> <span class="o">=</span> <span class="n">mask</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">y</span> <span class="o">==</span> <span class="mi">1</span><span class="p">)</span>
+            <span class="n">neg</span> <span class="o">=</span> <span class="n">mask</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">y</span> <span class="o">==</span> <span class="mi">0</span><span class="p">)</span>
+            <span class="n">tpr</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">y_pred</span><span class="p">[</span><span class="n">pos</span><span class="p">]))</span> <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">pos</span><span class="p">)</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="s2">"nan"</span><span class="p">)</span>
+            <span class="n">fpr</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">y_pred</span><span class="p">[</span><span class="n">neg</span><span class="p">]))</span> <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">neg</span><span class="p">)</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="s2">"nan"</span><span class="p">)</span>
+            <span class="n">calibration_gap</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span>
+                <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">score_arr</span><span class="p">[</span><span class="n">mask</span><span class="p">])</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">y</span><span class="p">[</span><span class="n">mask</span><span class="p">])</span>
+            <span class="p">)</span>
+            <span class="n">ece_by_group</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">_ece</span><span class="p">(</span><span class="n">score_arr</span><span class="p">[</span><span class="n">mask</span><span class="p">],</span> <span class="n">y</span><span class="p">[</span><span class="n">mask</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_bins</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"equalized_odds"</span><span class="p">,</span> <span class="s2">"equal_opportunity"</span><span class="p">):</span>
+            <span class="k">for</span> <span class="n">g</span> <span class="ow">in</span> <span class="n">unique_groups</span><span class="p">:</span>
+                <span class="n">key</span> <span class="o">=</span> <span class="n">g</span><span class="o">.</span><span class="n">item</span><span class="p">()</span> <span class="k">if</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">g</span><span class="p">,</span> <span class="s2">"item"</span><span class="p">)</span> <span class="k">else</span> <span class="n">g</span>
+                <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">tpr</span><span class="p">[</span><span class="n">key</span><span class="p">]):</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"group </span><span class="si">{</span><span class="n">key</span><span class="si">!r}</span><span class="s2"> has no positive labels; "</span>
+                        <span class="s2">"TPR-based metrics are undefined there"</span>
+                    <span class="p">)</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"equalized_odds"</span> <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">fpr</span><span class="p">[</span><span class="n">key</span><span class="p">]):</span>
+                    <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                        <span class="sa">f</span><span class="s2">"group </span><span class="si">{</span><span class="n">key</span><span class="si">!r}</span><span class="s2"> has no negative labels; "</span>
+                        <span class="s2">"FPR-based metrics are undefined there"</span>
+                    <span class="p">)</span>
+
+        <span class="n">sel_values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">selection</span><span class="o">.</span><span class="n">values</span><span class="p">()),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="n">tpr_values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">tpr</span><span class="o">.</span><span class="n">values</span><span class="p">()),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="n">fpr_values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">fpr</span><span class="o">.</span><span class="n">values</span><span class="p">()),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="n">dp_diff</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">sel_values</span><span class="o">.</span><span class="n">max</span><span class="p">()</span> <span class="o">-</span> <span class="n">sel_values</span><span class="o">.</span><span class="n">min</span><span class="p">())</span>
+        <span class="n">max_sel</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">sel_values</span><span class="o">.</span><span class="n">max</span><span class="p">())</span>
+        <span class="n">ratio</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">sel_values</span><span class="o">.</span><span class="n">min</span><span class="p">()</span> <span class="o">/</span> <span class="n">max_sel</span><span class="p">)</span> <span class="k">if</span> <span class="n">max_sel</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="mf">1.0</span>
+        <span class="n">tpr_diff</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">nanmax</span><span class="p">(</span><span class="n">tpr_values</span><span class="p">)</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">nanmin</span><span class="p">(</span><span class="n">tpr_values</span><span class="p">))</span>
+        <span class="n">fpr_diff</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">nanmax</span><span class="p">(</span><span class="n">fpr_values</span><span class="p">)</span> <span class="o">-</span> <span class="n">np</span><span class="o">.</span><span class="n">nanmin</span><span class="p">(</span><span class="n">fpr_values</span><span class="p">))</span>
+        <span class="n">ece_values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">ece_by_group</span><span class="o">.</span><span class="n">values</span><span class="p">()),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="n">gap_values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">calibration_gap</span><span class="o">.</span><span class="n">values</span><span class="p">()),</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="n">headlines</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"demographic_parity"</span><span class="p">:</span> <span class="n">dp_diff</span><span class="p">,</span>
+            <span class="s2">"equalized_odds"</span><span class="p">:</span> <span class="nb">max</span><span class="p">(</span><span class="n">tpr_diff</span><span class="p">,</span> <span class="n">fpr_diff</span><span class="p">),</span>
+            <span class="s2">"equal_opportunity"</span><span class="p">:</span> <span class="n">tpr_diff</span><span class="p">,</span>
+            <span class="s2">"calibration_by_group"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">ece_values</span><span class="p">)),</span>
+            <span class="s2">"disparate_impact"</span><span class="p">:</span> <span class="n">ratio</span><span class="p">,</span>
+        <span class="p">}</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">result_</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"variant"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span><span class="p">,</span>
+            <span class="s2">"statistic"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">headlines</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">variant</span><span class="p">]),</span>
+            <span class="s2">"groups"</span><span class="p">:</span> <span class="n">unique_groups</span><span class="p">,</span>
+            <span class="s2">"selection_rate"</span><span class="p">:</span> <span class="n">selection</span><span class="p">,</span>
+            <span class="s2">"prevalence"</span><span class="p">:</span> <span class="n">prevalence</span><span class="p">,</span>
+            <span class="s2">"tpr"</span><span class="p">:</span> <span class="n">tpr</span><span class="p">,</span>
+            <span class="s2">"fpr"</span><span class="p">:</span> <span class="n">fpr</span><span class="p">,</span>
+            <span class="s2">"demographic_parity_difference"</span><span class="p">:</span> <span class="n">dp_diff</span><span class="p">,</span>
+            <span class="s2">"demographic_parity_ratio"</span><span class="p">:</span> <span class="n">ratio</span><span class="p">,</span>
+            <span class="s2">"disparate_impact"</span><span class="p">:</span> <span class="n">ratio</span><span class="p">,</span>
+            <span class="s2">"reference_group"</span><span class="p">:</span> <span class="n">unique_groups</span><span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">sel_values</span><span class="p">))],</span>
+            <span class="s2">"four_fifths_met"</span><span class="p">:</span> <span class="nb">bool</span><span class="p">(</span><span class="n">ratio</span> <span class="o">&gt;=</span> <span class="mf">0.8</span><span class="p">),</span>
+            <span class="s2">"equal_opportunity_difference"</span><span class="p">:</span> <span class="n">tpr_diff</span><span class="p">,</span>
+            <span class="s2">"equalized_odds_tpr_difference"</span><span class="p">:</span> <span class="n">tpr_diff</span><span class="p">,</span>
+            <span class="s2">"equalized_odds_fpr_difference"</span><span class="p">:</span> <span class="n">fpr_diff</span><span class="p">,</span>
+            <span class="s2">"calibration_gap"</span><span class="p">:</span> <span class="n">calibration_gap</span><span class="p">,</span>
+            <span class="s2">"ece_by_group"</span><span class="p">:</span> <span class="n">ece_by_group</span><span class="p">,</span>
+            <span class="s2">"max_ece"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">ece_values</span><span class="p">)),</span>
+            <span class="s2">"max_abs_calibration_gap"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">gap_values</span><span class="p">))),</span>
+            <span class="s2">"n_bins"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_bins</span><span class="p">,</span>
+            <span class="s2">"threshold"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">threshold</span><span class="p">,</span>
+        <span class="p">}</span>
+        <span class="k">return</span> <span class="bp">self</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">summary</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""The full report dict computed by `fit`."""</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">result_</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"call fit before summary"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="nb">dict</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">result_</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">fairness_report</span><span class="p">(</span><span class="n">y_true</span><span class="p">,</span> <span class="n">scores</span><span class="p">,</span> <span class="n">groups</span><span class="p">,</span> <span class="n">threshold</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.5</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""All group metrics at once (the `demographic_parity` headline)."""</span>
+    <span class="k">return</span> <span class="n">Fairness</span><span class="p">(</span><span class="s2">"demographic_parity"</span><span class="p">,</span> <span class="n">threshold</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
+        <span class="n">y_true</span><span class="p">,</span> <span class="n">scores</span><span class="p">,</span> <span class="n">groups</span>
+    <span class="p">)</span><span class="o">.</span><span class="n">summary</span><span class="p">()</span>
+
+
+<span class="c1"># --------------------------------------------------------------------------- #</span>
+<span class="c1"># Demo</span>
+<span class="c1"># --------------------------------------------------------------------------- #</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_block</span><span class="p">(</span><span class="n">n_pos</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">n_neg</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">tp</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">fp</span><span class="p">:</span> <span class="nb">int</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""(y, y_pred) block with `tp` of `n_pos` positives caught, `fp` false alarms."""</span>
+    <span class="n">y</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span>
+        <span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">n_pos</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n_neg</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">)]</span>
+    <span class="p">)</span>
+    <span class="n">pred</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span>
+        <span class="p">[</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">tp</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">),</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n_pos</span> <span class="o">-</span> <span class="n">tp</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">),</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">fp</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">),</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n_neg</span> <span class="o">-</span> <span class="n">fp</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">),</span>
+        <span class="p">]</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">y</span><span class="p">,</span> <span class="n">pred</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="c1"># Group A: TPR 0.80, FPR 0.10 -&gt; selection 0.45.</span>
+    <span class="c1"># Group B: TPR 0.60, FPR 0.20 -&gt; selection 0.40.</span>
+    <span class="n">y_a</span><span class="p">,</span> <span class="n">p_a</span> <span class="o">=</span> <span class="n">_block</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span> <span class="mi">100</span><span class="p">,</span> <span class="mi">80</span><span class="p">,</span> <span class="mi">10</span><span class="p">)</span>
+    <span class="n">y_b</span><span class="p">,</span> <span class="n">p_b</span> <span class="o">=</span> <span class="n">_block</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span> <span class="mi">100</span><span class="p">,</span> <span class="mi">60</span><span class="p">,</span> <span class="mi">20</span><span class="p">)</span>
+    <span class="n">y</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">y_a</span><span class="p">,</span> <span class="n">y_b</span><span class="p">])</span>
+    <span class="n">pred</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">p_a</span><span class="p">,</span> <span class="n">p_b</span><span class="p">])</span>
+    <span class="n">groups</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="s2">"A"</span><span class="p">]</span> <span class="o">*</span> <span class="mi">200</span> <span class="o">+</span> <span class="p">[</span><span class="s2">"B"</span><span class="p">]</span> <span class="o">*</span> <span class="mi">200</span><span class="p">)</span>
+
+    <span class="n">report</span> <span class="o">=</span> <span class="n">fairness_report</span><span class="p">(</span><span class="n">y</span><span class="p">,</span> <span class="n">pred</span><span class="p">,</span> <span class="n">groups</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"fairness: selection A </span><span class="si">{</span><span class="n">report</span><span class="p">[</span><span class="s1">'selection_rate'</span><span class="p">][</span><span class="s1">'A'</span><span class="p">]</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> "</span>
+          <span class="sa">f</span><span class="s2">"B </span><span class="si">{</span><span class="n">report</span><span class="p">[</span><span class="s1">'selection_rate'</span><span class="p">][</span><span class="s1">'B'</span><span class="p">]</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> (truth 0.450/0.400)"</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">report</span><span class="p">[</span><span class="s2">"selection_rate"</span><span class="p">]</span> <span class="o">==</span> <span class="p">{</span><span class="s2">"A"</span><span class="p">:</span> <span class="mf">0.45</span><span class="p">,</span> <span class="s2">"B"</span><span class="p">:</span> <span class="mf">0.40</span><span class="p">}</span>
+    <span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">report</span><span class="p">[</span><span class="s2">"tpr"</span><span class="p">][</span><span class="s2">"A"</span><span class="p">]</span> <span class="o">-</span> <span class="mf">0.8</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-12</span>
+    <span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">report</span><span class="p">[</span><span class="s2">"tpr"</span><span class="p">][</span><span class="s2">"B"</span><span class="p">]</span> <span class="o">-</span> <span class="mf">0.6</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-12</span>
+    <span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">report</span><span class="p">[</span><span class="s2">"fpr"</span><span class="p">][</span><span class="s2">"A"</span><span class="p">]</span> <span class="o">-</span> <span class="mf">0.1</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-12</span>
+    <span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">report</span><span class="p">[</span><span class="s2">"fpr"</span><span class="p">][</span><span class="s2">"B"</span><span class="p">]</span> <span class="o">-</span> <span class="mf">0.2</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-12</span>
+
+    <span class="n">expected_headlines</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"demographic_parity"</span><span class="p">:</span> <span class="mf">0.05</span><span class="p">,</span>
+        <span class="s2">"equal_opportunity"</span><span class="p">:</span> <span class="mf">0.20</span><span class="p">,</span>
+        <span class="s2">"equalized_odds"</span><span class="p">:</span> <span class="mf">0.20</span><span class="p">,</span>
+        <span class="s2">"disparate_impact"</span><span class="p">:</span> <span class="mf">0.40</span> <span class="o">/</span> <span class="mf">0.45</span><span class="p">,</span>
+    <span class="p">}</span>
+    <span class="k">for</span> <span class="n">variant</span><span class="p">,</span> <span class="n">expected</span> <span class="ow">in</span> <span class="n">expected_headlines</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">got</span> <span class="o">=</span> <span class="n">Fairness</span><span class="p">(</span><span class="n">variant</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">y</span><span class="p">,</span> <span class="n">pred</span><span class="p">,</span> <span class="n">groups</span><span class="p">)</span><span class="o">.</span><span class="n">summary</span><span class="p">()</span>
+        <span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">got</span><span class="p">[</span><span class="s2">"statistic"</span><span class="p">]</span> <span class="o">-</span> <span class="n">expected</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-12</span><span class="p">,</span> <span class="p">(</span><span class="n">variant</span><span class="p">,</span> <span class="n">got</span><span class="p">[</span><span class="s2">"statistic"</span><span class="p">])</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"fairness: </span><span class="si">{</span><span class="n">variant</span><span class="si">:</span><span class="s2">22s</span><span class="si">}</span><span class="s2"> headline </span><span class="si">{</span><span class="n">got</span><span class="p">[</span><span class="s1">'statistic'</span><span class="p">]</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2"> "</span>
+              <span class="sa">f</span><span class="s2">"(by construction </span><span class="si">{</span><span class="n">expected</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
+    <span class="n">odds</span> <span class="o">=</span> <span class="n">Fairness</span><span class="p">(</span><span class="s2">"equalized_odds"</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">y</span><span class="p">,</span> <span class="n">pred</span><span class="p">,</span> <span class="n">groups</span><span class="p">)</span><span class="o">.</span><span class="n">summary</span><span class="p">()</span>
+    <span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">odds</span><span class="p">[</span><span class="s2">"equalized_odds_fpr_difference"</span><span class="p">]</span> <span class="o">-</span> <span class="mf">0.10</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-12</span>
+    <span class="k">assert</span> <span class="n">odds</span><span class="p">[</span><span class="s2">"four_fifths_met"</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">True</span>
+    <span class="k">assert</span> <span class="n">odds</span><span class="p">[</span><span class="s2">"reference_group"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"A"</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"fairness: equalized odds FPR gap "</span>
+          <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">odds</span><span class="p">[</span><span class="s1">'equalized_odds_fpr_difference'</span><span class="p">]</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> (truth 0.100), "</span>
+          <span class="sa">f</span><span class="s2">"four-fifths met: </span><span class="si">{</span><span class="n">odds</span><span class="p">[</span><span class="s1">'four_fifths_met'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="c1"># A sharper selection gap flips the four-fifths verdict.</span>
+    <span class="n">_y_b2</span><span class="p">,</span> <span class="n">p_b2</span> <span class="o">=</span> <span class="n">_block</span><span class="p">(</span><span class="mi">100</span><span class="p">,</span> <span class="mi">100</span><span class="p">,</span> <span class="mi">40</span><span class="p">,</span> <span class="mi">5</span><span class="p">)</span>
+    <span class="n">y2</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">y_a</span><span class="p">,</span> <span class="n">_y_b2</span><span class="p">])</span>
+    <span class="n">pred2</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">p_a</span><span class="p">,</span> <span class="n">p_b2</span><span class="p">])</span>
+    <span class="n">bad</span> <span class="o">=</span> <span class="n">fairness_report</span><span class="p">(</span><span class="n">y2</span><span class="p">,</span> <span class="n">pred2</span><span class="p">,</span> <span class="n">groups</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">bad</span><span class="p">[</span><span class="s2">"disparate_impact"</span><span class="p">]</span> <span class="o">-</span> <span class="mf">0.225</span> <span class="o">/</span> <span class="mf">0.45</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-12</span>
+    <span class="k">assert</span> <span class="n">bad</span><span class="p">[</span><span class="s2">"four_fifths_met"</span><span class="p">]</span> <span class="ow">is</span> <span class="kc">False</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"fairness: disparate impact </span><span class="si">{</span><span class="n">bad</span><span class="p">[</span><span class="s1">'disparate_impact'</span><span class="p">]</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> when "</span>
+          <span class="sa">f</span><span class="s2">"B selection drops to 0.225, four-fifths met: "</span>
+          <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">bad</span><span class="p">[</span><span class="s1">'four_fifths_met'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="c1"># Calibration by group: A is exactly calibrated in every decile bin,</span>
+    <span class="c1"># B's scores sit 0.2 above its true rates (one bin clipped at 0).</span>
+    <span class="n">levels</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="mf">0.1</span><span class="p">,</span> <span class="mf">0.3</span><span class="p">,</span> <span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.7</span><span class="p">,</span> <span class="mf">0.9</span><span class="p">])</span>
+    <span class="n">per_level</span> <span class="o">=</span> <span class="mi">100</span>
+    <span class="n">scores_list</span><span class="p">,</span> <span class="n">y_list</span><span class="p">,</span> <span class="n">group_list</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[],</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">group_name</span><span class="p">,</span> <span class="n">shift</span> <span class="ow">in</span> <span class="p">((</span><span class="s2">"A"</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">),</span> <span class="p">(</span><span class="s2">"B"</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">)):</span>
+        <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">levels</span><span class="p">:</span>
+            <span class="n">true_rate</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="n">p</span> <span class="o">-</span> <span class="n">shift</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+            <span class="n">n_pos</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="nb">round</span><span class="p">(</span><span class="n">true_rate</span> <span class="o">*</span> <span class="n">per_level</span><span class="p">))</span>
+            <span class="n">scores_list</span><span class="o">.</span><span class="n">extend</span><span class="p">([</span><span class="n">p</span><span class="p">]</span> <span class="o">*</span> <span class="n">per_level</span><span class="p">)</span>
+            <span class="n">y_list</span><span class="o">.</span><span class="n">extend</span><span class="p">([</span><span class="mi">1</span><span class="p">]</span> <span class="o">*</span> <span class="n">n_pos</span> <span class="o">+</span> <span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="n">per_level</span> <span class="o">-</span> <span class="n">n_pos</span><span class="p">))</span>
+            <span class="n">group_list</span><span class="o">.</span><span class="n">extend</span><span class="p">([</span><span class="n">group_name</span><span class="p">]</span> <span class="o">*</span> <span class="n">per_level</span><span class="p">)</span>
+    <span class="n">scores_cal</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">scores_list</span><span class="p">)</span>
+    <span class="n">y_cal</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">y_list</span><span class="p">)</span>
+    <span class="n">groups_cal</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">group_list</span><span class="p">)</span>
+    <span class="n">cal</span> <span class="o">=</span> <span class="n">Fairness</span><span class="p">(</span><span class="s2">"calibration_by_group"</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
+        <span class="n">y_cal</span><span class="p">,</span> <span class="n">scores_cal</span><span class="p">,</span> <span class="n">groups_cal</span>
+    <span class="p">)</span><span class="o">.</span><span class="n">summary</span><span class="p">()</span>
+    <span class="k">assert</span> <span class="n">cal</span><span class="p">[</span><span class="s2">"ece_by_group"</span><span class="p">][</span><span class="s2">"A"</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mf">1e-12</span><span class="p">,</span> <span class="n">cal</span><span class="p">[</span><span class="s2">"ece_by_group"</span><span class="p">]</span>
+    <span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">cal</span><span class="p">[</span><span class="s2">"ece_by_group"</span><span class="p">][</span><span class="s2">"B"</span><span class="p">]</span> <span class="o">-</span> <span class="mf">0.18</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-9</span><span class="p">,</span> <span class="n">cal</span><span class="p">[</span><span class="s2">"ece_by_group"</span><span class="p">]</span>
+    <span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">cal</span><span class="p">[</span><span class="s2">"calibration_gap"</span><span class="p">][</span><span class="s2">"B"</span><span class="p">]</span> <span class="o">-</span> <span class="mf">0.18</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-9</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"fairness: calibration ECE A </span><span class="si">{</span><span class="n">cal</span><span class="p">[</span><span class="s1">'ece_by_group'</span><span class="p">][</span><span class="s1">'A'</span><span class="p">]</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> "</span>
+          <span class="sa">f</span><span class="s2">"B </span><span class="si">{</span><span class="n">cal</span><span class="p">[</span><span class="s1">'ece_by_group'</span><span class="p">][</span><span class="s1">'B'</span><span class="p">]</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> (by construction 0.000/0.180)"</span><span class="p">)</span>
+
+    <span class="c1"># Probability scores are thresholded for the rate-based metrics.</span>
+    <span class="n">prob_report</span> <span class="o">=</span> <span class="n">Fairness</span><span class="p">(</span><span class="s2">"demographic_parity"</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
+        <span class="n">y</span><span class="p">,</span> <span class="n">pred</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span> <span class="o">*</span> <span class="mf">0.4</span> <span class="o">+</span> <span class="mf">0.3</span><span class="p">,</span> <span class="n">groups</span>
+    <span class="p">)</span><span class="o">.</span><span class="n">summary</span><span class="p">()</span>
+    <span class="c1"># {"0.3" for pred 0, "0.7" for pred 1} reproduces the binary rates.</span>
+    <span class="k">assert</span> <span class="n">prob_report</span><span class="p">[</span><span class="s2">"selection_rate"</span><span class="p">]</span> <span class="o">==</span> <span class="p">{</span><span class="s2">"A"</span><span class="p">:</span> <span class="mf">0.45</span><span class="p">,</span> <span class="s2">"B"</span><span class="p">:</span> <span class="mf">0.40</span><span class="p">}</span>
+
+    <span class="n">refused</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="n">bad_calls</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">Fairness</span><span class="p">(</span><span class="n">variant</span><span class="o">=</span><span class="s2">"unknown"</span><span class="p">),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">Fairness</span><span class="p">(</span><span class="n">threshold</span><span class="o">=</span><span class="mf">1.0</span><span class="p">),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">Fairness</span><span class="p">(</span><span class="n">n_bins</span><span class="o">=</span><span class="mi">1</span><span class="p">),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">Fairness</span><span class="p">(</span><span class="s2">"demographic_parity"</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">y</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">pred</span><span class="p">,</span> <span class="n">groups</span><span class="p">),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">Fairness</span><span class="p">(</span><span class="s2">"demographic_parity"</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">y</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="n">y</span><span class="p">),</span> <span class="n">pred</span><span class="p">,</span> <span class="n">groups</span>
+        <span class="p">),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">Fairness</span><span class="p">(</span><span class="s2">"demographic_parity"</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
+            <span class="n">y</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">pred</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span> <span class="mf">1.5</span><span class="p">,</span> <span class="n">pred</span><span class="p">),</span> <span class="n">groups</span>
+        <span class="p">),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">Fairness</span><span class="p">(</span><span class="s2">"demographic_parity"</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
+            <span class="n">y</span><span class="p">,</span> <span class="n">pred</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="s2">"A"</span><span class="p">]</span> <span class="o">*</span> <span class="mi">400</span><span class="p">)</span>
+        <span class="p">),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">Fairness</span><span class="p">(</span><span class="s2">"equal_opportunity"</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">),</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="mi">4</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">),</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="s2">"A"</span><span class="p">,</span> <span class="s2">"A"</span><span class="p">,</span> <span class="s2">"B"</span><span class="p">,</span> <span class="s2">"B"</span><span class="p">]),</span>
+        <span class="p">),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">Fairness</span><span class="p">(</span><span class="s2">"demographic_parity"</span><span class="p">)</span><span class="o">.</span><span class="n">summary</span><span class="p">(),</span>
+    <span class="p">]</span>
+    <span class="k">for</span> <span class="n">call</span> <span class="ow">in</span> <span class="n">bad_calls</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">call</span><span class="p">()</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">RuntimeError</span><span class="p">):</span>
+            <span class="n">refused</span> <span class="o">+=</span> <span class="mi">1</span>
+    <span class="k">assert</span> <span class="n">refused</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">bad_calls</span><span class="p">),</span> <span class="n">refused</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"fairness: </span><span class="si">{</span><span class="n">refused</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">bad_calls</span><span class="p">)</span><span class="si">}</span><span class="s2"> malformed calls refused"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"fairness demo passed"</span><span class="p">)</span>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="n">main</span><span class="p">()</span>
+</code></pre></div></div><aside class="layout__rail" aria-label="Section"><div class="rail-inner"><p class="rail-title">20 · Evaluation &amp; uncertainty</p><ul class="rail-list"><li><a href="resampling.html"><span>Resampling</span></a></li><li><a href="bootstrap.html"><span>Bootstrap</span></a></li><li><a href="calibration.html"><span>Calibration</span></a></li><li><a href="interpretability.html"><span>Interpretability</span></a></li><li><a href="conformal.html"><span>Conformal prediction</span></a></li><li><a href="uncertainty.html"><span>Uncertainty estimation</span></a></li><li><a href="drift_detection.html"><span>Drift detection</span></a></li><li><a href="ab_testing.html"><span>A/B testing</span></a></li><li><a href="hypothesis_tests.html"><span>Hypothesis tests</span></a></li><li><a href="selective_prediction.html"><span>Selective prediction</span></a></li><li><a href="fairness.html" aria-current="page"><span>Fairness metrics</span></a></li></ul><div class="rail-sub"><p class="rail-title">Chapters</p><ul class="rail-list"><li><a href="../19-tabular/index.html"><span class="jump">← 19 · Tabular frontier</span></a></li><li><a href="../21-causality/index.html"><span class="jump">21 · Causality&nbsp;→</span></a></li></ul></div></div></aside></div>
+</main>
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <span>MLAtoms · MIT · built from Markdown</span>
+    <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/20-evaluation/fairness.py">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../index.html">Home</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js?v=c30b083d" defer></script>
+</body>
+</html>

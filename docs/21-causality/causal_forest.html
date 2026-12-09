@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Causal forests · MLAtoms</title>
+<meta name="description" content="Honest splitting for conditional effect estimation. The truth is a step function, \tau(x) = 3 when x1 &gt; 0 and -1 otherwise, with ATE about 1.000. The forest…">
+<meta name="author" content="Abhinav Prabhakar">
+<meta name="generator" content="tools/site.py">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0e10" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://abhinav-prabhakar.github.io/MLAtoms/21-causality/causal_forest.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="sitemap" href="../sitemap.xml" type="application/xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MLAtoms">
+<meta property="og:title" content="Causal forests">
+<meta property="og:description" content="Honest splitting for conditional effect estimation. The truth is a step function, \tau(x) = 3 when x1 &gt; 0 and -1 otherwise, with ATE about 1.000. The forest…">
+<meta property="og:url" content="https://abhinav-prabhakar.github.io/MLAtoms/21-causality/causal_forest.html">
+<meta property="og:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MLAtoms — the periodic table of machine learning">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Causal forests">
+<meta name="twitter:description" content="Honest splitting for conditional effect estimation. The truth is a step function, \tau(x) = 3 when x1 &gt; 0 and -1 otherwise, with ATE about 1.000. The forest…">
+<meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta name="twitter:image:alt" content="The MLAtoms wordmark and tagline">
+<script type="application/ld+json">{"@type": "TechArticle", "headline": "Causal forests", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/21-causality/causal_forest.html", "description": "Honest splitting for conditional effect estimation. The truth is a step function, \\tau(x) = 3 when x1 > 0 and -1 otherwise, with ATE about 1.000. The forest\u2026", "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
+<link rel="stylesheet" href="../assets/style.css?v=c30b083d">
+<script>
+  try {
+    var t = localStorage.getItem("mlatoms-theme");
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+<script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]],displayMath:[["\\[","\\]"]] ,tags:"none",processEscapes:true},options:{skipHtmlTags:["script","noscript","style","textarea","pre","code"]},svg:{fontCache:"global"}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+</head>
+<body data-root="../">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="../index.html">
+      <img src="../assets/favicon.svg" alt="" width="22" height="22">
+      <span>MLAtoms</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html#contents" aria-current="page">Chapters</a><a href="../docs/index.html">Docs</a><a href="https://github.com/Abhinav-Prabhakar/MLAtoms">GitHub</a></nav>
+    <button class="icon-btn" type="button" data-search-open aria-label="Search">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg></span>
+      <span class="icon-btn__label">Search</span>
+      <kbd class="search-key">/</kbd>
+    </button>
+    <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg></span>
+    </button>
+  </div>
+</header>
+<dialog class="search" aria-label="Search MLAtoms">
+  <form class="search__form" method="dialog" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>
+    <input type="search" name="q" placeholder="Search atoms, variants, chapters…" autocomplete="off" spellcheck="false" aria-label="Search query">
+    <kbd class="search-key">esc</kbd>
+  </form>
+  <ul class="search__results"></ul>
+  <p class="search__status search__hint">Type to search atoms, variants, chapters and docs.</p>
+</dialog>
+<main id="main" class="shell">
+<div class="layout"><div><div class="prose"><p class="page-meta"><a href="index.html">21 · Causality</a><span class="page-meta__sep">/</span><span class="pill pill--t3">tier 3</span><span class="page-meta__sep">/</span><span>4 variants</span><span class="page-meta__sep">/</span><a href="causal_forest.py.html">source</a></p><h1>Causal forest</h1>
+<h2 id="intuition">Intuition <a class="header-anchor" href="#intuition">#</a></h2>
+<p>The truth is a step function, <span class="math inline">\(\tau(x) = 3\)</span> when <span class="math inline">\(x_1 > 0\)</span> and <span class="math inline">\(-1\)</span>
+otherwise, with ATE about 1.000. The forest gives ATE 0.937 and probe CATEs
+2.87 / −0.92, the honest single tree 0.910 with 2.98 / −1.01, and the policy
+tree agrees with the sign of the true CATE on 99.0% of units. Trees earn
+their place when the effect surface is this discontinuous — no global
+parametric form in the nuisance basis knows about the jump at <span class="math inline">\(x_1 = 0\)</span>.</p>
+<h2 id="variants">Variants <a class="header-anchor" href="#variants">#</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Variant</th>
+<th style="text-align:left">Splitting/evaluation samples</th>
+<th style="text-align:left">Output</th>
+<th style="text-align:left">When to pick it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>grf</code></td>
+<td style="text-align:left">honest trees on subsamples, random feature subsets per node</td>
+<td style="text-align:left">averaged CATE</td>
+<td style="text-align:left">the default CATE estimator; variance-reduced honest trees</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>honest_splitting</code></td>
+<td style="text-align:left">split sample disjoint from leaf-value sample, one tree</td>
+<td style="text-align:left">single-tree CATE</td>
+<td style="text-align:left">interpretability of one partition matters</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>causal_tree</code></td>
+<td style="text-align:left">same sample for splitting and leaf values (dishonest)</td>
+<td style="text-align:left">single-tree CATE</td>
+<td style="text-align:left">a baseline showing what honesty removes</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>policy_tree</code></td>
+<td style="text-align:left">honest CATE tree plus a depth-2 assignment tree</td>
+<td style="text-align:left">CATE and 0/1 actions</td>
+<td style="text-align:left">the deliverable is a rule, not an estimate</td>
+</tr>
+</tbody>
+</table>
+<p>Honesty here applies to the tree split/value split. The doubly robust
+pseudo-outcomes the trees regress on use full-sample ridge/logistic
+nuisances on the basis <span class="math inline">\([1, x, x^2]\)</span> — there is no cross-fitting of those
+nuisances, and the pseudo-outcome stage is a simplification relative to
+the GRF reference implementation, which centres outcomes and propensities
+with out-of-fold forests.</p>
+<h2 id="derivation">Derivation <a class="header-anchor" href="#derivation">#</a></h2>
+<p>Causal trees split to maximise heterogeneity of the treatment effect across
+leaves rather than predictive fit for <span class="math inline">\(Y\)</span>. Here the split criterion is the
+reduction in squared error of the doubly robust pseudo-outcome <span class="math inline">\(\tilde\tau_i\)</span>
+(from <code>doubly_robust.py</code>, equation (2) there), so a split is kept when</p>
+<div class="math block">
+\[\Delta = \mathrm{SSE}_{\mathrm{parent}}(\tilde\tau) -\mathrm{SSE}_{\mathrm{left}}(\tilde\tau) -\mathrm{SSE}_{\mathrm{right}}(\tilde\tau) > 0
+\qquad (1)\]
+</div>
+<p>on the splitting sample. Honesty means leaf values are means of
+<span class="math inline">\(\tilde\tau\)</span> over the disjoint estimation sample,</p>
+<div class="math block">
+\[\hat\tau_{\mathrm{leaf}} = \frac{1}{\lvert E_{\mathrm{leaf}}\rvert}\sum_{i\in E_{\mathrm{leaf}}}\tilde\tau_i,
+\qquad (2)\]
+</div>
+<p>which removes the bias from choosing the partition and valuing it on the
+same units. The forest averages honest trees grown on subsamples with
+random feature subsets per node,</p>
+<div class="math block">
+\[\hat\tau_{\mathrm{grf}}(x) = \frac{1}{B}\sum_{b=1}^{B}\hat\tau_b(x),
+\qquad (3)\]
+</div>
+<p>and the policy tree instead chooses leaf actions to maximise the doubly
+robust value of the induced policy, comparing the arm scores
+<span class="math inline">\(\hat Y(1)\)</span> and <span class="math inline">\(\hat Y(0)\)</span> leaf by leaf:</p>
+<div class="math block">
+\[a_{\mathrm{leaf}} = \mathbf{1}\bigl[\bar{\hat Y}(1) > \bar{\hat Y}(0)\bigr]_{\mathrm{leaf}}.
+\qquad (4)\]
+</div>
+<h2 id="code-walkthrough">Code walkthrough <a class="header-anchor" href="#code-walkthrough">#</a></h2>
+<p>Pseudo-outcomes are built once, by the same ridge/logistic nuisances as the
+doubly robust atom:</p>
+<pre class="highlight"><code>    <span class="n">e</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">_sigmoid</span><span class="p">(</span><span class="n">phi</span> <span class="o">@</span> <span class="n">coef</span><span class="p">),</span> <span class="mf">0.02</span><span class="p">,</span> <span class="mf">0.98</span><span class="p">)</span>
+    <span class="n">mu1</span> <span class="o">=</span> <span class="n">phi</span> <span class="o">@</span> <span class="n">_ridge</span><span class="p">(</span><span class="n">phi</span><span class="p">[</span><span class="n">t</span> <span class="o">==</span> <span class="mf">1.0</span><span class="p">],</span> <span class="n">y</span><span class="p">[</span><span class="n">t</span> <span class="o">==</span> <span class="mf">1.0</span><span class="p">])</span>
+    <span class="n">mu0</span> <span class="o">=</span> <span class="n">phi</span> <span class="o">@</span> <span class="n">_ridge</span><span class="p">(</span><span class="n">phi</span><span class="p">[</span><span class="n">t</span> <span class="o">==</span> <span class="mf">0.0</span><span class="p">],</span> <span class="n">y</span><span class="p">[</span><span class="n">t</span> <span class="o">==</span> <span class="mf">0.0</span><span class="p">])</span>
+    <span class="n">score1</span> <span class="o">=</span> <span class="n">mu1</span> <span class="o">+</span> <span class="n">t</span> <span class="o">*</span> <span class="p">(</span><span class="n">y</span> <span class="o">-</span> <span class="n">mu1</span><span class="p">)</span> <span class="o">/</span> <span class="n">e</span>
+    <span class="n">score0</span> <span class="o">=</span> <span class="n">mu0</span> <span class="o">+</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">t</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="n">y</span> <span class="o">-</span> <span class="n">mu0</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">e</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">score1</span> <span class="o">-</span> <span class="n">score0</span><span class="p">,</span> <span class="n">score1</span><span class="p">,</span> <span class="n">score0</span>
+</code></pre>
+<p>Honesty is a permutation and two disjoint index sets; the dishonest
+<code>causal_tree</code> variant pointlessly uses all indices for both:</p>
+<pre class="highlight"><code>        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">honest</span><span class="p">:</span>
+            <span class="n">perm</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">permutation</span><span class="p">(</span><span class="n">n</span><span class="p">)</span>
+            <span class="n">split_idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">perm</span><span class="p">[:</span> <span class="n">n</span> <span class="o">//</span> <span class="mi">2</span><span class="p">])</span>
+            <span class="n">est_idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">perm</span><span class="p">[</span><span class="n">n</span> <span class="o">//</span> <span class="mi">2</span><span class="p">:])</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">split_idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n</span><span class="p">)</span>
+            <span class="n">est_idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n</span><span class="p">)</span>
+</code></pre>
+<p>The split search scans sorted feature values with cumulative sums, so the
+best split on a feature is one pass, not a refit per candidate:</p>
+<pre class="highlight"><code>        <span class="n">sse</span> <span class="o">=</span> <span class="p">(</span><span class="n">left_sq</span> <span class="o">-</span> <span class="n">left_sum</span><span class="o">**</span><span class="mi">2</span> <span class="o">/</span> <span class="n">positions</span>
+               <span class="o">+</span> <span class="n">right_sq</span> <span class="o">-</span> <span class="n">right_sum</span><span class="o">**</span><span class="mi">2</span> <span class="o">/</span> <span class="p">(</span><span class="n">m</span> <span class="o">-</span> <span class="n">positions</span><span class="p">))</span>
+        <span class="n">gain</span> <span class="o">=</span> <span class="n">parent_sse</span> <span class="o">-</span> <span class="n">sse</span>
+        <span class="n">k</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">gain</span><span class="p">))</span>
+</code></pre>
+<p>Leaf actions for the policy tree compare mean arm scores inside the leaf:</p>
+<pre class="highlight"><code>            <span class="n">gain_treat</span> <span class="o">=</span> <span class="nb">float</span><span class="p">((</span><span class="n">score1</span><span class="p">[</span><span class="n">mask</span><span class="p">]</span> <span class="o">-</span> <span class="n">score0</span><span class="p">[</span><span class="n">mask</span><span class="p">])</span><span class="o">.</span><span class="n">mean</span><span class="p">())</span>
+            <span class="n">action</span> <span class="o">=</span> <span class="mi">1</span> <span class="k">if</span> <span class="n">gain_treat</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="mi">0</span>
+            <span class="n">value</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">action</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span> <span class="n">score1</span><span class="p">[</span><span class="n">mask</span><span class="p">],</span>
+                                   <span class="n">score0</span><span class="p">[</span><span class="n">mask</span><span class="p">])</span><span class="o">.</span><span class="n">mean</span><span class="p">())</span>
+            <span class="k">return</span> <span class="n">action</span><span class="p">,</span> <span class="n">value</span>
+</code></pre>
+<h2 id="complexity">Complexity <a class="header-anchor" href="#complexity">#</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Operation</th>
+<th style="text-align:left">Time</th>
+<th style="text-align:left">Memory</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">Pseudo-outcomes (250 logistic steps + 2 ridges)</td>
+<td style="text-align:left"><span class="math inline">\(O(nd^2)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(nd)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">One honest tree</td>
+<td style="text-align:left"><span class="math inline">\(O(d_{\mathrm{try}}\, n \log n)\)</span> per level, depth-bounded</td>
+<td style="text-align:left"><span class="math inline">\(O(n)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>grf</code> (<span class="math inline">\(B\)</span> trees)</td>
+<td style="text-align:left"><span class="math inline">\(B\)</span> times one tree on <span class="math inline">\(n/2\)</span> subsamples</td>
+<td style="text-align:left"><span class="math inline">\(O(B \cdot \text{leaves})\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>policy_tree</code> search</td>
+<td style="text-align:left"><span class="math inline">\(O(d \cdot 3^2)\)</span> quantile candidates, depth 2</td>
+<td style="text-align:left"><span class="math inline">\(O(n)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>predict_cate</code> on <span class="math inline">\(m\)</span> rows</td>
+<td style="text-align:left"><span class="math inline">\(O(B \cdot \text{depth} \cdot m)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(m)\)</span></td>
+</tr>
+</tbody>
+</table>
+<h2 id="failure-modes">Failure modes <a class="header-anchor" href="#failure-modes">#</a></h2>
+<ol>
+<li><strong>Honesty halves the data twice.</strong> Splitting and estimation samples are
+disjoint, and <code>grf</code> further subsamples half the rows per tree. Small
+samples give ragged partitions; the demo needs <span class="math inline">\(n = 4000\)</span> for probe CATEs
+within about 0.15 of truth under <code>grf</code>.</li>
+<li><strong>Nuisance basis is parametric.</strong> The pseudo-outcomes come from
+<span class="math inline">\([1, x, x^2]\)</span> ridges and a linear-logit propensity, clipped at
+<span class="math inline">\(e\in[0.02,0.98]\)</span>. Strong interactions in <span class="math inline">\(\mu_t\)</span> or <span class="math inline">\(e\)</span> bias every tree
+the same way; honesty does not repair a wrong pseudo-outcome.</li>
+<li><strong>Step-function trees on smooth effects.</strong> If <span class="math inline">\(\tau(x)\)</span> is smooth, a
+depth-3 tree approximates it by coarse blocks and the forest average
+still shows axis-aligned artefacts near the true boundary.</li>
+<li><strong><code>causal_tree</code> overfits heterogeneity.</strong> Splitting and valuing on the
+same sample chases noise: its probe CATEs look best here (2.99 / −1.03)
+precisely because the demo truth is a clean step the tree can memorise.</li>
+<li><strong>Policy tree is greedy and shallow.</strong> Depth 2 over quartile thresholds
+cannot represent interaction-heavy assignment rules, and its leaf actions
+inherit pseudo-outcome noise; agreement 0.990 here reflects an easy rule.</li>
+</ol>
+<h2 id="applications">Applications <a class="header-anchor" href="#applications">#</a></h2>
+<ul>
+<li><strong>Heterogeneous effects with unknown form.</strong> When subgroup structure is
+the question — who benefits, who is harmed — the forest is the default.</li>
+<li><strong>Targeting rules.</strong> <code>policy_tree</code> converts CATEs into an auditable
+depth-2 assignment rule for rollout decisions.</li>
+<li><strong>Effect-modification screening.</strong> Feature usage across trees flags which
+covariates modulate the effect before any parametric interaction model.</li>
+<li><strong>Honest subgroup estimates.</strong> <code>honest_splitting</code> gives leaf effects whose
+sampling error is not understated by partition selection on the same data.</li>
+</ul>
+<h2 id="references">References <a class="header-anchor" href="#references">#</a></h2>
+<ul>
+<li>Athey, S., Tibshirani, J. &amp; Wager, S. (2019). Generalized random forests.
+<em>Annals of Statistics</em> 47(2) — honest trees, subsampling and the forest
+weighting scheme.</li>
+<li>Wager, S. &amp; Athey, S. (2018). Estimation and inference of heterogeneous
+treatment effects using random forests. <em>Journal of the American
+Statistical Association</em> 113 — causal forests and honest splitting.</li>
+<li>Zhou, Z. et al. (2018). Optimal treatment assignment trees. <em>Proceedings
+of KDD</em> — policy learning over doubly robust scores.</li>
+</ul>
+</div><nav class="pager" aria-label="Pagination"><a class="prev" href="pc_algorithm.html"><small>Previous</small><span>PC algorithm</span></a><a class="next" href="synthetic_control.html"><small>Next</small><span>Synthetic control</span></a></nav></div><aside class="layout__rail" aria-label="Section"><div class="rail-inner"><p class="rail-title">21 · Causality</p><ul class="rail-list"><li><a href="potential_outcomes.html"><span>Potential outcomes</span></a></li><li><a href="propensity.html"><span>Propensity scores</span></a></li><li><a href="do_calculus.html"><span>do-calculus</span></a></li><li><a href="doubly_robust.html"><span>Doubly robust</span></a></li><li><a href="meta_learners.html"><span>Meta-learners</span></a></li><li><a href="instrumental_variables.html"><span>Instrumental variables</span></a></li><li><a href="diff_in_diff.html"><span>Difference-in-differences</span></a></li><li><a href="pc_algorithm.html"><span>PC algorithm</span></a></li><li><a href="causal_forest.html" aria-current="page"><span>Causal forests</span></a></li><li><a href="synthetic_control.html"><span>Synthetic control</span></a></li><li><a href="regression_discontinuity.html"><span>Regression discontinuity</span></a></li><li><a href="mediation.html"><span>Mediation analysis</span></a></li><li><a href="score_based_discovery.html"><span>Score-based discovery</span></a></li><li><a href="lingam.html"><span>LiNGAM</span></a></li><li><a href="notears.html"><span>NOTEARS</span></a></li><li><a href="sensitivity.html"><span>Sensitivity analysis</span></a></li></ul><div class="rail-sub"><p class="rail-title">Chapters</p><ul class="rail-list"><li><a href="../20-evaluation/index.html"><span class="jump">← 20 · Evaluation &amp; uncertainty</span></a></li><li><a href="../22-signals-and-vision/index.html"><span class="jump">22 · Signals &amp; vision&nbsp;→</span></a></li></ul></div><div class="rail-sub rail-toc"><p class="rail-title">On this page</p><ul class="rail-list"><li class="lvl2"><a href="#intuition">Intuition</a></li><li class="lvl2"><a href="#variants">Variants</a></li><li class="lvl2"><a href="#derivation">Derivation</a></li><li class="lvl2"><a href="#code-walkthrough">Code walkthrough</a></li><li class="lvl2"><a href="#complexity">Complexity</a></li><li class="lvl2"><a href="#failure-modes">Failure modes</a></li><li class="lvl2"><a href="#applications">Applications</a></li><li class="lvl2"><a href="#references">References</a></li></ul></div></div></aside></div>
+</main>
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <span>MLAtoms · MIT · built from Markdown</span>
+    <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/21-causality/causal_forest.md">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../index.html">Home</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js?v=c30b083d" defer></script>
+</body>
+</html>

@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stacking &amp; blending · MLAtoms</title>
+<meta name="description" content="Out-of-fold meta-learning, voting and blending. On the demo&#x27;s ring classification problem (300 training rows, a noisy circle boundary in two dimensions) all…">
+<meta name="author" content="Abhinav Prabhakar">
+<meta name="generator" content="tools/site.py">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0e10" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://abhinav-prabhakar.github.io/MLAtoms/04-trees-and-ensembles/stacking.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="sitemap" href="../sitemap.xml" type="application/xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MLAtoms">
+<meta property="og:title" content="Stacking &amp; blending">
+<meta property="og:description" content="Out-of-fold meta-learning, voting and blending. On the demo&#x27;s ring classification problem (300 training rows, a noisy circle boundary in two dimensions) all…">
+<meta property="og:url" content="https://abhinav-prabhakar.github.io/MLAtoms/04-trees-and-ensembles/stacking.html">
+<meta property="og:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MLAtoms — the periodic table of machine learning">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Stacking &amp; blending">
+<meta name="twitter:description" content="Out-of-fold meta-learning, voting and blending. On the demo&#x27;s ring classification problem (300 training rows, a noisy circle boundary in two dimensions) all…">
+<meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta name="twitter:image:alt" content="The MLAtoms wordmark and tagline">
+<script type="application/ld+json">{"@type": "TechArticle", "headline": "Stacking & blending", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/04-trees-and-ensembles/stacking.html", "description": "Out-of-fold meta-learning, voting and blending. On the demo's ring classification problem (300 training rows, a noisy circle boundary in two dimensions) all\u2026", "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
+<link rel="stylesheet" href="../assets/style.css?v=c30b083d">
+<script>
+  try {
+    var t = localStorage.getItem("mlatoms-theme");
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+<script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]],displayMath:[["\\[","\\]"]] ,tags:"none",processEscapes:true},options:{skipHtmlTags:["script","noscript","style","textarea","pre","code"]},svg:{fontCache:"global"}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+</head>
+<body data-root="../">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="../index.html">
+      <img src="../assets/favicon.svg" alt="" width="22" height="22">
+      <span>MLAtoms</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html#contents" aria-current="page">Chapters</a><a href="../docs/index.html">Docs</a><a href="https://github.com/Abhinav-Prabhakar/MLAtoms">GitHub</a></nav>
+    <button class="icon-btn" type="button" data-search-open aria-label="Search">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg></span>
+      <span class="icon-btn__label">Search</span>
+      <kbd class="search-key">/</kbd>
+    </button>
+    <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg></span>
+    </button>
+  </div>
+</header>
+<dialog class="search" aria-label="Search MLAtoms">
+  <form class="search__form" method="dialog" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>
+    <input type="search" name="q" placeholder="Search atoms, variants, chapters…" autocomplete="off" spellcheck="false" aria-label="Search query">
+    <kbd class="search-key">esc</kbd>
+  </form>
+  <ul class="search__results"></ul>
+  <p class="search__status search__hint">Type to search atoms, variants, chapters and docs.</p>
+</dialog>
+<main id="main" class="shell">
+<div class="layout"><div><div class="prose"><p class="page-meta"><a href="index.html">04 · Trees &amp; ensembles</a><span class="page-meta__sep">/</span><span class="pill pill--t2">tier 2</span><span class="page-meta__sep">/</span><span>6 variants</span><span class="page-meta__sep">/</span><a href="stacking.py.html">source</a></p><h1>Stacking, blending and voting — ensembles of ensembles</h1>
+<p>On the demo's ring classification problem (300 training rows, a noisy circle
+boundary in two dimensions) all six combination rules test between 0.938
+(<code>rank_average</code>) and 0.964 (<code>voting</code>) accuracy, with <code>stacking</code> at 0.960,
+<code>averaging</code> 0.958, <code>blending</code> 0.956 and <code>oof</code> 0.956. The honesty check is
+exact: refitting fold 0 by hand through the public <code>fold_assignment</code> helper
+reproduces <code>oof_predictions_</code> to machine precision, and the simple-mean OOF
+accuracy (0.883) sits far below the in-sample accuracy (0.930) of the refit
+base learners — the gap the meta-learner exists to distrust. On regression,
+<code>stacking</code> reaches test <span class="math inline">\(R^2\)</span> 0.953 against 0.877 for plain averaging. All
+figures are from the seeded demo in <code>stacking.py</code>.</p>
+<h2 id="intuition">Intuition <a class="header-anchor" href="#intuition">#</a></h2>
+<p>Ensembles fail in two distinct ways: voters that are each wrong the same way
+(averaging cannot fix correlated errors), and meta-training that grades a
+learner on rows it memorised (in-sample predictions are flattery, not
+evidence). Stacking attacks the second failure with out-of-fold honesty:
+split the data, predict each fold with models that never saw it, and train
+the meta-learner on those predictions alone. Voting and averaging skip the
+meta-learner entirely and just combine — often nearly as well, because
+uncorrelated base errors cancel in the mean regardless of who weights them.</p>
+<h2 id="variants">Variants <a class="header-anchor" href="#variants">#</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Variant</th>
+<th style="text-align:left">Combination rule</th>
+<th style="text-align:left">Meta-training data</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>voting</code></td>
+<td style="text-align:left">Hard majority over predicted labels, ties by averaged probabilities (classification only)</td>
+<td style="text-align:left">None — base learners fit on all rows</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>averaging</code></td>
+<td style="text-align:left">Mean of predicted probabilities or values</td>
+<td style="text-align:left">None — base learners fit on all rows</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>rank_average</code></td>
+<td style="text-align:left">Mean of per-learner percentile ranks; classification thresholds the average rank, regression maps ranks back through training quantiles</td>
+<td style="text-align:left">Threshold / reference quantiles from the training batch</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>stacking</code></td>
+<td style="text-align:left">Learned meta-learner (logistic or ridge) on base predictions, then base learners refit on all rows</td>
+<td style="text-align:left">Out-of-fold predictions over <span class="math inline">\(K\)</span> folds</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>oof</code></td>
+<td style="text-align:left">Same meta-learner, but prediction averages the fold models themselves; no refit</td>
+<td style="text-align:left">Out-of-fold predictions; <code>oof_predictions_</code> exposed</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>blending</code></td>
+<td style="text-align:left">Meta-learner as in <code>stacking</code>, but base learners keep their part-trained models</td>
+<td style="text-align:left">One shuffled holdout (<code>blend_fraction</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>Base learners are deep-copied before every fit, so folds never share state
+with the caller's objects. Default learners are a small CART, <span class="math inline">\(k\)</span>-nearest
+neighbours, Gaussian naive Bayes and a ridge/logistic linear model (the
+regression defaults drop naive Bayes).</p>
+<h2 id="derivation">Derivation <a class="header-anchor" href="#derivation">#</a></h2>
+<p>Let <span class="math inline">\(f_1, \dots, f_L\)</span> be the base learners and <span class="math inline">\(z_i \in \mathbb{R}^L\)</span> the
+meta-features for row <span class="math inline">\(i\)</span> (positive-class probabilities, or predicted
+values for regression). Averaging and voting are the parameter-free
+combinations</p>
+<div class="math block">
+\[\hat{y}_{\mathrm{avg}} = \frac{1}{L} \sum_{\ell=1}^{L} z_{i\ell}, \qquad (1)\]
+</div>
+<div class="math block">
+\[\hat{y}_{\mathrm{vote}} = \mathrm{argmax}_{c} \sum_{\ell=1}^{L} \mathbf{1}[\hat{y}_{i\ell} = c]. \qquad (2)\]
+</div>
+<p>Out-of-fold (OOF) predictions replace in-sample ones: with fold assignment
+<span class="math inline">\(a_i \in \{1, \dots, K\}\)</span> from a seeded permutation dealt round-robin,</p>
+<div class="math block">
+\[z_{i\ell}^{\mathrm{OOF}} = f_{\ell}^{(-a_i)}(x_i), \qquad (3)\]
+</div>
+<p>where <span class="math inline">\(f_{\ell}^{(-a_i)}\)</span> was trained excluding fold <span class="math inline">\(a_i\)</span>. The meta-learner
+<span class="math inline">\(h\)</span> is then fit on <span class="math inline">\((z_i^{\mathrm{OOF}}, y_i)\)</span> — logistic regression for
+binary classification, ridge for regression — and deployed on base learners
+refit on all data (<code>stacking</code>) or on the averaged fold models (<code>oof</code>).
+Blending is Wolpert's original holdout scheme: <span class="math inline">\(z_i\)</span> comes from models
+trained on <span class="math inline">\((1 - \texttt{blend\_fraction})\)</span> of a shuffled sample, evaluated
+on the held-out remainder, and those part-trained models are kept.</p>
+<p>Leakage is the whole game. In-sample <span class="math inline">\(z_i\)</span> would let <span class="math inline">\(h\)</span> learn that the tree
+is always right (it memorised the rows), which is why the demo's in-sample
+accuracy (0.930) exceeds its OOF accuracy (0.883) — and why (3) must exclude
+the row's own fold.</p>
+<h2 id="code-walkthrough">Code walkthrough <a class="header-anchor" href="#code-walkthrough">#</a></h2>
+<p>Fold ids are a seeded permutation dealt round-robin, exposed publicly so the
+demo (and a user auditing leakage) can recompute any fold by hand:</p>
+<pre class="highlight"><code>    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">_seed</span><span class="p">(</span><span class="n">seed</span><span class="p">))</span>
+    <span class="n">order</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">permutation</span><span class="p">(</span><span class="n">n</span><span class="p">)</span>
+    <span class="n">folds</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">int</span><span class="p">)</span>
+    <span class="n">folds</span><span class="p">[</span><span class="n">order</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="o">%</span> <span class="n">n_folds</span>
+    <span class="k">return</span> <span class="n">folds</span>
+</code></pre>
+<p>The OOF matrix is (3): each fold's models are deep copies fit on the other
+folds, and only ever predict their own held-out rows.</p>
+<pre class="highlight"><code>        <span class="k">for</span> <span class="n">fold</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n_folds</span><span class="p">):</span>
+            <span class="n">train_idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nonzero</span><span class="p">(</span><span class="n">folds</span> <span class="o">!=</span> <span class="n">fold</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+            <span class="n">test_idx</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">nonzero</span><span class="p">(</span><span class="n">folds</span> <span class="o">==</span> <span class="n">fold</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+            <span class="k">if</span> <span class="n">test_idx</span><span class="o">.</span><span class="n">size</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="n">fold_models</span><span class="o">.</span><span class="n">append</span><span class="p">([])</span>
+                <span class="k">continue</span>
+</code></pre>
+<pre class="highlight"><code>            <span class="n">y_train</span> <span class="o">=</span> <span class="n">y_code</span><span class="p">[</span><span class="n">train_idx</span><span class="p">]</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">task</span> <span class="o">==</span> <span class="s2">"classification"</span> \
+                <span class="k">else</span> <span class="n">y_code</span><span class="p">[</span><span class="n">train_idx</span><span class="p">]</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>
+            <span class="n">models</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fit_full</span><span class="p">(</span><span class="n">prototypes</span><span class="p">,</span> <span class="n">X</span><span class="p">[</span><span class="n">train_idx</span><span class="p">],</span> <span class="n">y_train</span><span class="p">)</span>
+            <span class="n">meta</span><span class="p">[</span><span class="n">test_idx</span><span class="p">]</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_meta_features</span><span class="p">(</span><span class="n">models</span><span class="p">,</span> <span class="n">X</span><span class="p">[</span><span class="n">test_idx</span><span class="p">])</span>
+            <span class="n">fold_models</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">models</span><span class="p">)</span>
+</code></pre>
+<p>The meta-learner choice is the only task-dependent branch; the ridge uses
+<span class="math inline">\(\max(\alpha, 1)\)</span> so regression stacking stays stable on collinear base
+predictions:</p>
+<pre class="highlight"><code>    <span class="k">def</span><span class="w"> </span><span class="nf">_make_meta</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">task</span> <span class="o">==</span> <span class="s2">"classification"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">_LogisticMeta</span><span class="p">(</span><span class="n">alpha</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">meta_alpha</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">_RidgeMeta</span><span class="p">(</span><span class="n">alpha</span><span class="o">=</span><span class="nb">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">meta_alpha</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">))</span>
+</code></pre>
+<h2 id="complexity">Complexity <a class="header-anchor" href="#complexity">#</a></h2>
+<p>Let <span class="math inline">\(L\)</span> be the number of base learners, <span class="math inline">\(K\)</span> folds, and <span class="math inline">\(C_{\ell}\)</span> the fit
+cost of learner <span class="math inline">\(\ell\)</span> on <span class="math inline">\(n\)</span> rows. <code>stacking</code>/<code>oof</code> cost
+<span class="math inline">\(K \sum_{\ell} C_{\ell}\)</span> for the fold models plus one full refit for
+<code>stacking</code>, i.e. roughly <span class="math inline">\((K + 1)\sum_{\ell} C_{\ell}\)</span> — with the default
+<span class="math inline">\(K = 5\)</span>, six times the cost of fitting the base learners once. <code>blending</code>
+costs about <span class="math inline">\(2\sum_{\ell} C_{\ell}\)</span> on fractions of the data. <code>voting</code>,
+<code>averaging</code> and <code>rank_average</code> cost one fit. Memory is <span class="math inline">\(O(nL)\)</span> for the OOF
+matrix plus <span class="math inline">\(K L\)</span> fold models retained under <code>oof</code>.</p>
+<h2 id="failure-modes">Failure modes <a class="header-anchor" href="#failure-modes">#</a></h2>
+<ol>
+<li><strong>In-sample meta-features leak.</strong> Training <span class="math inline">\(h\)</span> on predictions from models
+that saw those rows makes <span class="math inline">\(h\)</span> trust the most overfit learner. Diagnostic:
+meta-training accuracy near 1.0 while test accuracy sags. The fix is
+(3)’s fold exclusion, verifiable by recomputing a fold by hand as the
+demo does.</li>
+<li><strong>Blending starves the base learners.</strong> <code>blending</code> never refits, so base
+models keep only <span class="math inline">\((1 - \texttt{blend\_fraction}) \cdot n\)</span> rows (240 of
+300 in the demo). Diagnostic: blending trailing stacking by more than the
+meta-learner’s gain. Prefer <code>stacking</code> unless the base learners are too
+expensive to refit.</li>
+<li><strong><code>rank_average</code> is batch-relative.</strong> Ranks are computed within the batch
+being scored, so a single-row prediction is meaningless and the
+classification cut must be tuned on the training batch (0.5 is rarely
+right — the demo tunes it). Diagnostic: good batch scores, garbage
+one-at-a-time predictions. Use <code>averaging</code> for streaming prediction.</li>
+<li><strong>Correlated base learners make the meta-learner a no-op.</strong> If every
+learner makes the same errors, <span class="math inline">\(h\)</span> can only re-weight duplicates.
+Diagnostic: stacking ≈ averaging test scores (0.960 vs 0.958 in the demo
+is close to this). Spend the effort on a diverse learner instead.</li>
+<li><strong>Multiclass is refused.</strong> This atom’s classification is binary (meta
+features are positive-class probabilities); three classes raise at fit
+time. Diagnostic: <code>ValueError</code> on <code>y</code> with three distinct values — wrap
+one-vs-rest outside the atom.</li>
+</ol>
+<h2 id="applications">Applications <a class="header-anchor" href="#applications">#</a></h2>
+<p>Stacking is the right tool when base learners are diverse, individually
+strong, and expensive enough that their weighting matters — the classic
+Kaggle/competition second level, and any setting where one learner dominates
+on part of the space and another elsewhere. Voting/averaging is the right
+default when the learners are comparable and simplicity wins. Blending is a
+trap on small data (the holdout tax), and rank averaging is a trap for
+streaming or single-row scoring.</p>
+<h2 id="references">References <a class="header-anchor" href="#references">#</a></h2>
+<ul>
+<li>Wolpert, D. H. (1992), <em>Stacked Generalization</em>. Neural Networks 5(2),
+241–259. The original stacking argument and the blending holdout.</li>
+<li>Breiman, L. (1996), <em>Stacked Regressions</em>. Machine Learning 24, 49–64.
+Non-negative meta-weights; the ridge meta-learner here is its linear
+descendant.</li>
+<li>Hastie, T., Tibshirani, R. and Friedman, J. (2009), <em>The Elements of
+Statistical Learning</em>, §8.9. Cross-validated stacking in textbook form.</li>
+</ul>
+</div><nav class="pager" aria-label="Pagination"><a class="prev" href="catboost.html"><small>Previous</small><span>CatBoost</span></a><a class="next" href="bart.html"><small>Next</small><span>BART</span></a></nav></div><aside class="layout__rail" aria-label="Section"><div class="rail-inner"><p class="rail-title">04 · Trees &amp; ensembles</p><ul class="rail-list"><li><a href="cart.html"><span>CART</span></a></li><li><a href="random_forest.html"><span>Random forest</span></a></li><li><a href="gradient_boosting.html"><span>Gradient boosting</span></a></li><li><a href="xgboost.html"><span>XGBoost</span></a></li><li><a href="lightgbm.html"><span>LightGBM</span></a></li><li><a href="adaboost.html"><span>AdaBoost</span></a></li><li><a href="c45.html"><span>C4.5</span></a></li><li><a href="extra_trees.html"><span>Extremely randomised trees</span></a></li><li><a href="catboost.html"><span>CatBoost</span></a></li><li><a href="stacking.html" aria-current="page"><span>Stacking &amp; blending</span></a></li><li><a href="bart.html"><span>BART</span></a></li><li><a href="oblique_trees.html"><span>Oblique trees</span></a></li><li><a href="rule_lists.html"><span>Rule lists</span></a></li><li><a href="tsetlin_machine.html"><span>Tsetlin machine</span></a></li></ul><div class="rail-sub"><p class="rail-title">Chapters</p><ul class="rail-list"><li><a href="../03-kernels-and-instance/index.html"><span class="jump">← 03 · Kernels &amp; instance-based</span></a></li><li><a href="../05-probabilistic/index.html"><span class="jump">05 · Probabilistic models&nbsp;→</span></a></li></ul></div><div class="rail-sub rail-toc"><p class="rail-title">On this page</p><ul class="rail-list"><li class="lvl2"><a href="#intuition">Intuition</a></li><li class="lvl2"><a href="#variants">Variants</a></li><li class="lvl2"><a href="#derivation">Derivation</a></li><li class="lvl2"><a href="#code-walkthrough">Code walkthrough</a></li><li class="lvl2"><a href="#complexity">Complexity</a></li><li class="lvl2"><a href="#failure-modes">Failure modes</a></li><li class="lvl2"><a href="#applications">Applications</a></li><li class="lvl2"><a href="#references">References</a></li></ul></div></div></aside></div>
+</main>
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <span>MLAtoms · MIT · built from Markdown</span>
+    <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/04-trees-and-ensembles/stacking.md">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../index.html">Home</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js?v=c30b083d" defer></script>
+</body>
+</html>

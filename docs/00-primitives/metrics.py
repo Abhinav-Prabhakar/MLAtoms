@@ -12,7 +12,17 @@ labels in [0, K); ranking metrics take a relevance/binary array plus a score arr
 
 from __future__ import annotations
 
-import numpy as np
+import os as _os
+import sys as _sys
+
+# random.py in this chapter shadows the stdlib `random` module when the
+# chapter directory is sys.path[0] (script runs), which breaks numpy's
+# lazy `np.random` import. Drop this directory before importing numpy.
+_here = _os.path.dirname(_os.path.abspath(__file__))
+_sys.path = [_p for _p in _sys.path
+             if _os.path.abspath(_p or _os.getcwd()) != _here]
+
+import numpy as np  # noqa: E402
 
 
 # --------------------------------------------------------------------------- #
@@ -21,7 +31,7 @@ import numpy as np
 def confusion_matrix(y_true: np.ndarray, y_pred: np.ndarray, k: int | None = None) -> np.ndarray:
     """C[i, j] = #(true i, predicted j)."""
     y_true = np.asarray(y_true, dtype=int)
-    y_pred = np.asarray(y_pred, dtype=int)
+    y_pred = np.asarray(y_pred, dtype=int)  # noqa: E402
     k = int(max(y_true.max(), y_pred.max())) + 1 if k is None else k
     c = np.zeros((k, k), dtype=int)
     np.add.at(c, (y_true, y_pred), 1)

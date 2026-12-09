@@ -12,7 +12,17 @@ probability vector, so it exposes a Jacobian-vector product instead.
 
 from __future__ import annotations
 
-import numpy as np
+import os as _os
+import sys as _sys
+
+# random.py in this chapter shadows the stdlib `random` module when the
+# chapter directory is sys.path[0] (script runs), which breaks numpy's
+# lazy `np.random` import. Drop this directory before importing numpy.
+_here = _os.path.dirname(_os.path.abspath(__file__))
+_sys.path = [_p for _p in _sys.path
+             if _os.path.abspath(_p or _os.getcwd()) != _here]
+
+import numpy as np  # noqa: E402
 
 SELU_SCALE = 1.0507009873554805
 SELU_ALPHA = 1.6732632423543772
@@ -21,7 +31,7 @@ GELU_K = 0.044715
 
 
 def _sigmoid(x: np.ndarray) -> np.ndarray:
-    return 0.5 * (1.0 + np.tanh(0.5 * x))  # overflow-free
+    return 0.5 * (1.0 + np.tanh(0.5 * x))  # overflow-free  # noqa: E402
 
 
 def _softplus(x: np.ndarray) -> np.ndarray:

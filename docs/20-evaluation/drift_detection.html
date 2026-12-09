@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drift detection · MLAtoms</title>
+<meta name="description" content="ADWIN, DDM, KS and PSI monitors for production. A mean shift of +1 planted at step 200 of a 400-point stream is caught at step 210 by Page-Hinkley, 213 by…">
+<meta name="author" content="Abhinav Prabhakar">
+<meta name="generator" content="tools/site.py">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0e10" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://abhinav-prabhakar.github.io/MLAtoms/20-evaluation/drift_detection.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="sitemap" href="../sitemap.xml" type="application/xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MLAtoms">
+<meta property="og:title" content="Drift detection">
+<meta property="og:description" content="ADWIN, DDM, KS and PSI monitors for production. A mean shift of +1 planted at step 200 of a 400-point stream is caught at step 210 by Page-Hinkley, 213 by…">
+<meta property="og:url" content="https://abhinav-prabhakar.github.io/MLAtoms/20-evaluation/drift_detection.html">
+<meta property="og:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MLAtoms — the periodic table of machine learning">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Drift detection">
+<meta name="twitter:description" content="ADWIN, DDM, KS and PSI monitors for production. A mean shift of +1 planted at step 200 of a 400-point stream is caught at step 210 by Page-Hinkley, 213 by…">
+<meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta name="twitter:image:alt" content="The MLAtoms wordmark and tagline">
+<script type="application/ld+json">{"@type": "TechArticle", "headline": "Drift detection", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/20-evaluation/drift_detection.html", "description": "ADWIN, DDM, KS and PSI monitors for production. A mean shift of +1 planted at step 200 of a 400-point stream is caught at step 210 by Page-Hinkley, 213 by\u2026", "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
+<link rel="stylesheet" href="../assets/style.css?v=c30b083d">
+<script>
+  try {
+    var t = localStorage.getItem("mlatoms-theme");
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+<script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]],displayMath:[["\\[","\\]"]] ,tags:"none",processEscapes:true},options:{skipHtmlTags:["script","noscript","style","textarea","pre","code"]},svg:{fontCache:"global"}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+</head>
+<body data-root="../">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="../index.html">
+      <img src="../assets/favicon.svg" alt="" width="22" height="22">
+      <span>MLAtoms</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html#contents" aria-current="page">Chapters</a><a href="../docs/index.html">Docs</a><a href="https://github.com/Abhinav-Prabhakar/MLAtoms">GitHub</a></nav>
+    <button class="icon-btn" type="button" data-search-open aria-label="Search">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg></span>
+      <span class="icon-btn__label">Search</span>
+      <kbd class="search-key">/</kbd>
+    </button>
+    <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg></span>
+    </button>
+  </div>
+</header>
+<dialog class="search" aria-label="Search MLAtoms">
+  <form class="search__form" method="dialog" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>
+    <input type="search" name="q" placeholder="Search atoms, variants, chapters…" autocomplete="off" spellcheck="false" aria-label="Search query">
+    <kbd class="search-key">esc</kbd>
+  </form>
+  <ul class="search__results"></ul>
+  <p class="search__status search__hint">Type to search atoms, variants, chapters and docs.</p>
+</dialog>
+<main id="main" class="shell">
+<div class="layout"><div><div class="prose"><p class="page-meta"><a href="index.html">20 · Evaluation &amp; uncertainty</a><span class="page-meta__sep">/</span><span class="pill pill--t2">tier 2</span><span class="page-meta__sep">/</span><span>7 variants</span><span class="page-meta__sep">/</span><a href="drift_detection.py.html">source</a></p><h1>Drift detection</h1>
+<h2 id="intuition">Intuition <a class="header-anchor" href="#intuition">#</a></h2>
+<p>A mean shift of <span class="math inline">\(+1\)</span> planted at step 200 of a 400-point stream is caught
+at step <code>210</code> by Page-Hinkley, <code>213</code> by DDM (on the error stream),
+<code>247</code> by EDDM and <code>256</code> by ADWIN — delays of 10 to 56 samples — while
+both ADWIN and Page-Hinkley stay silent on a stationary 400-point
+stream. Batch comparisons are blunter but unambiguous: shifting the
+current batch by <span class="math inline">\(+0.8\)</span> moves the KS statistic from <code>0.043</code> to <code>0.363</code>,
+PSI from <code>0.025</code> to <code>0.644</code>, and MMD from <code>0.0003</code> (<span class="math inline">\(p = 0.380\)</span>) to
+<code>0.0610</code> (<span class="math inline">\(p = 0.005\)</span>).</p>
+<p>Every detector here is a bet on what &quot;the same distribution&quot; looks
+like over time. ADWIN bets on means inside an adaptive window; DDM and
+EDDM bet on the error process of a fixed classifier (they monitor
+mistakes, not features); Page-Hinkley accumulates evidence for a mean
+change and fires when the accumulation exceeds a height; KS, PSI and
+MMD bet nothing about time at all — they compare two batches and report
+how far apart they are. The streaming four can react within tens of
+samples but must pay for that speed in false alarms; the batch three
+are exact two-sample statements that only make sense once a batch is
+in hand. Choosing among them is choosing which assumption you can
+afford to have violated.</p>
+<h2 id="variants">Variants <a class="header-anchor" href="#variants">#</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Variant</th>
+<th style="text-align:left">Input</th>
+<th style="text-align:left">Statistic</th>
+<th style="text-align:left">Alarm rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>adwin</code></td>
+<td style="text-align:left">stream values</td>
+<td style="text-align:left">max split mean gap vs bound</td>
+<td style="text-align:left">gap <span class="math inline">\(>\)</span> bound</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>ddm</code></td>
+<td style="text-align:left">error stream 0/1</td>
+<td style="text-align:left"><span class="math inline">\(p_i + s_i\)</span> vs running min</td>
+<td style="text-align:left"><span class="math inline">\(\ge\)</span> min <span class="math inline">\(+\,3s_{min}\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>eddm</code></td>
+<td style="text-align:left">error stream 0/1</td>
+<td style="text-align:left">mean gap between errors</td>
+<td style="text-align:left">drops below <span class="math inline">\(0.95 \times\)</span> max</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>page_hinkley</code></td>
+<td style="text-align:left">stream values</td>
+<td style="text-align:left">cumulative sum <span class="math inline">\(-\)</span> its minimum</td>
+<td style="text-align:left"><span class="math inline">\(>\)</span> threshold</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>ks</code></td>
+<td style="text-align:left">two batches</td>
+<td style="text-align:left">sup ECDF gap <span class="math inline">\(D\)</span></td>
+<td style="text-align:left"><span class="math inline">\(D > D_{crit}(\alpha)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>psi</code></td>
+<td style="text-align:left">two batches</td>
+<td style="text-align:left">binned log-ratio sum</td>
+<td style="text-align:left"><span class="math inline">\(>\)</span> 0.25</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>mmd</code></td>
+<td style="text-align:left">two batches</td>
+<td style="text-align:left">kernel mean-embedding gap</td>
+<td style="text-align:left">permutation <span class="math inline">\(p < \alpha\)</span></td>
+</tr>
+</tbody>
+</table>
+<p>Streaming variants (<code>adwin</code>, <code>ddm</code>, <code>eddm</code>, <code>page_hinkley</code>) consume one
+scalar per <code>update</code>; batch variants (<code>ks</code>, <code>psi</code>, <code>mmd</code>) compare the
+<code>fit</code> reference against <code>detect(current)</code>, and inside <code>run</code> they buffer
+<code>batch_size</code> points before comparing, so a single API drives both.</p>
+<h2 id="derivation">Derivation <a class="header-anchor" href="#derivation">#</a></h2>
+<h3 id="adwin">ADWIN <a class="header-anchor" href="#adwin">#</a></h3>
+<p>Keep a window <span class="math inline">\(W\)</span> and, for every split <span class="math inline">\(W = W_0 \cup W_1\)</span>, compare the
+sub-window means against a bound built from their sampling variances. The
+classic ADWIN bound is Hoeffding's for <span class="math inline">\([0, 1]\)</span>-bounded values; this
+implementation uses the variance-aware (empirical Bernstein) form so
+unbounded streams do not need a range rescaling:</p>
+<div class="math block">
+\[\hat\varepsilon = \sqrt{(v_0/n_0 + v_1/n_1)\,L} + \frac{R\,L}{6m},
+\qquad
+L = \log\frac{4\lvert W\rvert}{\delta},
+\qquad (1)\]
+</div>
+<div class="math block">
+\[\text{alarm if } \lvert \bar{x}_0 - \bar{x}_1\rvert > \hat\varepsilon
+\text{ for some split; drop } W_0 \text{ and keep } W_1.
+\qquad (2)\]
+</div>
+<p>Here <span class="math inline">\(v_j, n_j\)</span> are the sub-window variance and size, <span class="math inline">\(R\)</span> the window
+range, and <span class="math inline">\(m = n_0 n_1 / (n_0 + n_1)\)</span> the harmonic size in (1). The
+<span class="math inline">\(\log \lvert W\rvert\)</span> factor in <span class="math inline">\(L\)</span> pays (roughly) for searching over
+splits; shrinking <span class="math inline">\(\delta\)</span> widens the bound and trades delay for calm.</p>
+<h3 id="ddm">DDM <a class="header-anchor" href="#ddm">#</a></h3>
+<p>DDM watches a classifier's error rate. After <span class="math inline">\(i\)</span> samples with error
+rate <span class="math inline">\(p_i\)</span>, the standard error is <span class="math inline">\(s_i = \sqrt{p_i(1-p_i)/i}\)</span>, and the
+minima <span class="math inline">\((p_{min}, s_{min})\)</span> of <span class="math inline">\(p_i + s_i\)</span> over the run so far anchor
+the baseline. Warning fires at <span class="math inline">\(p_{min} + 2s_{min}\)</span> (not implemented as
+an event here) and drift at</p>
+<div class="math block">
+\[p_i + s_i \ge p_{min} + 3s_{min}.
+\qquad (3)\]
+</div>
+<p>The &quot;3&quot; is doing the multiple-testing work for a test repeated every
+sample: it is a <span class="math inline">\(3\sigma\)</span> excursion of a running estimate whose
+variance shrinks as <span class="math inline">\(1/i\)</span>.</p>
+<h3 id="eddm">EDDM <a class="header-anchor" href="#eddm">#</a></h3>
+<p>EDDM watches the distances <span class="math inline">\(d\)</span> between successive errors. Drift makes
+errors arrive sooner, so <span class="math inline">\(d\)</span> shrinks; with level
+<span class="math inline">\(\ell = \bar{d} + 2\,\mathrm{sd}(d)\)</span> and <span class="math inline">\(\ell_{max}\)</span> its running
+maximum, drift fires when</p>
+<div class="math block">
+\[\frac{\ell}{\ell_{max}} < 0.95,
+\qquad (4)\]
+</div>
+<p>once at least <code>min_samples</code> errors have been seen. It needs no error-rate
+window tuning and reacts to changes DDM misses when the error rate
+itself is stable but its timing is not.</p>
+<h3 id="page-hinkley">Page-Hinkley <a class="header-anchor" href="#page-hinkley">#</a></h3>
+<p>Accumulate the deviation from the running mean, minus a slack
+<span class="math inline">\(\delta_{PH}\)</span> that gives the statistic a slight negative drift under
+no change:</p>
+<div class="math block">
+\[g_t = \sum_{s=1}^{t} (x_s - \bar{x}_s - \delta_{PH}), \qquad
+\text{alarm if } g_t - \min_{s \le t} g_s > \lambda.
+\qquad (5)\]
+</div>
+<p><span class="math inline">\(g_t - \min g_s\)</span> is the largest upward excursion of the cumulative sum;
+under a mean increase it grows roughly linearly at the shift size, so
+the delay is about <span class="math inline">\(\lambda / \text{shift}\)</span> (10 samples at
+<span class="math inline">\(\lambda = 12\)</span>, shift <span class="math inline">\(1\)</span>, in the demo).</p>
+<h3 id="ks-psi-and-mmd-batch">KS, PSI and MMD (batch) <a class="header-anchor" href="#ks-psi-and-mmd-batch">#</a></h3>
+<p>The two-sample KS statistic is the largest ECDF gap,</p>
+<div class="math block">
+\[D_{n,m} = \sup_x \lvert \hat{F}_n(x) - \hat{G}_m(x)\rvert, \qquad
+\text{alarm if } D_{n,m} >
+\sqrt{-\tfrac{1}{2}\log(\alpha/2)}\,
+\sqrt{\frac{n+m}{nm}},
+\qquad (6)\]
+</div>
+<p>with the asymptotic Kolmogorov p-value reported alongside.</p>
+<p>PSI bins the current batch by reference deciles and sums the log-ratio
+discrepancy per bin (<span class="math inline">\(a\)</span> = current proportion, <span class="math inline">\(e\)</span> = reference):</p>
+<div class="math block">
+\[\mathrm{PSI} = \sum_{b} (a_b - e_b)\,\log\frac{a_b}{e_b},
+\qquad (7)\]
+</div>
+<p>with the conventional (heuristic, see failure mode 3) alarm at
+<span class="math inline">\(\mathrm{PSI} > 0.25\)</span>.</p>
+<p>MMD compares kernel mean embeddings <span class="math inline">\(\mu_P = \mathbb{E}_P[k(x, \cdot)]\)</span>
+in a reproducing kernel Hilbert space:</p>
+<div class="math block">
+\[\mathrm{MMD}^2 = \mathbb{E}\,k(x,x') + \mathbb{E}\,k(y,y')
+- 2\,\mathbb{E}\,k(x,y), \qquad
+p = \frac{1 + \#\{\mathrm{MMD}^2_{perm} \ge \mathrm{MMD}^2_{obs}\}}{B + 1},
+\qquad (8)\]
+</div>
+<p>with an RBF kernel at the median-heuristic bandwidth and the unbiased
+(<span class="math inline">\(i \ne j\)</span>) within-sample means in the estimator. The permutation
+<span class="math inline">\(p\)</span>-value in (8) is the alarm rule — no asymptotic threshold is trusted.</p>
+<h2 id="code-walkthrough">Code walkthrough <a class="header-anchor" href="#code-walkthrough">#</a></h2>
+<p>ADWIN's bound is (1), evaluated at every split with running prefix sums:</p>
+<pre class="highlight"><code>            <span class="n">var_diff</span> <span class="o">=</span> <span class="n">var0</span> <span class="o">/</span> <span class="n">n0</span> <span class="o">+</span> <span class="n">var1</span> <span class="o">/</span> <span class="n">n1</span>
+            <span class="n">m</span> <span class="o">=</span> <span class="n">n0</span> <span class="o">*</span> <span class="n">n1</span> <span class="o">/</span> <span class="p">(</span><span class="n">n0</span> <span class="o">+</span> <span class="n">n1</span><span class="p">)</span>
+            <span class="c1"># Empirical-Bernstein-style bound (variance-aware): the classic</span>
+            <span class="c1"># ADWIN Hoeffding bound assumes values in [0, 1]; scaling it by</span>
+            <span class="c1"># the window range makes it far too wide on unbounded streams.</span>
+            <span class="n">eps</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">var_diff</span> <span class="o">*</span> <span class="n">log_term</span><span class="p">)</span> <span class="o">+</span> <span class="p">(</span>
+                <span class="n">value_range</span> <span class="o">*</span> <span class="n">log_term</span> <span class="o">/</span> <span class="p">(</span><span class="mf">6.0</span> <span class="o">*</span> <span class="n">m</span><span class="p">)</span>
+            <span class="p">)</span>
+</code></pre>
+<p><code>var_diff</code> is the variance of <span class="math inline">\(\bar{x}_0 - \bar{x}_1\)</span>; the square-root
+term is its Bernstein width and the linear term is the range penalty
+that keeps the bound valid for heavy-tailed windows. The split with the
+largest excess over <code>eps</code> wins, and only the right sub-window survives —
+that truncation is what resets the detector after an alarm instead of
+re-firing on the same change.</p>
+<p>DDM is a running-minimum comparison:</p>
+<pre class="highlight"><code>        <span class="k">if</span> <span class="n">p</span> <span class="o">+</span> <span class="n">s</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ddm_p_min</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ddm_s_min</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_ddm_p_min</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ddm_s_min</span> <span class="o">=</span> <span class="n">p</span><span class="p">,</span> <span class="n">s</span>
+        <span class="k">if</span> <span class="n">p</span> <span class="o">+</span> <span class="n">s</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ddm_p_min</span> <span class="o">+</span> <span class="mf">3.0</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ddm_s_min</span><span class="p">:</span>
+</code></pre>
+<p>The minima are updated <em>before</em> the test against them, with the strict
+inequality: the sample that sets a new minimum can never alarm against
+itself, which is the subtle line most textbook pseudocode gets wrong in
+the other order. After firing, all DDM state resets, so post-change
+points form a fresh baseline rather than chasing the old minimum.</p>
+<p>EDDM's level test is (4) verbatim, gated on error count:</p>
+<pre class="highlight"><code>        <span class="k">if</span> <span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_eddm_max_level</span> <span class="o">&gt;</span> <span class="mf">0.0</span>
+            <span class="ow">and</span> <span class="n">level</span> <span class="o">&lt;</span> <span class="mf">0.95</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">_eddm_max_level</span>
+        <span class="p">):</span>
+</code></pre>
+<p>The guard on <code>_eddm_max_level &gt; 0</code> matters before the first level is
+recorded: without it, <code>level &lt; 0</code> is false anyway, but the ratio test
+against a zero maximum would be a division artefact waiting to happen.
+Its distances list is all-history (mean over every gap since reset),
+which is why its demo delay (<code>247</code>) exceeds DDM's (<code>213</code>).</p>
+<p>Page-Hinkley is (5) in four lines:</p>
+<pre class="highlight"><code>        <span class="bp">self</span><span class="o">.</span><span class="n">_ph_n</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_ph_sum</span> <span class="o">+=</span> <span class="n">value</span>
+        <span class="n">mean</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ph_sum</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ph_n</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_ph</span> <span class="o">+=</span> <span class="n">value</span> <span class="o">-</span> <span class="n">mean</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">ph_delta</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_ph_min</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_ph_min</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ph</span><span class="p">)</span>
+</code></pre>
+<p>Subtracting the <em>running</em> mean (not a fixed reference mean) is what
+makes the statistic self-calibrating on a stationary stream: the
+<span class="math inline">\(\delta_{PH}\)</span> slack then only has to beat sampling noise, not level
+error. The alarm compares against the running minimum, so a long quiet
+spell that drifts the sum down raises the effective bar — the
+conservative direction.</p>
+<p>KS computes both ECDFs on the pooled support:</p>
+<pre class="highlight"><code>    <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">ref</span><span class="p">,</span> <span class="n">cur</span><span class="p">]))</span>
+    <span class="n">cdf_ref</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">ref</span><span class="p">),</span> <span class="n">values</span><span class="p">,</span> <span class="n">side</span><span class="o">=</span><span class="s2">"right"</span><span class="p">)</span> <span class="o">/</span> <span class="n">ref</span><span class="o">.</span><span class="n">size</span>
+    <span class="n">cdf_cur</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">searchsorted</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">cur</span><span class="p">),</span> <span class="n">values</span><span class="p">,</span> <span class="n">side</span><span class="o">=</span><span class="s2">"right"</span><span class="p">)</span> <span class="o">/</span> <span class="n">cur</span><span class="o">.</span><span class="n">size</span>
+    <span class="n">stat</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">cdf_ref</span> <span class="o">-</span> <span class="n">cdf_cur</span><span class="p">)))</span>
+</code></pre>
+<p><code>side=&quot;right&quot;</code> counts values <span class="math inline">\(\le x\)</span>, matching the ECDF definition in
+(6) at jump points; using <code>side=&quot;left&quot;</code> would miss tied jumps and
+understate <span class="math inline">\(D\)</span> exactly where discrete data pile up.</p>
+<p>MMD precomputes one pooled kernel and permutes only the labels:</p>
+<pre class="highlight"><code>    <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_permutations</span><span class="p">):</span>
+        <span class="n">perm</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">permutation</span><span class="p">(</span><span class="n">n</span><span class="p">)</span>
+        <span class="n">perm_stat</span> <span class="o">=</span> <span class="n">_mmd2</span><span class="p">(</span><span class="n">K</span><span class="p">,</span> <span class="n">perm</span><span class="p">[:</span> <span class="n">ref</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]],</span> <span class="n">perm</span><span class="p">[</span><span class="n">ref</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]:])</span>
+        <span class="k">if</span> <span class="n">perm_stat</span> <span class="o">&gt;=</span> <span class="n">stat</span><span class="p">:</span>
+            <span class="n">hits</span> <span class="o">+=</span> <span class="mi">1</span>
+</code></pre>
+<p>Recomputing kernels per permutation would cost <span class="math inline">\(B\)</span> squared-distance
+matrices; here <span class="math inline">\(B = 199\)</span> permutations cost only index gathers into the
+shared <span class="math inline">\(K\)</span>, and the <span class="math inline">\(+1\)</span> in (8) keeps <span class="math inline">\(p\)</span> off zero.</p>
+<p>Batch variants inside <code>run</code> are a buffer, nothing more:</p>
+<pre class="highlight"><code>        <span class="bp">self</span><span class="o">.</span><span class="n">_buffer</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_buffer</span><span class="p">)</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">batch_size</span><span class="p">:</span>
+            <span class="n">current</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_buffer</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_buffer</span> <span class="o">=</span> <span class="p">[]</span>
+            <span class="k">return</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">detect</span><span class="p">(</span><span class="n">current</span><span class="p">)[</span><span class="s2">"drift"</span><span class="p">])</span>
+</code></pre>
+<p>The buffer clears whether or not the batch alarms, so <code>run</code> tests
+disjoint windows (demo KS buffered alarm at index <code>149</code>, i.e. the
+window starting at 100 that contains the shifted points) rather than
+a sliding comparison that would re-test the same change repeatedly.</p>
+<h2 id="complexity">Complexity <a class="header-anchor" href="#complexity">#</a></h2>
+<p>Let <span class="math inline">\(n\)</span> be stream length or batch sizes, <span class="math inline">\(w\)</span> the ADWIN window, <span class="math inline">\(B\)</span>
+permutations.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Variant</th>
+<th style="text-align:left">Per update / call</th>
+<th style="text-align:left">Memory</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>adwin</code></td>
+<td style="text-align:left"><span class="math inline">\(O(w)\)</span> per point (all splits, prefix sums)</td>
+<td style="text-align:left"><span class="math inline">\(O(w)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>ddm</code>, <code>page_hinkley</code></td>
+<td style="text-align:left"><span class="math inline">\(O(1)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(1)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>eddm</code></td>
+<td style="text-align:left"><span class="math inline">\(O(1)\)</span> amortised (level recomputed per error)</td>
+<td style="text-align:left"><span class="math inline">\(O(\text{\#errors})\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>ks</code>, <code>psi</code></td>
+<td style="text-align:left"><span class="math inline">\(O((n+m)\log(n+m))\)</span> per call</td>
+<td style="text-align:left"><span class="math inline">\(O(n+m)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>mmd</code></td>
+<td style="text-align:left"><span class="math inline">\(O((n+m)^2)\)</span> kernel <span class="math inline">\(+\,B\)</span> gathers</td>
+<td style="text-align:left"><span class="math inline">\(O((n+m)^2)\)</span></td>
+</tr>
+</tbody>
+</table>
+<p>EDDM as implemented recomputes the mean and standard deviation of all
+distances on each error, so its per-error cost grows with the error
+count; the running versions in the literature keep <span class="math inline">\(O(1)\)</span> sufficient
+statistics instead.</p>
+<h2 id="failure-modes">Failure modes <a class="header-anchor" href="#failure-modes">#</a></h2>
+<ol>
+<li><strong>False alarms are the price of speed.</strong> ADWIN with the classic
+Hoeffding bound on unbounded normal data false-alarmed in 15 of 20
+stationary streams in development; the variance-aware bound in (1)
+plus the <span class="math inline">\(\log \lvert W\rvert\)</span> factor is what keeps the demo's
+stationary stream silent. Any streaming detector run long enough
+will eventually alarm on noise — budget the alarm rate, don't
+pretend it is zero.</li>
+<li><strong>Delay vs. window size.</strong> ADWIN cannot fire before <span class="math inline">\(2 \times\)</span>
+<code>min_samples</code> points and its post-change window must outgrow the
+bound in (1); a <code>min_samples</code> of 25 and a shift of 0.2σ would take
+hundreds of points. Page-Hinkley's delay is <span class="math inline">\(\approx \lambda /
+\text{shift}\)</span> by construction.</li>
+<li><strong>PSI thresholds are folklore.</strong> The 0.1/0.25 cutoffs in (7) come
+from credit-scoring practice, not from a sampling distribution:
+PSI has no <span class="math inline">\(p\)</span>-value here, and its scale depends on the binning.
+Treat <code>psi</code> as a severity gauge, <code>ks</code>/<code>mmd</code> as tests.</li>
+<li><strong>DDM/EDDM monitor errors, not features.</strong> If the production
+classifier is retrained, DDM's baseline (<span class="math inline">\(p_{min}\)</span>) belongs to the
+old model; if labels lag or arrive only for a biased subset, the
+error stream is censored and both detectors are blind. Feature
+drift without error drift (a still-accurate region shifting) is
+invisible to them and visible to KS/MMD on features.</li>
+<li><strong>Gradual drift dilutes every statistic.</strong> A slow ramp moves the
+ADWIN window mean, DDM's <span class="math inline">\(p_{min}\)</span>, and Page-Hinkley's running mean
+along with the data; all four streaming variants detect abrupt
+changes far sooner than ramps. Batch tests against a fixed reference
+are the gradual-drift tool.</li>
+<li><strong>MMD bandwidth and dimension.</strong> The median heuristic in 2-D here is
+benign; in high dimensions pairwise distances concentrate, the
+kernel goes nearly constant, and MMD loses power exactly when drift
+is hardest to see. The permutation <span class="math inline">\(p\)</span>-value stays valid — it just
+stops rejecting.</li>
+<li><strong>Multiple detectors, multiple chances.</strong> Running all seven in
+production and alarming on any multiplies the false-alarm rate the
+same way peeking does in <code>ab_testing.py</code>; pick a primary detector
+and treat the rest as diagnostics.</li>
+</ol>
+<h2 id="applications">Applications <a class="header-anchor" href="#applications">#</a></h2>
+<ul>
+<li><strong>Production monitoring.</strong> Page-Hinkley or ADWIN on score/error
+streams; KS/PSI/MMD scheduled over hourly feature batches.</li>
+<li><strong>Retraining triggers.</strong> DDM/EDDM on a deployed classifier's live
+error stream (where labels exist) decide <em>when</em> to refit.</li>
+<li><strong>Data pipeline checks.</strong> MMD between today's ingest and the training
+reference catches silent schema/feature corruption multivariately.</li>
+<li><strong>Experiment guardrails.</strong> KS on metric distributions per arm flags
+instrumentation breakage separately from the treatment effect.</li>
+</ul>
+<h2 id="references">References <a class="header-anchor" href="#references">#</a></h2>
+<ul>
+<li>Bifet and Gavaldà, <em>Learning from Time-Changing Data with Adaptive
+Windowing</em>, 2007, SIAM International Conference on Data Mining —
+ADWIN, equation (1)'s ancestor.</li>
+<li>Gamma, Medas, Castillo and Rodrigues, <em>Learning with Drift Detection</em>,
+2004, Brazilian Symposium on Artificial Intelligence — DDM and (3).</li>
+<li>Baena-García, del Campo-Ávila, Ramos-Jiménez, Liu and Ventura,
+<em>Early Drift Detection Method</em>, 2006, Intelligent Data Engineering
+and Automated Learning — EDDM and (4).</li>
+<li>Page, <em>Continuous Inspection Schemes</em>, 1954, Biometrika — the
+cumulative-sum idea behind (5).</li>
+<li>Massey, <em>The Kolmogorov-Smirnov Test for Goodness of Fit</em>, 1951,
+Journal of the American Statistical Association — (6) and its
+asymptotic critical values.</li>
+<li>Gretton, Borgwardt, Rasch, Schölkopf and Smola, <em>A Kernel
+Two-Sample Test</em>, 2012, Journal of Machine Learning Research —
+MMD, equation (8).</li>
+<li>Žliobaitė, <em>Learning under Concept Drift: an Overview</em>, 2010 —
+the survey taxonomy (error-based vs. distribution-based detectors)
+this file follows.</li>
+</ul>
+</div><nav class="pager" aria-label="Pagination"><a class="prev" href="uncertainty.html"><small>Previous</small><span>Uncertainty estimation</span></a><a class="next" href="ab_testing.html"><small>Next</small><span>A/B testing</span></a></nav></div><aside class="layout__rail" aria-label="Section"><div class="rail-inner"><p class="rail-title">20 · Evaluation &amp; uncertainty</p><ul class="rail-list"><li><a href="resampling.html"><span>Resampling</span></a></li><li><a href="bootstrap.html"><span>Bootstrap</span></a></li><li><a href="calibration.html"><span>Calibration</span></a></li><li><a href="interpretability.html"><span>Interpretability</span></a></li><li><a href="conformal.html"><span>Conformal prediction</span></a></li><li><a href="uncertainty.html"><span>Uncertainty estimation</span></a></li><li><a href="drift_detection.html" aria-current="page"><span>Drift detection</span></a></li><li><a href="ab_testing.html"><span>A/B testing</span></a></li><li><a href="hypothesis_tests.html"><span>Hypothesis tests</span></a></li><li><a href="selective_prediction.html"><span>Selective prediction</span></a></li><li><a href="fairness.html"><span>Fairness metrics</span></a></li></ul><div class="rail-sub"><p class="rail-title">Chapters</p><ul class="rail-list"><li><a href="../19-tabular/index.html"><span class="jump">← 19 · Tabular frontier</span></a></li><li><a href="../21-causality/index.html"><span class="jump">21 · Causality&nbsp;→</span></a></li></ul></div><div class="rail-sub rail-toc"><p class="rail-title">On this page</p><ul class="rail-list"><li class="lvl2"><a href="#intuition">Intuition</a></li><li class="lvl2"><a href="#variants">Variants</a></li><li class="lvl2"><a href="#derivation">Derivation</a></li><li class="lvl3"><a href="#adwin">ADWIN</a></li><li class="lvl3"><a href="#ddm">DDM</a></li><li class="lvl3"><a href="#eddm">EDDM</a></li><li class="lvl3"><a href="#page-hinkley">Page-Hinkley</a></li><li class="lvl3"><a href="#ks-psi-and-mmd-batch">KS, PSI and MMD (batch)</a></li><li class="lvl2"><a href="#code-walkthrough">Code walkthrough</a></li><li class="lvl2"><a href="#complexity">Complexity</a></li><li class="lvl2"><a href="#failure-modes">Failure modes</a></li><li class="lvl2"><a href="#applications">Applications</a></li><li class="lvl2"><a href="#references">References</a></li></ul></div></div></aside></div>
+</main>
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <span>MLAtoms · MIT · built from Markdown</span>
+    <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/20-evaluation/drift_detection.md">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../index.html">Home</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js?v=c30b083d" defer></script>
+</body>
+</html>

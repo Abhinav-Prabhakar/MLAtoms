@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Synthetic control — synthetic_control.py · MLAtoms</title>
+<meta name="description" content="Source of synthetic_control.py: Donor-pool weighting with placebo inference.">
+<meta name="author" content="Abhinav Prabhakar">
+<meta name="generator" content="tools/site.py">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0e10" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://abhinav-prabhakar.github.io/MLAtoms/21-causality/synthetic_control.py.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="sitemap" href="../sitemap.xml" type="application/xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MLAtoms">
+<meta property="og:title" content="Synthetic control — synthetic_control.py">
+<meta property="og:description" content="Source of synthetic_control.py: Donor-pool weighting with placebo inference.">
+<meta property="og:url" content="https://abhinav-prabhakar.github.io/MLAtoms/21-causality/synthetic_control.py.html">
+<meta property="og:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MLAtoms — the periodic table of machine learning">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Synthetic control — synthetic_control.py">
+<meta name="twitter:description" content="Source of synthetic_control.py: Donor-pool weighting with placebo inference.">
+<meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta name="twitter:image:alt" content="The MLAtoms wordmark and tagline">
+<script type="application/ld+json">{"@type": "SoftwareSourceCode", "name": "Synthetic control \u2014 synthetic_control.py", "programmingLanguage": "Python", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/21-causality/synthetic_control.py.html", "description": "Source of synthetic_control.py: Donor-pool weighting with placebo inference.", "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
+<link rel="stylesheet" href="../assets/style.css?v=c30b083d">
+<script>
+  try {
+    var t = localStorage.getItem("mlatoms-theme");
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+</head>
+<body data-root="../">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="../index.html">
+      <img src="../assets/favicon.svg" alt="" width="22" height="22">
+      <span>MLAtoms</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html#contents" aria-current="page">Chapters</a><a href="../docs/index.html">Docs</a><a href="https://github.com/Abhinav-Prabhakar/MLAtoms">GitHub</a></nav>
+    <button class="icon-btn" type="button" data-search-open aria-label="Search">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg></span>
+      <span class="icon-btn__label">Search</span>
+      <kbd class="search-key">/</kbd>
+    </button>
+    <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg></span>
+    </button>
+  </div>
+</header>
+<dialog class="search" aria-label="Search MLAtoms">
+  <form class="search__form" method="dialog" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>
+    <input type="search" name="q" placeholder="Search atoms, variants, chapters…" autocomplete="off" spellcheck="false" aria-label="Search query">
+    <kbd class="search-key">esc</kbd>
+  </form>
+  <ul class="search__results"></ul>
+  <p class="search__status search__hint">Type to search atoms, variants, chapters and docs.</p>
+</dialog>
+<main id="main" class="shell">
+<div class="layout layout--wide"><div><div class="prose code-page"><p class="page-meta"><a href="./index.html">21 · Causality</a><span class="page-meta__sep">/</span><a href="synthetic_control.html">Synthetic control</a><span class="page-meta__sep">/</span><span>source</span></p><h1>synthetic_control.py</h1><p class="code-page__bar"><span>261 lines</span><span>·</span><span>4 variants</span><a class="btn" href="synthetic_control.py">Raw file</a><a class="btn" href="synthetic_control.html">Companion</a></p><pre class="highlight"><code><span class="sd">"""Synthetic control — donor weights, placebo and conformal inference.</span>
+
+<span class="sd">Chapter:   21-causality</span>
+<span class="sd">Companion: synthetic_control.md</span>
+<span class="sd">Tier 3 · 4 variants: synthetic_control, synthetic_did, placebo,</span>
+<span class="sd">conformal_inference</span>
+<span class="sd">"""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="n">VARIANTS</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"synthetic_control"</span><span class="p">,</span>
+    <span class="s2">"synthetic_did"</span><span class="p">,</span>
+    <span class="s2">"placebo"</span><span class="p">,</span>
+    <span class="s2">"conformal_inference"</span><span class="p">,</span>
+<span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_project_simplex</span><span class="p">(</span><span class="n">vector</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+    <span class="n">sorted_v</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">vector</span><span class="p">)[::</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+    <span class="n">cumulative</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">cumsum</span><span class="p">(</span><span class="n">sorted_v</span><span class="p">)</span> <span class="o">-</span> <span class="mf">1.0</span>
+    <span class="n">indices</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">vector</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="n">theta</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">sorted_v</span> <span class="o">-</span> <span class="n">cumulative</span> <span class="o">/</span> <span class="n">indices</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">))</span>
+    <span class="n">threshold</span> <span class="o">=</span> <span class="n">cumulative</span><span class="p">[</span><span class="n">theta</span><span class="p">]</span> <span class="o">/</span> <span class="nb">float</span><span class="p">(</span><span class="n">theta</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">vector</span> <span class="o">-</span> <span class="n">threshold</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_simplex_weights</span><span class="p">(</span>
+    <span class="n">target</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">features</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">steps</span><span class="p">:</span> <span class="nb">int</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Simplex weights minimising ||target - w @ features||^2, projected GD."""</span>
+    <span class="n">gram</span> <span class="o">=</span> <span class="n">features</span> <span class="o">@</span> <span class="n">features</span><span class="o">.</span><span class="n">T</span>
+    <span class="n">lipschitz</span> <span class="o">=</span> <span class="mf">2.0</span> <span class="o">*</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">eigvalsh</span><span class="p">(</span><span class="n">gram</span><span class="p">)</span><span class="o">.</span><span class="n">max</span><span class="p">())</span> <span class="o">+</span> <span class="mf">1e-12</span>
+    <span class="n">weights</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">features</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="n">features</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span>
+    <span class="n">rhs</span> <span class="o">=</span> <span class="n">features</span> <span class="o">@</span> <span class="n">target</span>
+    <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">steps</span><span class="p">):</span>
+        <span class="n">grad</span> <span class="o">=</span> <span class="mf">2.0</span> <span class="o">*</span> <span class="p">(</span><span class="n">gram</span> <span class="o">@</span> <span class="n">weights</span> <span class="o">-</span> <span class="n">rhs</span><span class="p">)</span>
+        <span class="n">weights</span> <span class="o">=</span> <span class="n">_project_simplex</span><span class="p">(</span><span class="n">weights</span> <span class="o">-</span> <span class="n">grad</span> <span class="o">/</span> <span class="n">lipschitz</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">weights</span>
+
+
+<span class="k">class</span><span class="w"> </span><span class="nc">SyntheticControl</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Synthetic control for one treated unit with a donor pool.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    variant : one of VARIANTS</span>
+<span class="sd">        `synthetic_control` fits simplex donor weights on the pre period</span>
+<span class="sd">        and reports the mean post-period gap. `synthetic_did` adds</span>
+<span class="sd">        simplex time weights and uses the two-way weighted contrast.</span>
+<span class="sd">        `placebo` re-runs the method on every donor and ranks the treated</span>
+<span class="sd">        unit's post/pre RMSPE ratio. `conformal_inference` builds a</span>
+<span class="sd">        placebo-gap quantile interval and rank p-value around the</span>
+<span class="sd">        synthetic-control effect.</span>
+<span class="sd">    steps : int, default 800</span>
+<span class="sd">        Projected-gradient iterations for each simplex problem.</span>
+<span class="sd">    seed : int, default 0</span>
+<span class="sd">        Accepted for consistency; optimisation is deterministic.</span>
+
+<span class="sd">    Notes</span>
+<span class="sd">    -----</span>
+<span class="sd">    `fit(outcomes, treated_index=0, n_pre=None)` takes `outcomes` of</span>
+<span class="sd">    shape (n_periods, n_units) with the treated unit as one column; the</span>
+<span class="sd">    first `n_pre` rows are pre-treatment (default half the periods).</span>
+<span class="sd">    Attributes: `effect_`, `weights_` (full length, zero on treated),</span>
+<span class="sd">    `time_weights_`, `pre_rmspe_`, `post_rmspe_`, `placebo_p_`, `ci_`.</span>
+<span class="sd">    """</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">variant</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"synthetic_control"</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">steps</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">800</span><span class="p">,</span>
+                 <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">variant</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">VARIANTS</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"variant must be one of </span><span class="si">{</span><span class="n">VARIANTS</span><span class="si">}</span><span class="s2">, got </span><span class="si">{</span><span class="n">variant</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">steps</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">))</span> <span class="ow">or</span> <span class="n">steps</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"steps must be a positive integer"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">seed</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">))</span> <span class="ow">or</span> <span class="n">seed</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"seed must be a non-negative integer"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">=</span> <span class="n">variant</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">steps</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">steps</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">seed</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">effect_</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">weights_</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">time_weights_</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">pre_rmspe_</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">post_rmspe_</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">placebo_p_</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">ci_</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_gap</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="nd">@staticmethod</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_prepare</span><span class="p">(</span><span class="n">outcomes</span><span class="p">,</span> <span class="n">treated_index</span><span class="p">,</span> <span class="n">n_pre</span><span class="p">):</span>
+        <span class="n">arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">outcomes</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">arr</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">2</span> <span class="ow">or</span> <span class="n">arr</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mi">4</span> <span class="ow">or</span> <span class="n">arr</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mi">3</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"outcomes must be (periods &gt;= 4, units &gt;= 3)"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">arr</span><span class="p">)):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"outcomes must contain only finite values"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">treated_index</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span>
+            <span class="n">treated_index</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">)</span>
+        <span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"treated_index must be an integer column index"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="mi">0</span> <span class="o">&lt;=</span> <span class="nb">int</span><span class="p">(</span><span class="n">treated_index</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">arr</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"treated_index out of range"</span><span class="p">)</span>
+        <span class="n">periods</span> <span class="o">=</span> <span class="n">arr</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">pre</span> <span class="o">=</span> <span class="n">periods</span> <span class="o">//</span> <span class="mi">2</span> <span class="k">if</span> <span class="n">n_pre</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">int</span><span class="p">(</span><span class="n">n_pre</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="mi">2</span> <span class="o">&lt;=</span> <span class="n">pre</span> <span class="o">&lt;=</span> <span class="n">periods</span> <span class="o">-</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"n_pre must leave &gt;=2 pre and &gt;=1 post periods"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">arr</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">treated_index</span><span class="p">),</span> <span class="n">pre</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_sc_weights</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">treated_series</span><span class="p">,</span> <span class="n">donor_series</span><span class="p">,</span> <span class="n">n_pre</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">_simplex_weights</span><span class="p">(</span>
+            <span class="n">treated_series</span><span class="p">[:</span><span class="n">n_pre</span><span class="p">],</span> <span class="n">donor_series</span><span class="p">[:</span><span class="n">n_pre</span><span class="p">]</span><span class="o">.</span><span class="n">T</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">steps</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_fit_one</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">arr</span><span class="p">,</span> <span class="n">treated_index</span><span class="p">,</span> <span class="n">n_pre</span><span class="p">):</span>
+        <span class="n">donors</span> <span class="o">=</span> <span class="p">[</span><span class="n">j</span> <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">arr</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span> <span class="k">if</span> <span class="n">j</span> <span class="o">!=</span> <span class="n">treated_index</span><span class="p">]</span>
+        <span class="n">donor_matrix</span> <span class="o">=</span> <span class="n">arr</span><span class="p">[:,</span> <span class="n">donors</span><span class="p">]</span>  <span class="c1"># (T, J-1): rows are periods.</span>
+        <span class="n">weights</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_sc_weights</span><span class="p">(</span><span class="n">arr</span><span class="p">[:,</span> <span class="n">treated_index</span><span class="p">],</span> <span class="n">donor_matrix</span><span class="p">,</span> <span class="n">n_pre</span><span class="p">)</span>
+        <span class="n">synthetic</span> <span class="o">=</span> <span class="n">donor_matrix</span> <span class="o">@</span> <span class="n">weights</span>
+        <span class="n">gap</span> <span class="o">=</span> <span class="n">arr</span><span class="p">[:,</span> <span class="n">treated_index</span><span class="p">]</span> <span class="o">-</span> <span class="n">synthetic</span>
+        <span class="n">full</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">arr</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+        <span class="n">full</span><span class="p">[</span><span class="n">donors</span><span class="p">]</span> <span class="o">=</span> <span class="n">weights</span>
+        <span class="k">return</span> <span class="n">full</span><span class="p">,</span> <span class="n">gap</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">outcomes</span><span class="p">,</span> <span class="n">treated_index</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span> <span class="n">n_pre</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">        </span><span class="sd">"""Fit weights and the variant's effect. outcomes: (T, J)."""</span>
+        <span class="n">arr</span><span class="p">,</span> <span class="n">treated_index</span><span class="p">,</span> <span class="n">pre</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_prepare</span><span class="p">(</span><span class="n">outcomes</span><span class="p">,</span> <span class="n">treated_index</span><span class="p">,</span> <span class="n">n_pre</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">time_weights_</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">placebo_p_</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">ci_</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"synthetic_did"</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_fit_sdid</span><span class="p">(</span><span class="n">arr</span><span class="p">,</span> <span class="n">treated_index</span><span class="p">,</span> <span class="n">pre</span><span class="p">)</span>
+            <span class="k">return</span> <span class="bp">self</span>
+        <span class="n">full</span><span class="p">,</span> <span class="n">gap</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fit_one</span><span class="p">(</span><span class="n">arr</span><span class="p">,</span> <span class="n">treated_index</span><span class="p">,</span> <span class="n">pre</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">weights_</span> <span class="o">=</span> <span class="n">full</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_gap</span> <span class="o">=</span> <span class="n">gap</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">pre_rmspe_</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">gap</span><span class="p">[:</span><span class="n">pre</span><span class="p">]</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">post_rmspe_</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">gap</span><span class="p">[</span><span class="n">pre</span><span class="p">:]</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">effect_</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">gap</span><span class="p">[</span><span class="n">pre</span><span class="p">:]</span><span class="o">.</span><span class="n">mean</span><span class="p">())</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"placebo"</span><span class="p">,</span> <span class="s2">"conformal_inference"</span><span class="p">):</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_placebo_inference</span><span class="p">(</span><span class="n">arr</span><span class="p">,</span> <span class="n">treated_index</span><span class="p">,</span> <span class="n">pre</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_fit_sdid</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">arr</span><span class="p">,</span> <span class="n">treated_index</span><span class="p">,</span> <span class="n">pre</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">donors</span> <span class="o">=</span> <span class="p">[</span><span class="n">j</span> <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">arr</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span> <span class="k">if</span> <span class="n">j</span> <span class="o">!=</span> <span class="n">treated_index</span><span class="p">]</span>
+        <span class="n">donor_matrix</span> <span class="o">=</span> <span class="n">arr</span><span class="p">[:,</span> <span class="n">donors</span><span class="p">]</span>  <span class="c1"># (T, J-1)</span>
+        <span class="n">treated</span> <span class="o">=</span> <span class="n">arr</span><span class="p">[:,</span> <span class="n">treated_index</span><span class="p">]</span>
+        <span class="n">unit_w</span> <span class="o">=</span> <span class="n">_simplex_weights</span><span class="p">(</span><span class="n">treated</span><span class="p">[:</span><span class="n">pre</span><span class="p">],</span> <span class="n">donor_matrix</span><span class="p">[:</span><span class="n">pre</span><span class="p">]</span><span class="o">.</span><span class="n">T</span><span class="p">,</span>
+                                  <span class="bp">self</span><span class="o">.</span><span class="n">steps</span><span class="p">)</span>
+        <span class="n">time_w</span> <span class="o">=</span> <span class="n">_simplex_weights</span><span class="p">(</span><span class="n">donor_matrix</span><span class="p">[</span><span class="n">pre</span><span class="p">:]</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span>
+                                  <span class="n">donor_matrix</span><span class="p">[:</span><span class="n">pre</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">steps</span><span class="p">)</span>
+        <span class="n">donor_path</span> <span class="o">=</span> <span class="n">donor_matrix</span> <span class="o">@</span> <span class="n">unit_w</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">effect_</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span>
+            <span class="p">(</span><span class="n">treated</span><span class="p">[</span><span class="n">pre</span><span class="p">:]</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span> <span class="o">-</span> <span class="n">time_w</span> <span class="o">@</span> <span class="n">treated</span><span class="p">[:</span><span class="n">pre</span><span class="p">])</span>
+            <span class="o">-</span> <span class="p">(</span><span class="n">donor_path</span><span class="p">[</span><span class="n">pre</span><span class="p">:]</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span> <span class="o">-</span> <span class="n">time_w</span> <span class="o">@</span> <span class="n">donor_path</span><span class="p">[:</span><span class="n">pre</span><span class="p">])</span>
+        <span class="p">)</span>
+        <span class="n">full</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">arr</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+        <span class="n">full</span><span class="p">[</span><span class="n">donors</span><span class="p">]</span> <span class="o">=</span> <span class="n">unit_w</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">weights_</span> <span class="o">=</span> <span class="n">full</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">time_weights_</span> <span class="o">=</span> <span class="n">time_w</span>
+        <span class="n">synthetic</span> <span class="o">=</span> <span class="n">donor_path</span>
+        <span class="n">gap</span> <span class="o">=</span> <span class="n">treated</span> <span class="o">-</span> <span class="n">synthetic</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_gap</span> <span class="o">=</span> <span class="n">gap</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">pre_rmspe_</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">gap</span><span class="p">[:</span><span class="n">pre</span><span class="p">]</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">post_rmspe_</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">gap</span><span class="p">[</span><span class="n">pre</span><span class="p">:]</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)))</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_placebo_inference</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">arr</span><span class="p">,</span> <span class="n">treated_index</span><span class="p">,</span> <span class="n">pre</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">ratios</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">treated_ratio</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">post_rmspe_</span> <span class="o">/</span> <span class="nb">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">pre_rmspe_</span><span class="p">,</span> <span class="mf">1e-12</span><span class="p">)</span>
+        <span class="n">placebo_gaps</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">arr</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]):</span>
+            <span class="k">if</span> <span class="n">j</span> <span class="o">==</span> <span class="n">treated_index</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="n">_</span><span class="p">,</span> <span class="n">gap</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fit_one</span><span class="p">(</span><span class="n">arr</span><span class="p">,</span> <span class="n">j</span><span class="p">,</span> <span class="n">pre</span><span class="p">)</span>
+            <span class="n">pre_r</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">gap</span><span class="p">[:</span><span class="n">pre</span><span class="p">]</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)))</span>
+            <span class="n">post_r</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">gap</span><span class="p">[</span><span class="n">pre</span><span class="p">:]</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)))</span>
+            <span class="n">ratios</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">post_r</span> <span class="o">/</span> <span class="nb">max</span><span class="p">(</span><span class="n">pre_r</span><span class="p">,</span> <span class="mf">1e-12</span><span class="p">))</span>
+            <span class="n">placebo_gaps</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">gap</span><span class="p">[</span><span class="n">pre</span><span class="p">:]</span><span class="o">.</span><span class="n">mean</span><span class="p">()))</span>
+        <span class="n">ratios_arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">ratios</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">placebo_p_</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span>
+            <span class="p">(</span><span class="mf">1.0</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">ratios_arr</span> <span class="o">&gt;=</span> <span class="n">treated_ratio</span><span class="p">))</span>
+            <span class="o">/</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">ratios_arr</span><span class="p">))</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"conformal_inference"</span><span class="p">:</span>
+            <span class="n">gaps</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">placebo_gaps</span><span class="p">)</span>
+            <span class="n">low_q</span><span class="p">,</span> <span class="n">high_q</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">quantile</span><span class="p">(</span><span class="n">gaps</span><span class="p">,</span> <span class="p">[</span><span class="mf">0.05</span><span class="p">,</span> <span class="mf">0.95</span><span class="p">])</span>
+            <span class="k">assert</span> <span class="bp">self</span><span class="o">.</span><span class="n">effect_</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">ci_</span> <span class="o">=</span> <span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">effect_</span> <span class="o">-</span> <span class="n">high_q</span><span class="p">),</span>
+                        <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">effect_</span> <span class="o">-</span> <span class="n">low_q</span><span class="p">))</span>
+
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">effect</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">effect_</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"call fit before reading the effect"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">effect_</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">29</span><span class="p">)</span>
+    <span class="n">periods</span><span class="p">,</span> <span class="n">n_donors</span><span class="p">,</span> <span class="n">pre</span> <span class="o">=</span> <span class="mi">24</span><span class="p">,</span> <span class="mi">12</span><span class="p">,</span> <span class="mi">12</span>
+    <span class="n">factors</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="n">periods</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
+    <span class="n">factors</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">cumsum</span><span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">scale</span><span class="o">=</span><span class="mf">0.4</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">periods</span><span class="p">))</span>
+    <span class="n">loadings</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="n">n_donors</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
+    <span class="n">noise_all</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">scale</span><span class="o">=</span><span class="mf">0.4</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="n">periods</span><span class="p">,</span> <span class="n">n_donors</span> <span class="o">+</span> <span class="mi">1</span><span class="p">))</span>
+    <span class="n">outcomes</span> <span class="o">=</span> <span class="n">factors</span> <span class="o">@</span> <span class="n">loadings</span><span class="o">.</span><span class="n">T</span> <span class="o">+</span> <span class="n">noise_all</span>
+    <span class="n">true_w</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">(</span><span class="n">n_donors</span><span class="p">)</span>
+    <span class="n">true_w</span><span class="p">[[</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">2</span><span class="p">]]</span> <span class="o">=</span> <span class="p">[</span><span class="mf">0.5</span><span class="p">,</span> <span class="mf">0.3</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">]</span>
+    <span class="n">donors</span> <span class="o">=</span> <span class="n">outcomes</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">:]</span>
+    <span class="n">outcomes</span><span class="p">[:</span><span class="n">pre</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">donors</span><span class="p">[:</span><span class="n">pre</span><span class="p">]</span> <span class="o">@</span> <span class="n">true_w</span> <span class="o">+</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">scale</span><span class="o">=</span><span class="mf">0.15</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">pre</span><span class="p">)</span>
+    <span class="n">outcomes</span><span class="p">[</span><span class="n">pre</span><span class="p">:,</span> <span class="mi">0</span><span class="p">]</span> <span class="o">=</span> <span class="n">donors</span><span class="p">[</span><span class="n">pre</span><span class="p">:]</span> <span class="o">@</span> <span class="n">true_w</span> <span class="o">+</span> <span class="mf">5.0</span> <span class="o">+</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">scale</span><span class="o">=</span><span class="mf">0.15</span><span class="p">,</span>
+                                                                <span class="n">size</span><span class="o">=</span><span class="n">periods</span> <span class="o">-</span> <span class="n">pre</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"== synthetic control: true post effect 5.000, 12 donors =="</span><span class="p">)</span>
+    <span class="n">results</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">variant</span> <span class="ow">in</span> <span class="n">VARIANTS</span><span class="p">:</span>
+        <span class="n">model</span> <span class="o">=</span> <span class="n">SyntheticControl</span><span class="p">(</span><span class="n">variant</span><span class="o">=</span><span class="n">variant</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">outcomes</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="n">pre</span><span class="p">)</span>
+        <span class="n">results</span><span class="p">[</span><span class="n">variant</span><span class="p">]</span> <span class="o">=</span> <span class="n">model</span>
+        <span class="n">extra</span> <span class="o">=</span> <span class="s2">""</span>
+        <span class="k">if</span> <span class="n">variant</span> <span class="o">==</span> <span class="s2">"placebo"</span><span class="p">:</span>
+            <span class="n">extra</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">", placebo p </span><span class="si">{</span><span class="n">model</span><span class="o">.</span><span class="n">placebo_p_</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span>
+        <span class="k">if</span> <span class="n">variant</span> <span class="o">==</span> <span class="s2">"conformal_inference"</span><span class="p">:</span>
+            <span class="n">extra</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">", 90% interval </span><span class="si">{</span><span class="n">model</span><span class="o">.</span><span class="n">ci_</span><span class="si">}</span><span class="s2">, p </span><span class="si">{</span><span class="n">model</span><span class="o">.</span><span class="n">placebo_p_</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  </span><span class="si">{</span><span class="n">variant</span><span class="si">:</span><span class="s2">20s</span><span class="si">}</span><span class="s2"> effect </span><span class="si">{</span><span class="n">model</span><span class="o">.</span><span class="n">effect_</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> "</span>
+              <span class="sa">f</span><span class="s2">"pre-RMSPE </span><span class="si">{</span><span class="n">model</span><span class="o">.</span><span class="n">pre_rmspe_</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}{</span><span class="n">extra</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">variant</span> <span class="ow">in</span> <span class="n">VARIANTS</span><span class="p">:</span>
+        <span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">results</span><span class="p">[</span><span class="n">variant</span><span class="p">]</span><span class="o">.</span><span class="n">effect_</span> <span class="o">-</span> <span class="mf">5.0</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1.25</span><span class="p">,</span> <span class="n">variant</span>
+    <span class="n">sc</span> <span class="o">=</span> <span class="n">results</span><span class="p">[</span><span class="s2">"synthetic_control"</span><span class="p">]</span>
+    <span class="n">donor_w</span> <span class="o">=</span> <span class="n">sc</span><span class="o">.</span><span class="n">weights_</span><span class="p">[</span><span class="mi">1</span><span class="p">:]</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  top donor weights: </span><span class="si">{</span><span class="n">np</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">donor_w</span><span class="p">)[::</span><span class="o">-</span><span class="mi">1</span><span class="p">][:</span><span class="mi">4</span><span class="p">],</span><span class="w"> </span><span class="mi">3</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
+          <span class="sa">f</span><span class="s2">"(true top donors 0.5/0.3/0.2)"</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">sc</span><span class="o">.</span><span class="n">weights_</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">&gt;</span> <span class="mf">0.999</span> <span class="ow">and</span> <span class="n">sc</span><span class="o">.</span><span class="n">weights_</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="mf">0.0</span>
+    <span class="k">assert</span> <span class="n">results</span><span class="p">[</span><span class="s2">"placebo"</span><span class="p">]</span><span class="o">.</span><span class="n">placebo_p_</span> <span class="o">&lt;=</span> <span class="mf">0.15</span>
+    <span class="n">ci</span> <span class="o">=</span> <span class="n">results</span><span class="p">[</span><span class="s2">"conformal_inference"</span><span class="p">]</span><span class="o">.</span><span class="n">ci_</span>
+    <span class="k">assert</span> <span class="n">ci</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">ci</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mf">0.0</span> <span class="ow">and</span> <span class="n">ci</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mf">5.0</span> <span class="o">&lt;</span> <span class="n">ci</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span>
+    <span class="n">sdid</span> <span class="o">=</span> <span class="n">results</span><span class="p">[</span><span class="s2">"synthetic_did"</span><span class="p">]</span>
+    <span class="k">assert</span> <span class="n">sdid</span><span class="o">.</span><span class="n">time_weights_</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+    <span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">sdid</span><span class="o">.</span><span class="n">time_weights_</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-9</span>
+    <span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">sdid</span><span class="o">.</span><span class="n">weights_</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">-</span> <span class="mf">1.0</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-9</span>
+
+    <span class="n">refused</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="n">bad_calls</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">SyntheticControl</span><span class="p">(</span><span class="n">variant</span><span class="o">=</span><span class="s2">"scm"</span><span class="p">),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">SyntheticControl</span><span class="p">(</span><span class="n">steps</span><span class="o">=</span><span class="mi">0</span><span class="p">),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">SyntheticControl</span><span class="p">(</span><span class="n">seed</span><span class="o">=-</span><span class="mi">1</span><span class="p">),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">SyntheticControl</span><span class="p">()</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">outcomes</span><span class="p">[:</span><span class="mi">3</span><span class="p">]),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">SyntheticControl</span><span class="p">()</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">outcomes</span><span class="p">,</span> <span class="n">treated_index</span><span class="o">=</span><span class="mi">99</span><span class="p">),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">SyntheticControl</span><span class="p">()</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">outcomes</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">SyntheticControl</span><span class="p">()</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">outcomes</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="mi">24</span><span class="p">),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">SyntheticControl</span><span class="p">()</span><span class="o">.</span><span class="n">effect</span><span class="p">,</span>
+    <span class="p">]</span>
+    <span class="k">for</span> <span class="n">call</span> <span class="ow">in</span> <span class="n">bad_calls</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">call</span><span class="p">()</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">RuntimeError</span><span class="p">):</span>
+            <span class="n">refused</span> <span class="o">+=</span> <span class="mi">1</span>
+    <span class="k">assert</span> <span class="n">refused</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">bad_calls</span><span class="p">),</span> <span class="n">refused</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"  malformed calls refused: </span><span class="si">{</span><span class="n">refused</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">bad_calls</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"synthetic_control demo passed"</span><span class="p">)</span>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="n">main</span><span class="p">()</span>
+</code></pre></div></div><aside class="layout__rail" aria-label="Section"><div class="rail-inner"><p class="rail-title">21 · Causality</p><ul class="rail-list"><li><a href="potential_outcomes.html"><span>Potential outcomes</span></a></li><li><a href="propensity.html"><span>Propensity scores</span></a></li><li><a href="do_calculus.html"><span>do-calculus</span></a></li><li><a href="doubly_robust.html"><span>Doubly robust</span></a></li><li><a href="meta_learners.html"><span>Meta-learners</span></a></li><li><a href="instrumental_variables.html"><span>Instrumental variables</span></a></li><li><a href="diff_in_diff.html"><span>Difference-in-differences</span></a></li><li><a href="pc_algorithm.html"><span>PC algorithm</span></a></li><li><a href="causal_forest.html"><span>Causal forests</span></a></li><li><a href="synthetic_control.html" aria-current="page"><span>Synthetic control</span></a></li><li><a href="regression_discontinuity.html"><span>Regression discontinuity</span></a></li><li><a href="mediation.html"><span>Mediation analysis</span></a></li><li><a href="score_based_discovery.html"><span>Score-based discovery</span></a></li><li><a href="lingam.html"><span>LiNGAM</span></a></li><li><a href="notears.html"><span>NOTEARS</span></a></li><li><a href="sensitivity.html"><span>Sensitivity analysis</span></a></li></ul><div class="rail-sub"><p class="rail-title">Chapters</p><ul class="rail-list"><li><a href="../20-evaluation/index.html"><span class="jump">← 20 · Evaluation &amp; uncertainty</span></a></li><li><a href="../22-signals-and-vision/index.html"><span class="jump">22 · Signals &amp; vision&nbsp;→</span></a></li></ul></div></div></aside></div>
+</main>
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <span>MLAtoms · MIT · built from Markdown</span>
+    <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/21-causality/synthetic_control.py">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../index.html">Home</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js?v=c30b083d" defer></script>
+</body>
+</html>

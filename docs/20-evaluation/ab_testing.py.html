@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A/B testing — ab_testing.py · MLAtoms</title>
+<meta name="description" content="Source of ab_testing.py: Power, sequential tests and CUPED variance reduction.">
+<meta name="author" content="Abhinav Prabhakar">
+<meta name="generator" content="tools/site.py">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0e10" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://abhinav-prabhakar.github.io/MLAtoms/20-evaluation/ab_testing.py.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="sitemap" href="../sitemap.xml" type="application/xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MLAtoms">
+<meta property="og:title" content="A/B testing — ab_testing.py">
+<meta property="og:description" content="Source of ab_testing.py: Power, sequential tests and CUPED variance reduction.">
+<meta property="og:url" content="https://abhinav-prabhakar.github.io/MLAtoms/20-evaluation/ab_testing.py.html">
+<meta property="og:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MLAtoms — the periodic table of machine learning">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="A/B testing — ab_testing.py">
+<meta name="twitter:description" content="Source of ab_testing.py: Power, sequential tests and CUPED variance reduction.">
+<meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta name="twitter:image:alt" content="The MLAtoms wordmark and tagline">
+<script type="application/ld+json">{"@type": "SoftwareSourceCode", "name": "A/B testing \u2014 ab_testing.py", "programmingLanguage": "Python", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/20-evaluation/ab_testing.py.html", "description": "Source of ab_testing.py: Power, sequential tests and CUPED variance reduction.", "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
+<link rel="stylesheet" href="../assets/style.css?v=c30b083d">
+<script>
+  try {
+    var t = localStorage.getItem("mlatoms-theme");
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+</head>
+<body data-root="../">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="../index.html">
+      <img src="../assets/favicon.svg" alt="" width="22" height="22">
+      <span>MLAtoms</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html#contents" aria-current="page">Chapters</a><a href="../docs/index.html">Docs</a><a href="https://github.com/Abhinav-Prabhakar/MLAtoms">GitHub</a></nav>
+    <button class="icon-btn" type="button" data-search-open aria-label="Search">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg></span>
+      <span class="icon-btn__label">Search</span>
+      <kbd class="search-key">/</kbd>
+    </button>
+    <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg></span>
+    </button>
+  </div>
+</header>
+<dialog class="search" aria-label="Search MLAtoms">
+  <form class="search__form" method="dialog" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>
+    <input type="search" name="q" placeholder="Search atoms, variants, chapters…" autocomplete="off" spellcheck="false" aria-label="Search query">
+    <kbd class="search-key">esc</kbd>
+  </form>
+  <ul class="search__results"></ul>
+  <p class="search__status search__hint">Type to search atoms, variants, chapters and docs.</p>
+</dialog>
+<main id="main" class="shell">
+<div class="layout layout--wide"><div><div class="prose code-page"><p class="page-meta"><a href="./index.html">20 · Evaluation &amp; uncertainty</a><span class="page-meta__sep">/</span><a href="ab_testing.html">A/B testing</a><span class="page-meta__sep">/</span><span>source</span></p><h1>ab_testing.py</h1><p class="code-page__bar"><span>503 lines</span><span>·</span><span>5 variants</span><a class="btn" href="ab_testing.py">Raw file</a><a class="btn" href="ab_testing.html">Companion</a></p><pre class="highlight"><code><span class="sd">"""A/B testing — deciding whether a difference is real, without peeking.</span>
+
+<span class="sd">Chapter:   20-evaluation</span>
+<span class="sd">Companion: ab_testing.md</span>
+<span class="sd">Tier 2 · 5 variants: frequentist, sequential, cuped, bayesian, delta_method</span>
+
+<span class="sd">All five estimate the same quantity — the treatment-minus-control effect —</span>
+<span class="sd">and differ in what they assume around it:</span>
+
+<span class="sd">    frequentist   Welch two-sample test, normal approximation</span>
+<span class="sd">    sequential    O'Brien-Fleming alpha spending across interim looks</span>
+<span class="sd">    cuped         CUPED: subtract theta * (pre-period deviation) first</span>
+<span class="sd">    bayesian      posterior probability that treatment beats control</span>
+<span class="sd">    delta_method  ratio metrics (revenue per user) via the delta method</span>
+
+<span class="sd">`fit(control, treatment)` takes 1-D arrays. For `delta_method` each arm is</span>
+<span class="sd">a `(numerator, denominator)` pair of per-user arrays. For `cuped`, pass</span>
+<span class="sd">`pre_control`/`pre_treatment`. For `sequential`, pass `looks`: a list of</span>
+<span class="sd">cumulative `(control, treatment)` snapshots in chronological order.</span>
+<span class="sd">Results land in `result_` (a dict) and in the trailing-underscore attrs.</span>
+<span class="sd">"""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">math</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="n">VARIANTS</span> <span class="o">=</span> <span class="p">(</span>
+    <span class="s2">"frequentist"</span><span class="p">,</span>
+    <span class="s2">"sequential"</span><span class="p">,</span>
+    <span class="s2">"cuped"</span><span class="p">,</span>
+    <span class="s2">"bayesian"</span><span class="p">,</span>
+    <span class="s2">"delta_method"</span><span class="p">,</span>
+<span class="p">)</span>
+
+
+<span class="c1"># --------------------------------------------------------------------------- #</span>
+<span class="c1"># Normal helpers (erf CDF; bisection PPF — no SciPy needed)</span>
+<span class="c1"># --------------------------------------------------------------------------- #</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_norm_cdf</span><span class="p">(</span><span class="n">z</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+    <span class="k">return</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">+</span> <span class="n">math</span><span class="o">.</span><span class="n">erf</span><span class="p">(</span><span class="n">z</span> <span class="o">/</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="mf">2.0</span><span class="p">)))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_norm_ppf</span><span class="p">(</span><span class="n">p</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="mf">0.0</span> <span class="o">&lt;</span> <span class="n">p</span> <span class="o">&lt;</span> <span class="mf">1.0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"p must lie in (0, 1)"</span><span class="p">)</span>
+    <span class="n">lo</span><span class="p">,</span> <span class="n">hi</span> <span class="o">=</span> <span class="o">-</span><span class="mf">10.0</span><span class="p">,</span> <span class="mf">10.0</span>
+    <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">80</span><span class="p">):</span>
+        <span class="n">mid</span> <span class="o">=</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="n">lo</span> <span class="o">+</span> <span class="n">hi</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">_norm_cdf</span><span class="p">(</span><span class="n">mid</span><span class="p">)</span> <span class="o">&lt;</span> <span class="n">p</span><span class="p">:</span>
+            <span class="n">lo</span> <span class="o">=</span> <span class="n">mid</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">hi</span> <span class="o">=</span> <span class="n">mid</span>
+    <span class="k">return</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="n">lo</span> <span class="o">+</span> <span class="n">hi</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_two_sided_p</span><span class="p">(</span><span class="n">z</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+    <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="nb">min</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">2.0</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">_norm_cdf</span><span class="p">(</span><span class="nb">abs</span><span class="p">(</span><span class="n">z</span><span class="p">)))))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">obf_boundaries</span><span class="p">(</span><span class="n">alpha</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">n_looks</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""O'Brien-Fleming boundaries z_{alpha/2} / sqrt(info fraction)."""</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="mf">0.0</span> <span class="o">&lt;</span> <span class="n">alpha</span> <span class="o">&lt;</span> <span class="mf">1.0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"alpha must lie in (0, 1)"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">n_looks</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">int</span><span class="p">(</span><span class="n">n_looks</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"n_looks must be a positive integer"</span><span class="p">)</span>
+    <span class="n">crit</span> <span class="o">=</span> <span class="n">_norm_ppf</span><span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">alpha</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">)</span>
+    <span class="n">fractions</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="nb">int</span><span class="p">(</span><span class="n">n_looks</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="nb">float</span><span class="p">(</span><span class="n">n_looks</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">crit</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">fractions</span><span class="p">)</span>
+
+
+<span class="c1"># --------------------------------------------------------------------------- #</span>
+<span class="c1"># Validation and the Welch core</span>
+<span class="c1"># --------------------------------------------------------------------------- #</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_seed</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+    <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">value</span><span class="p">,</span> <span class="p">(</span><span class="nb">int</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">integer</span><span class="p">)):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"seed must be an integer"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">int</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"seed must be non-negative"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_check_arm</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">name</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+    <span class="n">arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">values</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">arr</span><span class="o">.</span><span class="n">ndim</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must be a 1-D array"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">arr</span><span class="o">.</span><span class="n">size</span> <span class="o">&lt;</span> <span class="mi">2</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> needs at least 2 observations"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">arr</span><span class="p">)):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> must be finite"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">arr</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_welch</span><span class="p">(</span><span class="n">control</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">treatment</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+    <span class="n">diff</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">treatment</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span> <span class="o">-</span> <span class="n">control</span><span class="o">.</span><span class="n">mean</span><span class="p">())</span>
+    <span class="n">var</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span>
+        <span class="n">treatment</span><span class="o">.</span><span class="n">var</span><span class="p">(</span><span class="n">ddof</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="n">treatment</span><span class="o">.</span><span class="n">size</span>
+        <span class="o">+</span> <span class="n">control</span><span class="o">.</span><span class="n">var</span><span class="p">(</span><span class="n">ddof</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="n">control</span><span class="o">.</span><span class="n">size</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">diff</span><span class="p">,</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">var</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">))</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_is_binary</span><span class="p">(</span><span class="o">*</span><span class="n">arrays</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">bool</span><span class="p">:</span>
+    <span class="k">return</span> <span class="nb">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isin</span><span class="p">(</span><span class="n">a</span><span class="p">,</span> <span class="p">[</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">]))</span> <span class="k">for</span> <span class="n">a</span> <span class="ow">in</span> <span class="n">arrays</span><span class="p">)</span>
+
+
+<span class="c1"># --------------------------------------------------------------------------- #</span>
+<span class="c1"># A/B test</span>
+<span class="c1"># --------------------------------------------------------------------------- #</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">ABTest</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Two-arm experiment analysis under one of five constructions.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    variant : one of VARIANTS</span>
+<span class="sd">    alpha : float, default 0.05</span>
+<span class="sd">        Two-sided significance level.</span>
+<span class="sd">    seed : int, default 0</span>
+<span class="sd">        Seed for the Bayesian Monte Carlo draws.</span>
+<span class="sd">    n_draws : int, default 20000</span>
+<span class="sd">        Posterior draws for the `bayesian` variant.</span>
+<span class="sd">    prior_alpha, prior_beta : float, default 1.0</span>
+<span class="sd">        Beta prior for binary Bayesian analyses.</span>
+<span class="sd">    """</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">variant</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"frequentist"</span><span class="p">,</span>
+        <span class="n">alpha</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.05</span><span class="p">,</span>
+        <span class="o">*</span><span class="p">,</span>
+        <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
+        <span class="n">n_draws</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">20000</span><span class="p">,</span>
+        <span class="n">prior_alpha</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span>
+        <span class="n">prior_beta</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">variant</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">VARIANTS</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"variant must be one of </span><span class="si">{</span><span class="n">VARIANTS</span><span class="si">}</span><span class="s2">, got </span><span class="si">{</span><span class="n">variant</span><span class="si">!r}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">alpha</span><span class="p">,</span> <span class="nb">bool</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"alpha must lie in (0, 1)"</span><span class="p">)</span>
+        <span class="n">alpha_value</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">alpha</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">alpha_value</span><span class="p">)</span> <span class="ow">or</span> <span class="ow">not</span> <span class="mf">0.0</span> <span class="o">&lt;</span> <span class="n">alpha_value</span> <span class="o">&lt;</span> <span class="mf">1.0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"alpha must lie in (0, 1)"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">isinstance</span><span class="p">(</span><span class="n">n_draws</span><span class="p">,</span> <span class="nb">bool</span><span class="p">)</span> <span class="ow">or</span> <span class="nb">int</span><span class="p">(</span><span class="n">n_draws</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mi">100</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"n_draws must be at least 100"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">prior_alpha</span> <span class="o">&lt;=</span> <span class="mf">0.0</span> <span class="ow">or</span> <span class="n">prior_beta</span> <span class="o">&lt;=</span> <span class="mf">0.0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Beta prior parameters must be positive"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">=</span> <span class="n">variant</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">alpha</span> <span class="o">=</span> <span class="n">alpha_value</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">seed</span> <span class="o">=</span> <span class="n">_seed</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">n_draws</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">n_draws</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prior_alpha</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">prior_alpha</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prior_beta</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">prior_beta</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">estimate_</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">result_</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+
+    <span class="c1"># -- entry point ------------------------------------------------------- #</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">control</span><span class="p">,</span>
+        <span class="n">treatment</span><span class="p">,</span>
+        <span class="n">pre_control</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">pre_treatment</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+        <span class="n">looks</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ABTest</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Analyse the experiment; see the module docstring for shapes."""</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"delta_method"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fit_ratio</span><span class="p">(</span><span class="n">control</span><span class="p">,</span> <span class="n">treatment</span><span class="p">)</span>
+        <span class="n">control</span> <span class="o">=</span> <span class="n">_check_arm</span><span class="p">(</span><span class="n">control</span><span class="p">,</span> <span class="s2">"control"</span><span class="p">)</span>
+        <span class="n">treatment</span> <span class="o">=</span> <span class="n">_check_arm</span><span class="p">(</span><span class="n">treatment</span><span class="p">,</span> <span class="s2">"treatment"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"bayesian"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fit_bayesian</span><span class="p">(</span><span class="n">control</span><span class="p">,</span> <span class="n">treatment</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"cuped"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fit_cuped</span><span class="p">(</span>
+                <span class="n">control</span><span class="p">,</span> <span class="n">treatment</span><span class="p">,</span> <span class="n">pre_control</span><span class="p">,</span> <span class="n">pre_treatment</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"sequential"</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_fit_sequential</span><span class="p">(</span><span class="n">control</span><span class="p">,</span> <span class="n">treatment</span><span class="p">,</span> <span class="n">looks</span><span class="p">)</span>
+        <span class="n">estimate</span><span class="p">,</span> <span class="n">se</span> <span class="o">=</span> <span class="n">_welch</span><span class="p">(</span><span class="n">control</span><span class="p">,</span> <span class="n">treatment</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_store_normal</span><span class="p">(</span><span class="n">estimate</span><span class="p">,</span> <span class="n">se</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_store_normal</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">estimate</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">se</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">extra</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ABTest</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">se</span> <span class="o">&lt;=</span> <span class="mf">0.0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"standard error is zero; the arms are constant"</span><span class="p">)</span>
+        <span class="n">z</span> <span class="o">=</span> <span class="n">estimate</span> <span class="o">/</span> <span class="n">se</span>
+        <span class="n">crit</span> <span class="o">=</span> <span class="n">_norm_ppf</span><span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">alpha</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">)</span>
+        <span class="n">p_value</span> <span class="o">=</span> <span class="n">_two_sided_p</span><span class="p">(</span><span class="n">z</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">estimate_</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">estimate</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">se_</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">se</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">z_</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">z</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">p_value_</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">p_value</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">ci_</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span>
+            <span class="p">[</span><span class="n">estimate</span> <span class="o">-</span> <span class="n">crit</span> <span class="o">*</span> <span class="n">se</span><span class="p">,</span> <span class="n">estimate</span> <span class="o">+</span> <span class="n">crit</span> <span class="o">*</span> <span class="n">se</span><span class="p">]</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">reject_</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="n">p_value</span> <span class="o">&lt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">alpha</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prob_better_</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="n">result</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"estimate"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">estimate_</span><span class="p">,</span>
+            <span class="s2">"se"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">se_</span><span class="p">,</span>
+            <span class="s2">"z"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">z_</span><span class="p">,</span>
+            <span class="s2">"p_value"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">p_value_</span><span class="p">,</span>
+            <span class="s2">"ci"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">ci_</span><span class="p">,</span>
+            <span class="s2">"reject"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">reject_</span><span class="p">,</span>
+            <span class="s2">"variant"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span><span class="p">,</span>
+        <span class="p">}</span>
+        <span class="k">if</span> <span class="n">extra</span><span class="p">:</span>
+            <span class="n">result</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">extra</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">result_</span> <span class="o">=</span> <span class="n">result</span>
+        <span class="k">return</span> <span class="bp">self</span>
+
+    <span class="c1"># -- CUPED ------------------------------------------------------------- #</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_fit_cuped</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">control</span><span class="p">,</span> <span class="n">treatment</span><span class="p">,</span> <span class="n">pre_c</span><span class="p">,</span> <span class="n">pre_t</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ABTest</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">pre_c</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">pre_t</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"cuped needs pre_control and pre_treatment"</span><span class="p">)</span>
+        <span class="n">pre_c</span> <span class="o">=</span> <span class="n">_check_arm</span><span class="p">(</span><span class="n">pre_c</span><span class="p">,</span> <span class="s2">"pre_control"</span><span class="p">)</span>
+        <span class="n">pre_t</span> <span class="o">=</span> <span class="n">_check_arm</span><span class="p">(</span><span class="n">pre_t</span><span class="p">,</span> <span class="s2">"pre_treatment"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">pre_c</span><span class="o">.</span><span class="n">size</span> <span class="o">!=</span> <span class="n">control</span><span class="o">.</span><span class="n">size</span> <span class="ow">or</span> <span class="n">pre_t</span><span class="o">.</span><span class="n">size</span> <span class="o">!=</span> <span class="n">treatment</span><span class="o">.</span><span class="n">size</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"pre-period arrays must match their arm sizes"</span><span class="p">)</span>
+        <span class="n">pooled_pre_mean</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">pre_c</span><span class="p">,</span> <span class="n">pre_t</span><span class="p">])</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+        <span class="p">)</span>
+        <span class="n">num</span><span class="p">,</span> <span class="n">den</span> <span class="o">=</span> <span class="mf">0.0</span><span class="p">,</span> <span class="mf">0.0</span>
+        <span class="k">for</span> <span class="n">y_arm</span><span class="p">,</span> <span class="n">pre_arm</span> <span class="ow">in</span> <span class="p">((</span><span class="n">control</span><span class="p">,</span> <span class="n">pre_c</span><span class="p">),</span> <span class="p">(</span><span class="n">treatment</span><span class="p">,</span> <span class="n">pre_t</span><span class="p">)):</span>
+            <span class="n">num</span> <span class="o">+=</span> <span class="nb">float</span><span class="p">(</span>
+                <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">((</span><span class="n">pre_arm</span> <span class="o">-</span> <span class="n">pre_arm</span><span class="o">.</span><span class="n">mean</span><span class="p">())</span> <span class="o">*</span> <span class="p">(</span><span class="n">y_arm</span> <span class="o">-</span> <span class="n">y_arm</span><span class="o">.</span><span class="n">mean</span><span class="p">()))</span>
+            <span class="p">)</span>
+            <span class="n">den</span> <span class="o">+=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">((</span><span class="n">pre_arm</span> <span class="o">-</span> <span class="n">pre_arm</span><span class="o">.</span><span class="n">mean</span><span class="p">())</span> <span class="o">**</span> <span class="mi">2</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">den</span> <span class="o">&lt;=</span> <span class="mf">0.0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"pre-period covariate has zero variance"</span><span class="p">)</span>
+        <span class="n">theta</span> <span class="o">=</span> <span class="n">num</span> <span class="o">/</span> <span class="n">den</span>
+        <span class="n">adj_c</span> <span class="o">=</span> <span class="n">control</span> <span class="o">-</span> <span class="n">theta</span> <span class="o">*</span> <span class="p">(</span><span class="n">pre_c</span> <span class="o">-</span> <span class="n">pooled_pre_mean</span><span class="p">)</span>
+        <span class="n">adj_t</span> <span class="o">=</span> <span class="n">treatment</span> <span class="o">-</span> <span class="n">theta</span> <span class="o">*</span> <span class="p">(</span><span class="n">pre_t</span> <span class="o">-</span> <span class="n">pooled_pre_mean</span><span class="p">)</span>
+        <span class="n">estimate</span><span class="p">,</span> <span class="n">se</span> <span class="o">=</span> <span class="n">_welch</span><span class="p">(</span><span class="n">adj_c</span><span class="p">,</span> <span class="n">adj_t</span><span class="p">)</span>
+        <span class="n">raw_var</span> <span class="o">=</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="n">control</span><span class="o">.</span><span class="n">var</span><span class="p">(</span><span class="n">ddof</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">+</span> <span class="n">treatment</span><span class="o">.</span><span class="n">var</span><span class="p">(</span><span class="n">ddof</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span>
+        <span class="n">adj_var</span> <span class="o">=</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="n">adj_c</span><span class="o">.</span><span class="n">var</span><span class="p">(</span><span class="n">ddof</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">+</span> <span class="n">adj_t</span><span class="o">.</span><span class="n">var</span><span class="p">(</span><span class="n">ddof</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span>
+        <span class="n">reduction</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="nb">float</span><span class="p">(</span><span class="n">adj_var</span> <span class="o">/</span> <span class="n">raw_var</span><span class="p">)</span> <span class="k">if</span> <span class="n">raw_var</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="mf">0.0</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">theta_</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">theta</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_store_normal</span><span class="p">(</span>
+            <span class="n">estimate</span><span class="p">,</span> <span class="n">se</span><span class="p">,</span> <span class="p">{</span><span class="s2">"theta"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="n">theta</span><span class="p">),</span>
+                           <span class="s2">"variance_reduction"</span><span class="p">:</span> <span class="n">reduction</span><span class="p">}</span>
+        <span class="p">)</span>
+
+    <span class="c1"># -- sequential -------------------------------------------------------- #</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_fit_sequential</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">control</span><span class="p">,</span> <span class="n">treatment</span><span class="p">,</span> <span class="n">looks</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ABTest</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">looks</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">looks</span> <span class="o">=</span> <span class="p">[(</span><span class="n">control</span><span class="p">,</span> <span class="n">treatment</span><span class="p">)]</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">looks</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"looks must be a non-empty list"</span><span class="p">)</span>
+        <span class="n">snapshots</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">pair</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">looks</span><span class="p">):</span>
+            <span class="n">c_i</span> <span class="o">=</span> <span class="n">_check_arm</span><span class="p">(</span><span class="n">pair</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="sa">f</span><span class="s2">"looks[</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">] control"</span><span class="p">)</span>
+            <span class="n">t_i</span> <span class="o">=</span> <span class="n">_check_arm</span><span class="p">(</span><span class="n">pair</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="sa">f</span><span class="s2">"looks[</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">] treatment"</span><span class="p">)</span>
+            <span class="n">snapshots</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">c_i</span><span class="p">,</span> <span class="n">t_i</span><span class="p">))</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">n_eff</span><span class="p">(</span><span class="n">c_arm</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">t_arm</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+            <span class="k">return</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">/</span> <span class="n">c_arm</span><span class="o">.</span><span class="n">size</span> <span class="o">+</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="n">t_arm</span><span class="o">.</span><span class="n">size</span><span class="p">)</span>
+
+        <span class="n">final_eff</span> <span class="o">=</span> <span class="n">n_eff</span><span class="p">(</span><span class="n">snapshots</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="mi">0</span><span class="p">],</span> <span class="n">snapshots</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="mi">1</span><span class="p">])</span>
+        <span class="n">fractions</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span>
+            <span class="p">[</span><span class="nb">min</span><span class="p">(</span><span class="n">n_eff</span><span class="p">(</span><span class="n">c_i</span><span class="p">,</span> <span class="n">t_i</span><span class="p">)</span> <span class="o">/</span> <span class="n">final_eff</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span> <span class="k">for</span> <span class="n">c_i</span><span class="p">,</span> <span class="n">t_i</span> <span class="ow">in</span> <span class="n">snapshots</span><span class="p">]</span>
+        <span class="p">)</span>
+        <span class="n">fractions</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="o">.</span><span class="n">accumulate</span><span class="p">(</span><span class="n">fractions</span><span class="p">)</span>
+        <span class="n">crit</span> <span class="o">=</span> <span class="n">_norm_ppf</span><span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">alpha</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">)</span>
+        <span class="n">boundaries</span> <span class="o">=</span> <span class="n">crit</span> <span class="o">/</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">fractions</span><span class="p">)</span>
+        <span class="n">zs_list</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">c_i</span><span class="p">,</span> <span class="n">t_i</span> <span class="ow">in</span> <span class="n">snapshots</span><span class="p">:</span>
+            <span class="n">diff_i</span><span class="p">,</span> <span class="n">se_i</span> <span class="o">=</span> <span class="n">_welch</span><span class="p">(</span><span class="n">c_i</span><span class="p">,</span> <span class="n">t_i</span><span class="p">)</span>
+            <span class="n">zs_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">diff_i</span> <span class="o">/</span> <span class="n">se_i</span> <span class="k">if</span> <span class="n">se_i</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="mf">0.0</span><span class="p">)</span>
+        <span class="n">zs</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="n">zs_list</span><span class="p">)</span>
+        <span class="n">crossed</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">zs</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">boundaries</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">look_z_</span> <span class="o">=</span> <span class="n">zs</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">boundaries_</span> <span class="o">=</span> <span class="n">boundaries</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">info_fractions_</span> <span class="o">=</span> <span class="n">fractions</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">stopped_at_</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">crossed</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="k">if</span> <span class="n">crossed</span><span class="o">.</span><span class="n">size</span> <span class="k">else</span> <span class="o">-</span><span class="mi">1</span>
+        <span class="n">estimate</span><span class="p">,</span> <span class="n">se</span> <span class="o">=</span> <span class="n">_welch</span><span class="p">(</span><span class="n">snapshots</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="mi">0</span><span class="p">],</span> <span class="n">snapshots</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="mi">1</span><span class="p">])</span>
+        <span class="n">extra</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"look_z"</span><span class="p">:</span> <span class="n">zs</span><span class="p">,</span>
+            <span class="s2">"boundaries"</span><span class="p">:</span> <span class="n">boundaries</span><span class="p">,</span>
+            <span class="s2">"info_fractions"</span><span class="p">:</span> <span class="n">fractions</span><span class="p">,</span>
+            <span class="s2">"stopped_at"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">stopped_at_</span><span class="p">,</span>
+        <span class="p">}</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_store_normal</span><span class="p">(</span><span class="n">estimate</span><span class="p">,</span> <span class="n">se</span><span class="p">,</span> <span class="n">extra</span><span class="p">)</span>
+
+    <span class="c1"># -- Bayesian ---------------------------------------------------------- #</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_fit_bayesian</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">control</span><span class="p">,</span> <span class="n">treatment</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ABTest</span><span class="p">:</span>
+        <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">seed</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">_is_binary</span><span class="p">(</span><span class="n">control</span><span class="p">,</span> <span class="n">treatment</span><span class="p">):</span>
+            <span class="n">succ_c</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">control</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span>
+            <span class="n">succ_t</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">treatment</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span>
+            <span class="n">draw_c</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">beta</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">prior_alpha</span> <span class="o">+</span> <span class="n">succ_c</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">prior_beta</span> <span class="o">+</span> <span class="n">control</span><span class="o">.</span><span class="n">size</span> <span class="o">-</span> <span class="n">succ_c</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">n_draws</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="n">draw_t</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">beta</span><span class="p">(</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">prior_alpha</span> <span class="o">+</span> <span class="n">succ_t</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">prior_beta</span> <span class="o">+</span> <span class="n">treatment</span><span class="o">.</span><span class="n">size</span> <span class="o">-</span> <span class="n">succ_t</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">n_draws</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">draw_c</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span>
+                <span class="n">control</span><span class="o">.</span><span class="n">mean</span><span class="p">(),</span>
+                <span class="n">control</span><span class="o">.</span><span class="n">std</span><span class="p">(</span><span class="n">ddof</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">control</span><span class="o">.</span><span class="n">size</span><span class="p">),</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">n_draws</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="n">draw_t</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span>
+                <span class="n">treatment</span><span class="o">.</span><span class="n">mean</span><span class="p">(),</span>
+                <span class="n">treatment</span><span class="o">.</span><span class="n">std</span><span class="p">(</span><span class="n">ddof</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">treatment</span><span class="o">.</span><span class="n">size</span><span class="p">),</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">n_draws</span><span class="p">,</span>
+            <span class="p">)</span>
+        <span class="n">diff_draws</span> <span class="o">=</span> <span class="n">draw_t</span> <span class="o">-</span> <span class="n">draw_c</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">estimate_</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">treatment</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span> <span class="o">-</span> <span class="n">control</span><span class="o">.</span><span class="n">mean</span><span class="p">())</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">prob_better_</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">diff_draws</span> <span class="o">&gt;</span> <span class="mf">0.0</span><span class="p">))</span>
+        <span class="n">tail</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">prob_better_</span><span class="p">,</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">prob_better_</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">p_value_</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="nb">min</span><span class="p">(</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">2.0</span> <span class="o">*</span> <span class="n">tail</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">se_</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">std</span><span class="p">(</span><span class="n">diff_draws</span><span class="p">,</span> <span class="n">ddof</span><span class="o">=</span><span class="mi">1</span><span class="p">))</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">z_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">estimate_</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">se_</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">se_</span> <span class="o">&gt;</span> <span class="mi">0</span> <span class="k">else</span> <span class="mf">0.0</span>
+        <span class="n">level</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">alpha</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">ci_</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">quantile</span><span class="p">(</span>
+            <span class="n">diff_draws</span><span class="p">,</span> <span class="p">[</span><span class="n">level</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">,</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="n">level</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">]</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">reject_</span> <span class="o">=</span> <span class="nb">bool</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">ci_</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mf">0.0</span> <span class="ow">or</span> <span class="bp">self</span><span class="o">.</span><span class="n">ci_</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">&lt;</span> <span class="mf">0.0</span><span class="p">)</span>
+        <span class="n">expected_loss</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="o">-</span><span class="n">diff_draws</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">))</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">estimate_</span> <span class="o">&gt;=</span> <span class="mi">0</span>
+            <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">diff_draws</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">))</span>
+        <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">result_</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="s2">"estimate"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">estimate_</span><span class="p">,</span>
+            <span class="s2">"se"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">se_</span><span class="p">,</span>
+            <span class="s2">"z"</span><span class="p">:</span> <span class="nb">float</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">z_</span><span class="p">),</span>
+            <span class="s2">"p_value"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">p_value_</span><span class="p">,</span>
+            <span class="s2">"ci"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">ci_</span><span class="p">,</span>
+            <span class="s2">"reject"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">reject_</span><span class="p">,</span>
+            <span class="s2">"variant"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span><span class="p">,</span>
+            <span class="s2">"prob_better"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">prob_better_</span><span class="p">,</span>
+            <span class="s2">"expected_loss"</span><span class="p">:</span> <span class="n">expected_loss</span><span class="p">,</span>
+        <span class="p">}</span>
+        <span class="k">return</span> <span class="bp">self</span>
+
+    <span class="c1"># -- delta method (ratio metrics) -------------------------------------- #</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_fit_ratio</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">control</span><span class="p">,</span> <span class="n">treatment</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">ABTest</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">c_num</span> <span class="o">=</span> <span class="n">_check_arm</span><span class="p">(</span><span class="n">control</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"control numerator"</span><span class="p">)</span>
+            <span class="n">c_den</span> <span class="o">=</span> <span class="n">_check_arm</span><span class="p">(</span><span class="n">control</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="s2">"control denominator"</span><span class="p">)</span>
+            <span class="n">t_num</span> <span class="o">=</span> <span class="n">_check_arm</span><span class="p">(</span><span class="n">treatment</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"treatment numerator"</span><span class="p">)</span>
+            <span class="n">t_den</span> <span class="o">=</span> <span class="n">_check_arm</span><span class="p">(</span><span class="n">treatment</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="s2">"treatment denominator"</span><span class="p">)</span>
+        <span class="k">except</span> <span class="ne">TypeError</span> <span class="k">as</span> <span class="n">error</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"delta_method needs (numerator, denominator) arm pairs"</span>
+            <span class="p">)</span> <span class="kn">from</span><span class="w"> </span><span class="nn">error</span>
+        <span class="k">if</span> <span class="n">c_num</span><span class="o">.</span><span class="n">size</span> <span class="o">!=</span> <span class="n">c_den</span><span class="o">.</span><span class="n">size</span> <span class="ow">or</span> <span class="n">t_num</span><span class="o">.</span><span class="n">size</span> <span class="o">!=</span> <span class="n">t_den</span><span class="o">.</span><span class="n">size</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"numerator and denominator sizes must match"</span><span class="p">)</span>
+
+        <span class="k">def</span><span class="w"> </span><span class="nf">ratio_and_var</span><span class="p">(</span><span class="n">num</span><span class="p">,</span> <span class="n">den</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">den</span> <span class="o">==</span> <span class="mf">0.0</span><span class="p">):</span>
+                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"denominators must be non-zero"</span><span class="p">)</span>
+            <span class="n">ratio</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">num</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">/</span> <span class="n">den</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span>
+            <span class="n">resid</span> <span class="o">=</span> <span class="n">num</span> <span class="o">-</span> <span class="n">ratio</span> <span class="o">*</span> <span class="n">den</span>
+            <span class="n">var</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span>
+                <span class="n">resid</span><span class="o">.</span><span class="n">var</span><span class="p">(</span><span class="n">ddof</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="p">(</span><span class="n">num</span><span class="o">.</span><span class="n">size</span> <span class="o">*</span> <span class="n">den</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span>
+            <span class="p">)</span>
+            <span class="k">return</span> <span class="n">ratio</span><span class="p">,</span> <span class="n">var</span>
+
+        <span class="n">r_c</span><span class="p">,</span> <span class="n">var_c</span> <span class="o">=</span> <span class="n">ratio_and_var</span><span class="p">(</span><span class="n">c_num</span><span class="p">,</span> <span class="n">c_den</span><span class="p">)</span>
+        <span class="n">r_t</span><span class="p">,</span> <span class="n">var_t</span> <span class="o">=</span> <span class="n">ratio_and_var</span><span class="p">(</span><span class="n">t_num</span><span class="p">,</span> <span class="n">t_den</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_store_normal</span><span class="p">(</span>
+            <span class="n">r_t</span> <span class="o">-</span> <span class="n">r_c</span><span class="p">,</span>
+            <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">var_c</span> <span class="o">+</span> <span class="n">var_t</span><span class="p">),</span>
+            <span class="p">{</span><span class="s2">"ratio_control"</span><span class="p">:</span> <span class="n">r_c</span><span class="p">,</span> <span class="s2">"ratio_treatment"</span><span class="p">:</span> <span class="n">r_t</span><span class="p">},</span>
+        <span class="p">)</span>
+
+
+<span class="c1"># --------------------------------------------------------------------------- #</span>
+<span class="c1"># Demo</span>
+<span class="c1"># --------------------------------------------------------------------------- #</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">alpha</span> <span class="o">=</span> <span class="mf">0.05</span>
+
+    <span class="c1"># --- frequentist: hand-check z against an independent computation ---</span>
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span>
+    <span class="n">control</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mi">800</span><span class="p">)</span>
+    <span class="n">treatment</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mf">0.25</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mi">800</span><span class="p">)</span>
+    <span class="n">freq</span> <span class="o">=</span> <span class="n">ABTest</span><span class="p">(</span><span class="s2">"frequentist"</span><span class="p">,</span> <span class="n">alpha</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">control</span><span class="p">,</span> <span class="n">treatment</span><span class="p">)</span>
+    <span class="n">diff_manual</span> <span class="o">=</span> <span class="n">treatment</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span> <span class="o">-</span> <span class="n">control</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+    <span class="n">se_manual</span> <span class="o">=</span> <span class="n">math</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span>
+        <span class="n">treatment</span><span class="o">.</span><span class="n">var</span><span class="p">(</span><span class="n">ddof</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="mi">800</span> <span class="o">+</span> <span class="n">control</span><span class="o">.</span><span class="n">var</span><span class="p">(</span><span class="n">ddof</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span> <span class="o">/</span> <span class="mi">800</span>
+    <span class="p">)</span>
+    <span class="n">p_manual</span> <span class="o">=</span> <span class="n">_two_sided_p</span><span class="p">(</span><span class="n">diff_manual</span> <span class="o">/</span> <span class="n">se_manual</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">freq</span><span class="o">.</span><span class="n">estimate_</span> <span class="o">-</span> <span class="n">diff_manual</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-12</span>
+    <span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">freq</span><span class="o">.</span><span class="n">p_value_</span> <span class="o">-</span> <span class="n">p_manual</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">1e-12</span>
+    <span class="k">assert</span> <span class="n">freq</span><span class="o">.</span><span class="n">reject_</span> <span class="ow">and</span> <span class="n">freq</span><span class="o">.</span><span class="n">ci_</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mf">0.0</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"ab: frequentist diff </span><span class="si">{</span><span class="n">freq</span><span class="o">.</span><span class="n">estimate_</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> se </span><span class="si">{</span><span class="n">freq</span><span class="o">.</span><span class="n">se_</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> "</span>
+          <span class="sa">f</span><span class="s2">"p </span><span class="si">{</span><span class="n">freq</span><span class="o">.</span><span class="n">p_value_</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2"> (manual p </span><span class="si">{</span><span class="n">p_manual</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
+
+    <span class="c1"># --- CUPED: a strong pre-period covariate shrinks the SE ---</span>
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">n_arm</span> <span class="o">=</span> <span class="mi">800</span>
+    <span class="n">pre_c</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="n">n_arm</span><span class="p">)</span>
+    <span class="n">pre_t</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="n">n_arm</span><span class="p">)</span>
+    <span class="n">y_c</span> <span class="o">=</span> <span class="mf">0.9</span> <span class="o">*</span> <span class="n">pre_c</span> <span class="o">+</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">scale</span><span class="o">=</span><span class="mf">0.3</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">n_arm</span><span class="p">)</span>
+    <span class="n">y_t</span> <span class="o">=</span> <span class="mf">0.9</span> <span class="o">*</span> <span class="n">pre_t</span> <span class="o">+</span> <span class="mf">0.25</span> <span class="o">+</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">scale</span><span class="o">=</span><span class="mf">0.3</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">n_arm</span><span class="p">)</span>
+    <span class="n">raw</span> <span class="o">=</span> <span class="n">ABTest</span><span class="p">(</span><span class="s2">"frequentist"</span><span class="p">,</span> <span class="n">alpha</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">y_c</span><span class="p">,</span> <span class="n">y_t</span><span class="p">)</span>
+    <span class="n">cuped</span> <span class="o">=</span> <span class="n">ABTest</span><span class="p">(</span><span class="s2">"cuped"</span><span class="p">,</span> <span class="n">alpha</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
+        <span class="n">y_c</span><span class="p">,</span> <span class="n">y_t</span><span class="p">,</span> <span class="n">pre_control</span><span class="o">=</span><span class="n">pre_c</span><span class="p">,</span> <span class="n">pre_treatment</span><span class="o">=</span><span class="n">pre_t</span>
+    <span class="p">)</span>
+    <span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">cuped</span><span class="o">.</span><span class="n">theta_</span> <span class="o">-</span> <span class="mf">0.9</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">0.12</span><span class="p">,</span> <span class="n">cuped</span><span class="o">.</span><span class="n">theta_</span>
+    <span class="k">assert</span> <span class="n">cuped</span><span class="o">.</span><span class="n">se_</span> <span class="o">&lt;</span> <span class="mf">0.6</span> <span class="o">*</span> <span class="n">raw</span><span class="o">.</span><span class="n">se_</span><span class="p">,</span> <span class="p">(</span><span class="n">cuped</span><span class="o">.</span><span class="n">se_</span><span class="p">,</span> <span class="n">raw</span><span class="o">.</span><span class="n">se_</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">cuped</span><span class="o">.</span><span class="n">estimate_</span> <span class="o">-</span> <span class="mf">0.25</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">0.08</span><span class="p">,</span> <span class="n">cuped</span><span class="o">.</span><span class="n">estimate_</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"ab: cuped theta </span><span class="si">{</span><span class="n">cuped</span><span class="o">.</span><span class="n">theta_</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> (truth 0.9), se "</span>
+          <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">raw</span><span class="o">.</span><span class="n">se_</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> -&gt; </span><span class="si">{</span><span class="n">cuped</span><span class="o">.</span><span class="n">se_</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">, "</span>
+          <span class="sa">f</span><span class="s2">"variance reduction </span><span class="si">{</span><span class="n">cuped</span><span class="o">.</span><span class="n">result_</span><span class="p">[</span><span class="s1">'variance_reduction'</span><span class="p">]</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="c1"># --- delta method: revenue per pageview ---</span>
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">2</span><span class="p">)</span>
+    <span class="n">n_arm</span> <span class="o">=</span> <span class="mi">1500</span>
+    <span class="n">den_c</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">integers</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">6</span><span class="p">,</span> <span class="n">n_arm</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>
+    <span class="n">den_t</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">integers</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">6</span><span class="p">,</span> <span class="n">n_arm</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>
+    <span class="n">num_c</span> <span class="o">=</span> <span class="mf">2.0</span> <span class="o">*</span> <span class="n">den_c</span> <span class="o">+</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">scale</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">n_arm</span><span class="p">)</span>
+    <span class="n">num_t</span> <span class="o">=</span> <span class="mf">2.4</span> <span class="o">*</span> <span class="n">den_t</span> <span class="o">+</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">scale</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">n_arm</span><span class="p">)</span>
+    <span class="n">delta</span> <span class="o">=</span> <span class="n">ABTest</span><span class="p">(</span><span class="s2">"delta_method"</span><span class="p">,</span> <span class="n">alpha</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">((</span><span class="n">num_c</span><span class="p">,</span> <span class="n">den_c</span><span class="p">),</span> <span class="p">(</span><span class="n">num_t</span><span class="p">,</span> <span class="n">den_t</span><span class="p">))</span>
+    <span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">delta</span><span class="o">.</span><span class="n">estimate_</span> <span class="o">-</span> <span class="mf">0.4</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">0.15</span><span class="p">,</span> <span class="n">delta</span><span class="o">.</span><span class="n">estimate_</span>
+    <span class="k">assert</span> <span class="n">delta</span><span class="o">.</span><span class="n">reject_</span> <span class="ow">and</span> <span class="n">delta</span><span class="o">.</span><span class="n">ci_</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mf">0.0</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"ab: delta method ratio diff </span><span class="si">{</span><span class="n">delta</span><span class="o">.</span><span class="n">estimate_</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> "</span>
+          <span class="sa">f</span><span class="s2">"(truth 0.400) se </span><span class="si">{</span><span class="n">delta</span><span class="o">.</span><span class="n">se_</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> ci "</span>
+          <span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="n">delta</span><span class="o">.</span><span class="n">ci_</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">delta</span><span class="o">.</span><span class="n">ci_</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">]"</span><span class="p">)</span>
+
+    <span class="c1"># --- Bayesian: Beta-Binomial on conversions ---</span>
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+    <span class="n">conv_c</span> <span class="o">=</span> <span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">random</span><span class="p">(</span><span class="mi">5000</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">0.10</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>
+    <span class="n">conv_t</span> <span class="o">=</span> <span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">random</span><span class="p">(</span><span class="mi">5000</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">0.13</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>
+    <span class="n">bayes</span> <span class="o">=</span> <span class="n">ABTest</span><span class="p">(</span><span class="s2">"bayesian"</span><span class="p">,</span> <span class="n">alpha</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">conv_c</span><span class="p">,</span> <span class="n">conv_t</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">bayes</span><span class="o">.</span><span class="n">prob_better_</span> <span class="o">&gt;</span> <span class="mf">0.99</span><span class="p">,</span> <span class="n">bayes</span><span class="o">.</span><span class="n">prob_better_</span>
+    <span class="k">assert</span> <span class="n">bayes</span><span class="o">.</span><span class="n">ci_</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&gt;</span> <span class="mf">0.0</span><span class="p">,</span> <span class="n">bayes</span><span class="o">.</span><span class="n">ci_</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"ab: bayesian P(treat&gt;control) </span><span class="si">{</span><span class="n">bayes</span><span class="o">.</span><span class="n">prob_better_</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2"> diff "</span>
+          <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">bayes</span><span class="o">.</span><span class="n">estimate_</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2"> ci [</span><span class="si">{</span><span class="n">bayes</span><span class="o">.</span><span class="n">ci_</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">, </span><span class="si">{</span><span class="n">bayes</span><span class="o">.</span><span class="n">ci_</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">]"</span><span class="p">)</span>
+
+    <span class="c1"># --- sequential vs naive peeking: Monte Carlo Type-I illustration ---</span>
+    <span class="n">trials</span><span class="p">,</span> <span class="n">n_looks</span><span class="p">,</span> <span class="n">per_look</span> <span class="o">=</span> <span class="mi">2000</span><span class="p">,</span> <span class="mi">5</span><span class="p">,</span> <span class="mi">100</span>
+    <span class="n">sim_rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">4</span><span class="p">)</span>
+    <span class="n">inc_c</span> <span class="o">=</span> <span class="n">sim_rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="n">trials</span><span class="p">,</span> <span class="n">n_looks</span><span class="p">,</span> <span class="n">per_look</span><span class="p">))</span>
+    <span class="n">inc_t</span> <span class="o">=</span> <span class="n">sim_rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="n">size</span><span class="o">=</span><span class="p">(</span><span class="n">trials</span><span class="p">,</span> <span class="n">n_looks</span><span class="p">,</span> <span class="n">per_look</span><span class="p">))</span>
+    <span class="n">cum_c</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">cumsum</span><span class="p">(</span><span class="n">inc_c</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">cum_t</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">cumsum</span><span class="p">(</span><span class="n">inc_t</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">2</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">ns</span> <span class="o">=</span> <span class="n">per_look</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="n">n_looks</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="n">zmat</span> <span class="o">=</span> <span class="p">(</span><span class="n">cum_t</span> <span class="o">-</span> <span class="n">cum_c</span><span class="p">)</span> <span class="o">/</span> <span class="n">ns</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="n">ns</span> <span class="o">/</span> <span class="mf">2.0</span><span class="p">)</span>
+    <span class="n">bounds</span> <span class="o">=</span> <span class="n">obf_boundaries</span><span class="p">(</span><span class="n">alpha</span><span class="p">,</span> <span class="n">n_looks</span><span class="p">)</span>
+    <span class="n">naive_rate</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">zmat</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mf">1.96</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)))</span>
+    <span class="n">obf_rate</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">zmat</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">bounds</span><span class="p">[</span><span class="kc">None</span><span class="p">,</span> <span class="p">:],</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)))</span>
+    <span class="n">final_rate</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">zmat</span><span class="p">[:,</span> <span class="o">-</span><span class="mi">1</span><span class="p">])</span> <span class="o">&gt;</span> <span class="mf">1.96</span><span class="p">))</span>
+    <span class="k">assert</span> <span class="n">naive_rate</span> <span class="o">&gt;</span> <span class="n">obf_rate</span> <span class="o">+</span> <span class="mf">0.04</span><span class="p">,</span> <span class="p">(</span><span class="n">naive_rate</span><span class="p">,</span> <span class="n">obf_rate</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="mf">0.02</span> <span class="o">&lt;=</span> <span class="n">obf_rate</span> <span class="o">&lt;=</span> <span class="mf">0.09</span><span class="p">,</span> <span class="n">obf_rate</span>
+    <span class="k">assert</span> <span class="nb">abs</span><span class="p">(</span><span class="n">final_rate</span> <span class="o">-</span> <span class="mf">0.05</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="mf">0.025</span><span class="p">,</span> <span class="n">final_rate</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"ab: sequential type-I over </span><span class="si">{</span><span class="n">trials</span><span class="si">}</span><span class="s2"> null trials — naive peeking "</span>
+          <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">naive_rate</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">, O'Brien-Fleming </span><span class="si">{</span><span class="n">obf_rate</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">, "</span>
+          <span class="sa">f</span><span class="s2">"final-look only </span><span class="si">{</span><span class="n">final_rate</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="c1"># --- sequential API on cumulative snapshots with a real effect ---</span>
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="mi">5</span><span class="p">)</span>
+    <span class="n">base_c</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mi">500</span><span class="p">)</span>
+    <span class="n">base_t</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">normal</span><span class="p">(</span><span class="mf">0.3</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="mi">500</span><span class="p">)</span>
+    <span class="n">looks</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="p">(</span><span class="n">base_c</span><span class="p">[:</span><span class="mi">100</span> <span class="o">*</span> <span class="p">(</span><span class="n">k</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)],</span> <span class="n">base_t</span><span class="p">[:</span><span class="mi">100</span> <span class="o">*</span> <span class="p">(</span><span class="n">k</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)])</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">5</span><span class="p">)</span>
+    <span class="p">]</span>
+    <span class="n">seq</span> <span class="o">=</span> <span class="n">ABTest</span><span class="p">(</span><span class="s2">"sequential"</span><span class="p">,</span> <span class="n">alpha</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">base_c</span><span class="p">,</span> <span class="n">base_t</span><span class="p">,</span> <span class="n">looks</span><span class="o">=</span><span class="n">looks</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">seq</span><span class="o">.</span><span class="n">boundaries_</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">seq</span><span class="o">.</span><span class="n">boundaries_</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"ab: sequential boundaries </span><span class="si">{</span><span class="n">np</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="n">seq</span><span class="o">.</span><span class="n">boundaries_</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
+          <span class="sa">f</span><span class="s2">"z </span><span class="si">{</span><span class="n">np</span><span class="o">.</span><span class="n">round</span><span class="p">(</span><span class="n">seq</span><span class="o">.</span><span class="n">look_z_</span><span class="p">,</span><span class="w"> </span><span class="mi">2</span><span class="p">)</span><span class="si">}</span><span class="s2"> stopped_at </span><span class="si">{</span><span class="n">seq</span><span class="o">.</span><span class="n">stopped_at_</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+
+    <span class="c1"># --- determinism of the Bayesian draws ---</span>
+    <span class="n">again</span> <span class="o">=</span> <span class="n">ABTest</span><span class="p">(</span><span class="s2">"bayesian"</span><span class="p">,</span> <span class="n">alpha</span><span class="p">,</span> <span class="n">seed</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">conv_c</span><span class="p">,</span> <span class="n">conv_t</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">again</span><span class="o">.</span><span class="n">prob_better_</span> <span class="o">==</span> <span class="n">bayes</span><span class="o">.</span><span class="n">prob_better_</span>
+
+    <span class="n">refused</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="n">bad_calls</span> <span class="o">=</span> <span class="p">[</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">ABTest</span><span class="p">(</span><span class="n">variant</span><span class="o">=</span><span class="s2">"unknown"</span><span class="p">),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">ABTest</span><span class="p">(</span><span class="n">alpha</span><span class="o">=</span><span class="mf">0.0</span><span class="p">),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">ABTest</span><span class="p">(</span><span class="n">alpha</span><span class="o">=</span><span class="mf">1.0</span><span class="p">),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">ABTest</span><span class="p">(</span><span class="n">seed</span><span class="o">=-</span><span class="mi">1</span><span class="p">),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">ABTest</span><span class="p">(</span><span class="n">n_draws</span><span class="o">=</span><span class="mi">10</span><span class="p">),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">ABTest</span><span class="p">(</span><span class="s2">"frequentist"</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">control</span><span class="p">[:</span><span class="mi">1</span><span class="p">],</span> <span class="n">treatment</span><span class="p">[:</span><span class="mi">1</span><span class="p">]),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">ABTest</span><span class="p">(</span><span class="s2">"frequentist"</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">control</span><span class="p">,</span> <span class="n">treatment</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">)),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">ABTest</span><span class="p">(</span><span class="s2">"cuped"</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">y_c</span><span class="p">,</span> <span class="n">y_t</span><span class="p">),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">ABTest</span><span class="p">(</span><span class="s2">"cuped"</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span>
+            <span class="n">y_c</span><span class="p">,</span> <span class="n">y_t</span><span class="p">,</span> <span class="n">pre_control</span><span class="o">=</span><span class="n">pre_c</span><span class="p">[:</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">pre_treatment</span><span class="o">=</span><span class="n">pre_t</span>
+        <span class="p">),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">ABTest</span><span class="p">(</span><span class="s2">"delta_method"</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">num_c</span><span class="p">,</span> <span class="n">num_t</span><span class="p">),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">ABTest</span><span class="p">(</span><span class="s2">"sequential"</span><span class="p">)</span><span class="o">.</span><span class="n">fit</span><span class="p">(</span><span class="n">base_c</span><span class="p">,</span> <span class="n">base_t</span><span class="p">,</span> <span class="n">looks</span><span class="o">=</span><span class="p">[]),</span>
+        <span class="k">lambda</span><span class="p">:</span> <span class="n">obf_boundaries</span><span class="p">(</span><span class="mf">0.05</span><span class="p">,</span> <span class="mi">0</span><span class="p">),</span>
+    <span class="p">]</span>
+    <span class="k">for</span> <span class="n">call</span> <span class="ow">in</span> <span class="n">bad_calls</span><span class="p">:</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">call</span><span class="p">()</span>
+        <span class="k">except</span> <span class="p">(</span><span class="ne">ValueError</span><span class="p">,</span> <span class="ne">RuntimeError</span><span class="p">):</span>
+            <span class="n">refused</span> <span class="o">+=</span> <span class="mi">1</span>
+    <span class="k">assert</span> <span class="n">refused</span> <span class="o">==</span> <span class="nb">len</span><span class="p">(</span><span class="n">bad_calls</span><span class="p">),</span> <span class="n">refused</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"ab: deterministic bayesian refit and </span><span class="si">{</span><span class="n">refused</span><span class="si">}</span><span class="s2">/</span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">bad_calls</span><span class="p">)</span><span class="si">}</span><span class="s2"> "</span>
+          <span class="sa">f</span><span class="s2">"malformed calls refused"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"ab_testing demo passed"</span><span class="p">)</span>
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="n">main</span><span class="p">()</span>
+</code></pre></div></div><aside class="layout__rail" aria-label="Section"><div class="rail-inner"><p class="rail-title">20 · Evaluation &amp; uncertainty</p><ul class="rail-list"><li><a href="resampling.html"><span>Resampling</span></a></li><li><a href="bootstrap.html"><span>Bootstrap</span></a></li><li><a href="calibration.html"><span>Calibration</span></a></li><li><a href="interpretability.html"><span>Interpretability</span></a></li><li><a href="conformal.html"><span>Conformal prediction</span></a></li><li><a href="uncertainty.html"><span>Uncertainty estimation</span></a></li><li><a href="drift_detection.html"><span>Drift detection</span></a></li><li><a href="ab_testing.html" aria-current="page"><span>A/B testing</span></a></li><li><a href="hypothesis_tests.html"><span>Hypothesis tests</span></a></li><li><a href="selective_prediction.html"><span>Selective prediction</span></a></li><li><a href="fairness.html"><span>Fairness metrics</span></a></li></ul><div class="rail-sub"><p class="rail-title">Chapters</p><ul class="rail-list"><li><a href="../19-tabular/index.html"><span class="jump">← 19 · Tabular frontier</span></a></li><li><a href="../21-causality/index.html"><span class="jump">21 · Causality&nbsp;→</span></a></li></ul></div></div></aside></div>
+</main>
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <span>MLAtoms · MIT · built from Markdown</span>
+    <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/20-evaluation/ab_testing.py">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../index.html">Home</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js?v=c30b083d" defer></script>
+</body>
+</html>

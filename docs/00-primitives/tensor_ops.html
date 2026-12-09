@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tensor ops · MLAtoms</title>
+<meta name="description" content="einsum patterns, im2col, gather/scatter, segment sums, log-sum-exp. Measured in the demo (seeded, deterministic): im2col maps (2, 3, 5, 5) to (2, 16, 12) and…">
+<meta name="author" content="Abhinav Prabhakar">
+<meta name="generator" content="tools/site.py">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0e10" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://abhinav-prabhakar.github.io/MLAtoms/00-primitives/tensor_ops.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="sitemap" href="../sitemap.xml" type="application/xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MLAtoms">
+<meta property="og:title" content="Tensor ops">
+<meta property="og:description" content="einsum patterns, im2col, gather/scatter, segment sums, log-sum-exp. Measured in the demo (seeded, deterministic): im2col maps (2, 3, 5, 5) to (2, 16, 12) and…">
+<meta property="og:url" content="https://abhinav-prabhakar.github.io/MLAtoms/00-primitives/tensor_ops.html">
+<meta property="og:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MLAtoms — the periodic table of machine learning">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Tensor ops">
+<meta name="twitter:description" content="einsum patterns, im2col, gather/scatter, segment sums, log-sum-exp. Measured in the demo (seeded, deterministic): im2col maps (2, 3, 5, 5) to (2, 16, 12) and…">
+<meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta name="twitter:image:alt" content="The MLAtoms wordmark and tagline">
+<script type="application/ld+json">{"@type": "TechArticle", "headline": "Tensor ops", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/00-primitives/tensor_ops.html", "description": "einsum patterns, im2col, gather/scatter, segment sums, log-sum-exp. Measured in the demo (seeded, deterministic): im2col maps (2, 3, 5, 5) to (2, 16, 12) and\u2026", "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
+<link rel="stylesheet" href="../assets/style.css?v=c30b083d">
+<script>
+  try {
+    var t = localStorage.getItem("mlatoms-theme");
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+<script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]],displayMath:[["\\[","\\]"]] ,tags:"none",processEscapes:true},options:{skipHtmlTags:["script","noscript","style","textarea","pre","code"]},svg:{fontCache:"global"}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+</head>
+<body data-root="../">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="../index.html">
+      <img src="../assets/favicon.svg" alt="" width="22" height="22">
+      <span>MLAtoms</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html#contents" aria-current="page">Chapters</a><a href="../docs/index.html">Docs</a><a href="https://github.com/Abhinav-Prabhakar/MLAtoms">GitHub</a></nav>
+    <button class="icon-btn" type="button" data-search-open aria-label="Search">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg></span>
+      <span class="icon-btn__label">Search</span>
+      <kbd class="search-key">/</kbd>
+    </button>
+    <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg></span>
+    </button>
+  </div>
+</header>
+<dialog class="search" aria-label="Search MLAtoms">
+  <form class="search__form" method="dialog" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>
+    <input type="search" name="q" placeholder="Search atoms, variants, chapters…" autocomplete="off" spellcheck="false" aria-label="Search query">
+    <kbd class="search-key">esc</kbd>
+  </form>
+  <ul class="search__results"></ul>
+  <p class="search__status search__hint">Type to search atoms, variants, chapters and docs.</p>
+</dialog>
+<main id="main" class="shell">
+<div class="layout"><div><div class="prose"><p class="page-meta"><a href="index.html">00 · Primitives</a><span class="page-meta__sep">/</span><span class="pill pill--t2">tier 2</span><span class="page-meta__sep">/</span><span>10 variants</span><span class="page-meta__sep">/</span><a href="tensor_ops.py.html">source</a></p><h1>Tensor ops — index bookkeeping with exact adjoints</h1>
+<p>Measured in the demo (seeded, deterministic): <code>im2col</code> maps
+<span class="math inline">\((2, 3, 5, 5)\)</span> to <span class="math inline">\((2, 16, 12)\)</span> and the resulting matrix product matches a
+quadruple loop convolution exactly; the <code>im2col</code>/<code>col2im</code> adjoint identity
+holds to <span class="math inline">\(1.8 \times 10^{-15}\)</span> and the gather/scatter adjoint to
+<span class="math inline">\(2.2 \times 10^{-16}\)</span>; <code>logsumexp</code> and <code>softmax_stable</code> stay finite and
+shift-invariant at <span class="math inline">\(+1000\)</span>; 21 of 21 malformed calls are refused.</p>
+<h2 id="intuition">Intuition <a class="header-anchor" href="#intuition">#</a></h2>
+<p>Most tensor code is not arithmetic, it is index bookkeeping: which entries
+meet, in which order, and whether the map can be run backwards. The ten ops
+here are the vocabulary for that bookkeeping. Three ideas recur. First,
+expanding an image into patch columns turns convolution — a sliding,
+overlapping operation — into one dense matrix product that BLAS can eat.
+Second, gather and scatter are adjoints: selecting entries one way and adding
+them back the other way, so gradients, histograms and pooled embeddings all
+come from the same pair of operations run in opposite directions. Third,
+reductions like softmax and log-sum-exp overflow in their naive form and are
+made safe by factoring out the maximum, which changes nothing mathematically
+and everything numerically.</p>
+<h2 id="variants">Variants <a class="header-anchor" href="#variants">#</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Variant</th>
+<th style="text-align:left">Computes</th>
+<th style="text-align:left">Output</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>einsum</code></td>
+<td style="text-align:left">Einstein summation over named axes</td>
+<td style="text-align:left">subscript-defined shape</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>im2col</code></td>
+<td style="text-align:left">sliding patches as columns</td>
+<td style="text-align:left"><span class="math inline">\((N, L, C \cdot kh \cdot kw)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>col2im</code></td>
+<td style="text-align:left">scatter columns back to an image</td>
+<td style="text-align:left">original <span class="math inline">\((N, C, H, W)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>gather</code></td>
+<td style="text-align:left">select slices along an axis</td>
+<td style="text-align:left">broadcast index shape</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>scatter_add</code></td>
+<td style="text-align:left">add updates at indices</td>
+<td style="text-align:left">zero array of <code>shape</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>segment_sum</code></td>
+<td style="text-align:left">sum rows sharing a segment id</td>
+<td style="text-align:left"><span class="math inline">\((S, \ldots)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>logsumexp</code></td>
+<td style="text-align:left"><span class="math inline">\(\log \sum \exp(x)\)</span>, max-factored</td>
+<td style="text-align:left">reduced shape</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>softmax_stable</code></td>
+<td style="text-align:left">softmax with max subtracted</td>
+<td style="text-align:left">probabilities, rows sum to 1</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>one_hot</code></td>
+<td style="text-align:left">integer index to indicator vector</td>
+<td style="text-align:left">shape <span class="math inline">\(+\)</span> (<code>depth</code>,)</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>pad_unfold</code></td>
+<td style="text-align:left"><code>im2col</code> with default &quot;same&quot; padding</td>
+<td style="text-align:left"><span class="math inline">\((N, L, C \cdot kh \cdot kw)\)</span></td>
+</tr>
+</tbody>
+</table>
+<h2 id="derivation">Derivation <a class="header-anchor" href="#derivation">#</a></h2>
+<p>Einstein summation names axes instead of positions. The matrix product is
+the entry <span class="math inline">\(C_{ik}\)</span> summed over the shared index <span class="math inline">\(j\)</span>:</p>
+<div class="math block">
+\[C_{ik} = \sum_j A_{ij} B_{jk}.\qquad (1)\]
+</div>
+<p>Patch extraction is the same idea with a sliding window. For output position
+<span class="math inline">\(p\)</span> and flattened patch coordinate <span class="math inline">\(q\)</span>, convolution becomes an inner product
+between a column of patches and a flattened filter:</p>
+<div class="math block">
+\[Y_{n,o,p} = \sum_q \mathrm{col}_{n,p,q}\, W_{o,q}.\qquad (2)\]
+</div>
+<p>Gather is a linear map <span class="math inline">\(G\)</span> that copies entries; scatter-add is its transpose.
+The adjoint identity is what makes the pair usable for gradients — the
+backward pass of a gather is a scatter-add, exactly, not approximately:</p>
+<div class="math block">
+\[\langle Gx, y \rangle = \langle x, G^{\mathrm{T}} y \rangle.\qquad (3)\]
+</div>
+<p>Segment sum is a scatter-add against the row axis: segment <span class="math inline">\(s\)</span> collects every
+row whose id equals <span class="math inline">\(s\)</span>,</p>
+<div class="math block">
+\[S_{s,:} = \sum_{i:\ \mathrm{seg}_{i} = s} v_i.\qquad (4)\]
+</div>
+<p>The stable reductions factor out the slice maximum <span class="math inline">\(m = \max_j x_j\)</span>. Since
+<span class="math inline">\(m\)</span> is constant within the slice it cancels in the softmax ratio, and for
+log-sum-exp it comes back out as an additive term:</p>
+<div class="math block">
+\[\mathrm{softmax}_i(x) =
+\frac{\exp(x_i - m)}{\sum_j \exp(x_j - m)},\qquad (5)\]
+</div>
+<div class="math block">
+\[\mathrm{logsumexp}(x) = m + \log \sum_j \exp(x_j - m).\qquad (6)\]
+</div>
+<p>Equation (5) is invariant to adding any constant to the slice, which is why
+the demo can add <span class="math inline">\(+500\)</span> and get bit-for-bit the same probabilities.</p>
+<h2 id="code-walkthrough">Code walkthrough <a class="header-anchor" href="#code-walkthrough">#</a></h2>
+<p>Patch extraction uses a strided view rather than a copy loop: one view
+creation, one transpose to channel-major patch order, one reshape:</p>
+<pre class="highlight"><code>    <span class="n">windows</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">lib</span><span class="o">.</span><span class="n">stride_tricks</span><span class="o">.</span><span class="n">sliding_window_view</span><span class="p">(</span>
+        <span class="n">padded</span><span class="p">,</span> <span class="p">(</span><span class="n">kh</span><span class="p">,</span> <span class="n">kw</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="p">(</span><span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="n">windows</span> <span class="o">=</span> <span class="n">windows</span><span class="p">[:,</span> <span class="p">:,</span> <span class="p">::</span><span class="n">step</span><span class="p">,</span> <span class="p">::</span><span class="n">step</span><span class="p">,</span> <span class="p">:,</span> <span class="p">:]</span>
+    <span class="n">n</span><span class="p">,</span> <span class="n">c</span><span class="p">,</span> <span class="n">ho</span><span class="p">,</span> <span class="n">wo</span> <span class="o">=</span> <span class="n">windows</span><span class="o">.</span><span class="n">shape</span><span class="p">[:</span><span class="mi">4</span><span class="p">]</span>
+    <span class="n">cols</span> <span class="o">=</span> <span class="n">windows</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">3</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">4</span><span class="p">,</span> <span class="mi">5</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">cols</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">ho</span> <span class="o">*</span> <span class="n">wo</span><span class="p">,</span> <span class="n">c</span> <span class="o">*</span> <span class="n">kh</span> <span class="o">*</span> <span class="n">kw</span><span class="p">)</span>
+</code></pre>
+<p>The <code>(c, kh, kw)</code> flattening order is a contract: it is what lets a weight
+flattened as <code>W.reshape(Cout, -1)</code> multiply the columns directly in (2).
+Segment sum needs no loop of its own — it broadcasts the ids over the row
+payload and reuses <code>scatter_add</code>:</p>
+<pre class="highlight"><code>    <span class="n">tail</span> <span class="o">=</span> <span class="p">(</span><span class="mi">1</span><span class="p">,)</span> <span class="o">*</span> <span class="p">(</span><span class="n">vals</span><span class="o">.</span><span class="n">ndim</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="n">idx_full</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">broadcast_to</span><span class="p">(</span><span class="n">ids</span><span class="o">.</span><span class="n">reshape</span><span class="p">((</span><span class="o">-</span><span class="mi">1</span><span class="p">,)</span> <span class="o">+</span> <span class="n">tail</span><span class="p">),</span> <span class="n">vals</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">scatter_add</span><span class="p">((</span><span class="n">count</span><span class="p">,)</span> <span class="o">+</span> <span class="n">vals</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span> <span class="n">idx_full</span><span class="p">,</span> <span class="n">vals</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+</code></pre>
+<p>The stable log-sum-exp factors the maximum out before exponentiating, with a
+guard so an all-<code>-inf</code> slice returns <code>-inf</code> instead of <code>nan</code>:</p>
+<pre class="highlight"><code>    <span class="n">arr</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+    <span class="n">peak</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">arr</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="n">axis</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">safe</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">peak</span><span class="p">),</span> <span class="n">peak</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+    <span class="n">summed</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">arr</span> <span class="o">-</span> <span class="n">safe</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="n">axis</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">with</span> <span class="n">np</span><span class="o">.</span><span class="n">errstate</span><span class="p">(</span><span class="n">divide</span><span class="o">=</span><span class="s2">"ignore"</span><span class="p">):</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">safe</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">summed</span><span class="p">)</span>
+</code></pre>
+<h2 id="complexity">Complexity <a class="header-anchor" href="#complexity">#</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Operation</th>
+<th style="text-align:left">Time</th>
+<th style="text-align:left">Extra memory</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>einsum</code></td>
+<td style="text-align:left">cost of the induced contraction</td>
+<td style="text-align:left">operand-sized, path-dependent</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>im2col</code></td>
+<td style="text-align:left"><span class="math inline">\(O(N L C\, kh\, kw)\)</span> to materialise</td>
+<td style="text-align:left"><span class="math inline">\(kh \cdot kw\)</span> times the input</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>col2im</code></td>
+<td style="text-align:left"><span class="math inline">\(O(N C H W\, kh\, kw)\)</span> worst case</td>
+<td style="text-align:left">output-sized</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>gather</code></td>
+<td style="text-align:left"><span class="math inline">\(O(\mathrm{output})\)</span></td>
+<td style="text-align:left">output-sized</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>scatter_add</code></td>
+<td style="text-align:left"><span class="math inline">\(O(\mathrm{size} + \mathrm{updates})\)</span></td>
+<td style="text-align:left">output-sized</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>segment_sum</code></td>
+<td style="text-align:left"><span class="math inline">\(O(n \cdot d)\)</span></td>
+<td style="text-align:left"><span class="math inline">\((S, d)\)</span> output</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>logsumexp</code>, <code>softmax_stable</code></td>
+<td style="text-align:left"><span class="math inline">\(O(n)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(n)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>one_hot</code></td>
+<td style="text-align:left"><span class="math inline">\(O(n \cdot \mathrm{depth})\)</span></td>
+<td style="text-align:left">output-sized</td>
+</tr>
+</tbody>
+</table>
+<h2 id="failure-modes">Failure modes <a class="header-anchor" href="#failure-modes">#</a></h2>
+<ol>
+<li><strong>Im2col memory blow-up.</strong> The column matrix is <span class="math inline">\(kh \cdot kw\)</span> times larger
+than the input, and <code>sliding_window_view</code> savings end at the <code>reshape</code>
+copy. At image scale a direct or FFT convolution wins; this atom is for
+demo and small-tensor shapes, where the BLAS product dominates.</li>
+<li><strong>Stride drops a border.</strong> <span class="math inline">\(H_{out}\)</span> uses floor division, so a stride that
+does not divide the padded size silently crops the trailing edge. The
+shape contract is the defence, but callers trained on frameworks with
+explicit output padding will be surprised.</li>
+<li><strong><code>col2im</code> is not an inverse under overlap.</strong> With stride smaller than the
+kernel the round trip multiplies <span class="math inline">\(x\)</span> by the per-pixel coverage count
+(the demo asserts exactly that). Exact inversion needs stride equal to
+kernel size.</li>
+<li><strong>Gather contract differs from fancy indexing.</strong> <code>gather</code> follows
+<code>take_along_axis</code>: indices pair elementwise with the other axes, so
+<code>gather(x, idx, axis=0)</code> is not <code>x[idx]</code>. The demo pins the contract with
+an explicit per-column index grid.</li>
+<li><strong>All-<code>-inf</code> slices.</strong> <code>softmax_stable</code> returns <code>nan</code> there (0/0) rather
+than inventing a uniform distribution; <code>logsumexp</code> returns <code>-inf</code>. Callers
+masking attention rows must handle the masked-all case themselves.</li>
+<li><strong>Everything is cast to float.</strong> Integer inputs become <code>float64</code>, so
+indices-as-values are fine but exact large-integer arithmetic is not this
+atom's job.</li>
+</ol>
+<h2 id="applications">Applications <a class="header-anchor" href="#applications">#</a></h2>
+<p>Convolution stems and patch embeddings in vision models. Embedding-bag
+pooling and grouped means via <code>segment_sum</code>. Histogram and count features via
+the gather/scatter pair run in the scatter direction. Log-likelihoods, CTC
+and attention normalisation via <code>logsumexp</code> and <code>softmax_stable</code>. One-hot
+targets for from-scratch cross-entropy implementations, where
+<code>one_hot @ table</code> doubles as a gather.</p>
+<h2 id="references">References <a class="header-anchor" href="#references">#</a></h2>
+<ul>
+<li>Chellapilla, Puri and Rubinfield (2006), <em>Best Practices for Convolutional
+Neural Networks Applied to Visual Document Analysis</em>. The
+matrix-multiply formulation of convolution behind <code>im2col</code>.</li>
+<li>van der Walt, Colbert and Varoquaux (2011), <em>The NumPy Array: A Structure
+for Efficient Numerical Computation</em>. <code>einsum</code>, <code>take_along_axis</code> and the
+strided-view machinery used throughout.</li>
+<li>Goodfellow, Bengio and Courville (2016), <em>Deep Learning</em>. Convolution,
+softmax and log-sum-exp in textbook form.</li>
+<li>Bishop (2006), <em>Pattern Recognition and Machine Learning</em>. One-hot
+encodings and the exponential-family view of softmax.</li>
+</ul>
+</div><nav class="pager" aria-label="Pagination"><a class="prev" href="sampling.html"><small>Previous</small><span>Sampling</span></a><a class="next" href="embeddings.html"><small>Next</small><span>Embedding encodings</span></a></nav></div><aside class="layout__rail" aria-label="Section"><div class="rail-inner"><p class="rail-title">00 · Primitives</p><ul class="rail-list"><li><a href="activations.html"><span>Activations</span></a></li><li><a href="losses.html"><span>Losses</span></a></li><li><a href="metrics.html"><span>Metrics</span></a></li><li><a href="init.html"><span>Initialisation</span></a></li><li><a href="normalization.html"><span>Normalisation</span></a></li><li><a href="distances.html"><span>Distances</span></a></li><li><a href="linalg.html"><span>Linear algebra</span></a></li><li><a href="sampling.html"><span>Sampling</span></a></li><li><a href="tensor_ops.html" aria-current="page"><span>Tensor ops</span></a></li><li><a href="embeddings.html"><span>Embedding encodings</span></a></li><li><a href="similarity_graphs.html"><span>Similarity graphs</span></a></li><li><a href="random.html"><span>Random streams</span></a></li></ul><div class="rail-sub"><p class="rail-title">Chapters</p><ul class="rail-list"><li><a href="../01-optimization/index.html"><span class="jump">01 · Optimization&nbsp;→</span></a></li></ul></div><div class="rail-sub rail-toc"><p class="rail-title">On this page</p><ul class="rail-list"><li class="lvl2"><a href="#intuition">Intuition</a></li><li class="lvl2"><a href="#variants">Variants</a></li><li class="lvl2"><a href="#derivation">Derivation</a></li><li class="lvl2"><a href="#code-walkthrough">Code walkthrough</a></li><li class="lvl2"><a href="#complexity">Complexity</a></li><li class="lvl2"><a href="#failure-modes">Failure modes</a></li><li class="lvl2"><a href="#applications">Applications</a></li><li class="lvl2"><a href="#references">References</a></li></ul></div></div></aside></div>
+</main>
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <span>MLAtoms · MIT · built from Markdown</span>
+    <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/00-primitives/tensor_ops.md">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../index.html">Home</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js?v=c30b083d" defer></script>
+</body>
+</html>

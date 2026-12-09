@@ -11,7 +11,17 @@ Levenshtein and DTW take sequences directly; haversine takes coordinates in degr
 
 from __future__ import annotations
 
-import numpy as np
+import os as _os
+import sys as _sys
+
+# random.py in this chapter shadows the stdlib `random` module when the
+# chapter directory is sys.path[0] (script runs), which breaks numpy's
+# lazy `np.random` import. Drop this directory before importing numpy.
+_here = _os.path.dirname(_os.path.abspath(__file__))
+_sys.path = [_p for _p in _sys.path
+             if _os.path.abspath(_p or _os.getcwd()) != _here]
+
+import numpy as np  # noqa: E402
 
 VECTOR = frozenset(
     ["euclidean", "squared_euclidean", "manhattan", "chebyshev", "cosine",
@@ -20,7 +30,7 @@ VECTOR = frozenset(
 
 
 def cdist(
-    X: np.ndarray, Y: np.ndarray | None = None, metric: str = "euclidean", **kwargs
+    X: np.ndarray, Y: np.ndarray | None = None, metric: str = "euclidean", **kwargs  # noqa: E402
 ) -> np.ndarray:
     """Pairwise distances between rows of X and rows of Y (default Y = X).
 

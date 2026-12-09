@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAM · MLAtoms</title>
+<meta name="description" content="Sharpness-aware minimisation: seek flat minima, generalise better. SAM seeks flat minima by descending not at the current point but at the worst point in a…">
+<meta name="author" content="Abhinav Prabhakar">
+<meta name="generator" content="tools/site.py">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0e10" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://abhinav-prabhakar.github.io/MLAtoms/01-optimization/sam.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="sitemap" href="../sitemap.xml" type="application/xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MLAtoms">
+<meta property="og:title" content="SAM">
+<meta property="og:description" content="Sharpness-aware minimisation: seek flat minima, generalise better. SAM seeks flat minima by descending not at the current point but at the worst point in a…">
+<meta property="og:url" content="https://abhinav-prabhakar.github.io/MLAtoms/01-optimization/sam.html">
+<meta property="og:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MLAtoms — the periodic table of machine learning">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="SAM">
+<meta name="twitter:description" content="Sharpness-aware minimisation: seek flat minima, generalise better. SAM seeks flat minima by descending not at the current point but at the worst point in a…">
+<meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta name="twitter:image:alt" content="The MLAtoms wordmark and tagline">
+<script type="application/ld+json">{"@type": "TechArticle", "headline": "SAM", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/01-optimization/sam.html", "description": "Sharpness-aware minimisation: seek flat minima, generalise better. SAM seeks flat minima by descending not at the current point but at the worst point in a\u2026", "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
+<link rel="stylesheet" href="../assets/style.css?v=c30b083d">
+<script>
+  try {
+    var t = localStorage.getItem("mlatoms-theme");
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+<script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]],displayMath:[["\\[","\\]"]] ,tags:"none",processEscapes:true},options:{skipHtmlTags:["script","noscript","style","textarea","pre","code"]},svg:{fontCache:"global"}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+</head>
+<body data-root="../">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="../index.html">
+      <img src="../assets/favicon.svg" alt="" width="22" height="22">
+      <span>MLAtoms</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html#contents" aria-current="page">Chapters</a><a href="../docs/index.html">Docs</a><a href="https://github.com/Abhinav-Prabhakar/MLAtoms">GitHub</a></nav>
+    <button class="icon-btn" type="button" data-search-open aria-label="Search">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg></span>
+      <span class="icon-btn__label">Search</span>
+      <kbd class="search-key">/</kbd>
+    </button>
+    <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg></span>
+    </button>
+  </div>
+</header>
+<dialog class="search" aria-label="Search MLAtoms">
+  <form class="search__form" method="dialog" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>
+    <input type="search" name="q" placeholder="Search atoms, variants, chapters…" autocomplete="off" spellcheck="false" aria-label="Search query">
+    <kbd class="search-key">esc</kbd>
+  </form>
+  <ul class="search__results"></ul>
+  <p class="search__status search__hint">Type to search atoms, variants, chapters and docs.</p>
+</dialog>
+<main id="main" class="shell">
+<div class="layout"><div><div class="prose"><p class="page-meta"><a href="index.html">01 · Optimization</a><span class="page-meta__sep">/</span><span class="pill pill--t3">tier 3</span><span class="page-meta__sep">/</span><span>5 variants</span><span class="page-meta__sep">/</span><a href="sam.py.html">source</a></p><h1>SAM — sharpness-aware minimisation: ascend, then descend at the peak</h1>
+<p>SAM seeks flat minima by descending not at the current point but at the
+worst point in a ball of radius <span class="math inline">\(\rho\)</span> around it: ascend along the gradient
+to find that peak, restore, then step using the gradient there. The demo
+asserts the ascent has norm exactly <span class="math inline">\(\rho\)</span> (0.0500), ASAM's perturbation is
+proportional to <span class="math inline">\(|w|^2g\)</span> (<span class="math inline">\([0.194, 0.0121]\)</span> on the test vector), GSAM removes
+the parallel gradient component exactly (<span class="math inline">\([2,3]\to[0,3]\)</span>), and LookSAM
+perturbs only 4 times in 20 steps at period 5. All five variants train the
+demo logistic regression to 0.815 accuracy (loss 0.4159); GSAM needs the
+damped parallel removal (<span class="math inline">\(\alpha=0.5\)</span>) to converge there at all.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Variant</th>
+<th style="text-align:left">Demo accuracy</th>
+<th style="text-align:left">Perturbation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>sam</code></td>
+<td style="text-align:left">0.815</td>
+<td style="text-align:left">global norm <span class="math inline">\(\rho\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>asan</code></td>
+<td style="text-align:left">0.815</td>
+<td style="text-align:left">scaled by <span class="math inline">\(|w|\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>friendly_sam</code></td>
+<td style="text-align:left">0.815</td>
+<td style="text-align:left">per-tensor norm <span class="math inline">\(\rho\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>gsam</code></td>
+<td style="text-align:left">0.815</td>
+<td style="text-align:left">global + projected descent</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>look_sam</code></td>
+<td style="text-align:left">0.815</td>
+<td style="text-align:left">every <code>period</code> steps</td>
+</tr>
+</tbody>
+</table>
+<h2 id="intuition">Intuition <a class="header-anchor" href="#intuition">#</a></h2>
+<h3 id="measure-sharpness-by-ascent">Measure sharpness by ascent <a class="header-anchor" href="#measure-sharpness-by-ascent">#</a></h3>
+<p>A sharp minimum punishes small parameter errors; a flat one forgives them.
+SAM operationalises &quot;flat&quot; as: the loss increase within a <span class="math inline">\(\rho\)</span>-ball around
+<span class="math inline">\(w\)</span> should be small, so it minimises that worst-case increase directly.
+The inner maximisation is approximated by one normalised gradient step —
+cheap, and exact for the linearised objective. The descent gradient is then
+evaluated at the peak, which penalises directions in which the loss rises
+quickly.</p>
+<h3 id="variants-fix-sams-rough-edges">Variants fix SAM's rough edges <a class="header-anchor" href="#variants-fix-sams-rough-edges">#</a></h3>
+<p>ASAM scales the ascent by <span class="math inline">\(|w|\)</span> so the ball is scale-invariant (relative,
+not absolute, perturbations). Friendly SAM normalises per tensor so no
+single tensor's large gradient dominates the whole perturbation. GSAM
+removes the component of the descent gradient parallel to the ascent,
+targeting sharpness reduction without fighting the descent direction.
+LookSAM simply skips most ascents, trading a little sharpness control for
+much less compute.</p>
+<h2 id="variants">Variants <a class="header-anchor" href="#variants">#</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Variant</th>
+<th style="text-align:left">Ascent <span class="math inline">\(\epsilon\)</span></th>
+<th style="text-align:left">Descent gradient</th>
+<th style="text-align:left">Extra knob</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>sam</code></td>
+<td style="text-align:left"><span class="math inline">\(\rho g/|g|\)</span> global</td>
+<td style="text-align:left">at peak</td>
+<td style="text-align:left">—</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>asan</code></td>
+<td style="text-align:left"><span class="math inline">\(\rho(|w|+\varepsilon)^2g\)</span> normed</td>
+<td style="text-align:left">at peak</td>
+<td style="text-align:left"><span class="math inline">\(\varepsilon\)</span> guard</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>friendly_sam</code></td>
+<td style="text-align:left"><span class="math inline">\(\rho g/|g|\)</span> per tensor</td>
+<td style="text-align:left">at peak</td>
+<td style="text-align:left">—</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>gsam</code></td>
+<td style="text-align:left">as <code>sam</code></td>
+<td style="text-align:left">parallel part removed</td>
+<td style="text-align:left"><code>gsam_alpha</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>look_sam</code></td>
+<td style="text-align:left">as <code>sam</code>, every <span class="math inline">\(k\)</span>-th</td>
+<td style="text-align:left">at peak / plain</td>
+<td style="text-align:left"><code>period</code></td>
+</tr>
+</tbody>
+</table>
+<p>The API is two calls: <code>perturb(grads)</code> ascends in place, then <code>step(grads)</code>
+restores and descends with gradients evaluated at the perturbed point.</p>
+<h2 id="derivation">Derivation <a class="header-anchor" href="#derivation">#</a></h2>
+<h3 id="the-sam-objective">The SAM objective <a class="header-anchor" href="#the-sam-objective">#</a></h3>
+<div class="math block">
+\[\min_w\ \max_{\|\epsilon\|\le\rho}\ f(w+\epsilon),
+\qquad \epsilon^*=\rho\frac{\nabla f(w)}{\|\nabla f(w)\|}.
+\qquad (1)\]
+</div>
+<p>The maximiser is the linearised solution; SAM then descends with
+<span class="math inline">\(\nabla f(w+\epsilon^*)\)</span> (restoring <span class="math inline">\(w\)</span> first). The demo's first check is
+<span class="math inline">\(\|\epsilon^*\|=\rho\)</span> exactly, direction <span class="math inline">\(g/\|g\|\)</span>.</p>
+<h3 id="asam-scaling">ASAM scaling <a class="header-anchor" href="#asam-scaling">#</a></h3>
+<p>ASAM measures the ball relative to parameter scale <span class="math inline">\(T(w)=|w|\)</span>:</p>
+<div class="math block">
+\[\epsilon=\rho\,\frac{T(w)^2\odot g}{\|T(w)\odot g\|},
+\qquad (2)\]
+</div>
+<p>elementwise, which is why the demo's <span class="math inline">\(\epsilon_i/(|w_i|^2g_i)\)</span> is constant
+(<span class="math inline">\([0.194, 0.0121]\)</span> at <span class="math inline">\(w=[2,0.5]\)</span>, <span class="math inline">\(g=[1,1]\)</span>, <span class="math inline">\(\rho=0.1\)</span>).</p>
+<h3 id="gsam-projection">GSAM projection <a class="header-anchor" href="#gsam-projection">#</a></h3>
+<p>With ascent direction <span class="math inline">\(\hat\epsilon=\epsilon/\|\epsilon\|\)</span> and peak gradient
+<span class="math inline">\(g_p\)</span>, GSAM descends with the parallel component damped by <span class="math inline">\(\alpha\)</span>:</p>
+<div class="math block">
+\[g_{\mathrm{eff}}=g_p-\alpha\,(g_p\cdot\hat\epsilon)\hat\epsilon.
+\qquad (3)\]
+</div>
+<p>At <span class="math inline">\(\alpha=1\)</span> the parallel component vanishes (<span class="math inline">\([2,3]\to[0,3]\)</span> in the demo);
+<span class="math inline">\(\alpha=0.5\)</span> is what converges on the demo logistic problem, while
+<span class="math inline">\(\alpha=1\)</span> stalls at 0.61 accuracy — full removal can erase the signal.</p>
+<h2 id="code-walkthrough">Code walkthrough <a class="header-anchor" href="#code-walkthrough">#</a></h2>
+<p>ASAM's two <span class="math inline">\(|w|\)</span> factors (one in the norm, one in the step) are the whole
+scale-invariance trick; dropping either silently degrades it to SAM:</p>
+<pre class="highlight"><code>        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"asan"</span><span class="p">:</span>
+            <span class="n">scaled</span> <span class="o">=</span> <span class="p">[</span>
+                <span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps</span><span class="p">)</span> <span class="o">*</span> <span class="n">g</span>
+                <span class="k">for</span> <span class="n">p</span><span class="p">,</span> <span class="n">g</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">params</span><span class="p">,</span> <span class="n">converted</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+            <span class="p">]</span>
+            <span class="n">norm</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sqrt</span><span class="p">(</span><span class="nb">sum</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">s</span> <span class="o">*</span> <span class="n">s</span><span class="p">))</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">scaled</span><span class="p">))</span>
+            <span class="n">denom</span> <span class="o">=</span> <span class="n">norm</span> <span class="k">if</span> <span class="n">norm</span> <span class="o">&gt;</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps</span> <span class="k">else</span> <span class="mf">1.0</span>
+            <span class="k">for</span> <span class="n">p</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">params</span><span class="p">,</span> <span class="n">scaled</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+                <span class="n">eps_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">rho</span> <span class="o">*</span> <span class="p">((</span><span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">p</span><span class="p">)</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">eps</span><span class="p">)</span> <span class="o">*</span> <span class="n">s</span><span class="p">)</span> <span class="o">/</span> <span class="n">denom</span><span class="p">)</span>
+</code></pre>
+<p>LookSAM's gate is a single modulo check; off-steps record <code>None</code>
+perturbations and descend with gradients at the current point:</p>
+<pre class="highlight"><code>        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"look_sam"</span> <span class="ow">and</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_calls</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span> <span class="o">%</span> <span class="bp">self</span><span class="o">.</span><span class="n">period</span> <span class="o">!=</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">perturbations_</span> <span class="o">=</span> <span class="kc">None</span>
+            <span class="k">return</span>
+</code></pre>
+<p>GSAM's projection happens in flattened space, then is split back:</p>
+<pre class="highlight"><code>                <span class="n">direction</span> <span class="o">=</span> <span class="n">eps_flat</span> <span class="o">/</span> <span class="n">eps_norm</span>
+                <span class="n">grad_flat</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">g</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span> <span class="k">for</span> <span class="n">g</span> <span class="ow">in</span> <span class="n">converted</span><span class="p">])</span>
+                <span class="n">parallel</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">grad_flat</span> <span class="o">@</span> <span class="n">direction</span><span class="p">)</span>
+                <span class="n">adjusted</span> <span class="o">=</span> <span class="n">grad_flat</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">gsam_alpha</span> <span class="o">*</span> <span class="n">parallel</span> <span class="o">*</span> <span class="n">direction</span>
+</code></pre>
+<h2 id="complexity">Complexity <a class="header-anchor" href="#complexity">#</a></h2>
+<p>SAM costs two gradient evaluations per step (at <span class="math inline">\(w\)</span> and at <span class="math inline">\(w+\epsilon^*\)</span>)
+plus <span class="math inline">\(O(P)\)</span> ascent bookkeeping — roughly <span class="math inline">\(2\times\)</span> plain SGD. LookSAM
+amortises the second evaluation to every <code>period</code>-th step. State is one
+momentum buffer, <span class="math inline">\(O(P)\)</span>, same as SGD-momentum. ASAM/Friendly add only norm
+reductions.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Variant</th>
+<th style="text-align:left">Grad evals / step</th>
+<th style="text-align:left">State</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>sam</code> / <code>asan</code> / <code>gsam</code></td>
+<td style="text-align:left">2</td>
+<td style="text-align:left"><span class="math inline">\(O(P)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>friendly_sam</code></td>
+<td style="text-align:left">2</td>
+<td style="text-align:left"><span class="math inline">\(O(P)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>look_sam</code></td>
+<td style="text-align:left"><span class="math inline">\(1+1/\mathrm{period}\)</span> avg.</td>
+<td style="text-align:left"><span class="math inline">\(O(P)\)</span></td>
+</tr>
+</tbody>
+</table>
+<h2 id="failure-modes">Failure modes <a class="header-anchor" href="#failure-modes">#</a></h2>
+<ol>
+<li><strong>Flatness is not generalisation, automatically.</strong> SAM optimises
+worst-case loss in a <span class="math inline">\(\rho\)</span>-ball; whether that geometry tracks test
+error depends on <span class="math inline">\(\rho\)</span> and reparameterisation. Flatness can be changed
+by reparameterising without changing the function, so SAM's benefit is
+empirical, not a theorem.</li>
+<li><strong><span class="math inline">\(\rho\)</span> too large destabilises.</strong> The ascent leaves the region where
+the linearisation (1) is valid; the peak gradient then points somewhere
+unrelated to local sharpness and training oscillates. <span class="math inline">\(\rho\)</span> is tuned
+per problem (0.05–0.5 typical), not derived.</li>
+<li><strong>GSAM at <span class="math inline">\(\alpha=1\)</span> can stall.</strong> Removing the parallel component
+entirely deletes part of the descent signal; on the demo it reaches
+only 0.61 accuracy where <span class="math inline">\(\alpha=0.5\)</span> reaches 0.815. Treat <span class="math inline">\(\alpha\)</span> as
+a damping knob, not a projection to apply blindly.</li>
+<li><strong><code>friendly_sam</code> here is the per-tensor simplification.</strong> Normalising
+each tensor's ascent to norm <span class="math inline">\(\rho\)</span> is this file's faithful core of
+Friendly SAM's anti-domination idea; the paper's full treatment couples
+the perturbation to the sharpness objective differently. Expect
+different constants from a production implementation.</li>
+<li><strong>Double perturbation is a caller error.</strong> <code>perturb</code> twice without
+<code>step</code> raises <code>RuntimeError</code> by design — silently compounding ascents
+would corrupt the restore in <code>step</code>.</li>
+</ol>
+<h2 id="applications">Applications <a class="header-anchor" href="#applications">#</a></h2>
+<p>SAM's niche is fine-tuning and final-phase training where flatness buys
+robustness to distribution shift and label noise, at <span class="math inline">\(2\times\)</span> step cost.
+ASAM is the version of choice for scale-invariant architectures (normalised
+networks). LookSAM is the efficiency variant when the <span class="math inline">\(2\times\)</span> cost is
+unacceptable. None replace a good base optimiser — SAM wraps SGD-momentum
+here (Adam-style bases compose the same way in practice).</p>
+<h2 id="references">References <a class="header-anchor" href="#references">#</a></h2>
+<ul>
+<li>Foret, P., Kleiner, A., Mobahi, H. and Neyshabur, B. (2021).
+<em>Sharpness-Aware Minimization for Efficiently Improving Robustness</em>.
+International Conference on Machine Learning.</li>
+<li>Kwon, J., Kim, J., Park, H. and Shin, J. (2021). <em>Adaptive
+Sharpness-Aware Minimization for Scale-Invariant Optimization of Deep
+Neural Networks</em>. arXiv:2102.11605. (ASAM)</li>
+<li>Dinh, L., Pascanu, R., Bengio, S. and Bengio, Y. (2017). <em>Sharp Minima
+Can Generalize For Deep Nets</em>. International Conference on Machine
+Learning. (The reparameterisation caution.)</li>
+</ul>
+</div><nav class="pager" aria-label="Pagination"><a class="prev" href="natural_gradient.html"><small>Previous</small><span>Natural gradient</span></a><a class="next" href="zeroth_order.html"><small>Next</small><span>Zeroth-order</span></a></nav></div><aside class="layout__rail" aria-label="Section"><div class="rail-inner"><p class="rail-title">01 · Optimization</p><ul class="rail-list"><li><a href="sgd.html"><span>SGD</span></a></li><li><a href="adam.html"><span>Adam / AdamW</span></a></li><li><a href="adaptive.html"><span>Adaptive methods</span></a></li><li><a href="schedules.html"><span>Schedules</span></a></li><li><a href="em.html"><span>EM / MM</span></a></li><li><a href="second_order.html"><span>Second-order</span></a></li><li><a href="proximal.html"><span>Proximal methods</span></a></li><li><a href="weight_averaging.html"><span>Weight averaging</span></a></li><li><a href="lion.html"><span>Lion</span></a></li><li><a href="lamb.html"><span>LAMB</span></a></li><li><a href="muon.html"><span>Muon</span></a></li><li><a href="soap.html"><span>SOAP</span></a></li><li><a href="natural_gradient.html"><span>Natural gradient</span></a></li><li><a href="sam.html" aria-current="page"><span>SAM</span></a></li><li><a href="zeroth_order.html"><span>Zeroth-order</span></a></li><li><a href="lookahead.html"><span>Lookahead</span></a></li></ul><div class="rail-sub"><p class="rail-title">Chapters</p><ul class="rail-list"><li><a href="../00-primitives/index.html"><span class="jump">← 00 · Primitives</span></a></li><li><a href="../02-linear-models/index.html"><span class="jump">02 · Linear models&nbsp;→</span></a></li></ul></div><div class="rail-sub rail-toc"><p class="rail-title">On this page</p><ul class="rail-list"><li class="lvl2"><a href="#intuition">Intuition</a></li><li class="lvl3"><a href="#measure-sharpness-by-ascent">Measure sharpness by ascent</a></li><li class="lvl3"><a href="#variants-fix-sams-rough-edges">Variants fix SAM&#x27;s rough edges</a></li><li class="lvl2"><a href="#variants">Variants</a></li><li class="lvl2"><a href="#derivation">Derivation</a></li><li class="lvl3"><a href="#the-sam-objective">The SAM objective</a></li><li class="lvl3"><a href="#asam-scaling">ASAM scaling</a></li><li class="lvl3"><a href="#gsam-projection">GSAM projection</a></li><li class="lvl2"><a href="#code-walkthrough">Code walkthrough</a></li><li class="lvl2"><a href="#complexity">Complexity</a></li><li class="lvl2"><a href="#failure-modes">Failure modes</a></li><li class="lvl2"><a href="#applications">Applications</a></li><li class="lvl2"><a href="#references">References</a></li></ul></div></div></aside></div>
+</main>
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <span>MLAtoms · MIT · built from Markdown</span>
+    <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/01-optimization/sam.md">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../index.html">Home</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js?v=c30b083d" defer></script>
+</body>
+</html>

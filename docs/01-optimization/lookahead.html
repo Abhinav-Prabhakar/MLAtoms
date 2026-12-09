@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lookahead · MLAtoms</title>
+<meta name="description" content="Slow and fast weights: a wrapper that stabilises any optimiser. Lookahead runs a fast optimiser and periodically pulls it towards slow weights that move only…">
+<meta name="author" content="Abhinav Prabhakar">
+<meta name="generator" content="tools/site.py">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0e10" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://abhinav-prabhakar.github.io/MLAtoms/01-optimization/lookahead.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="sitemap" href="../sitemap.xml" type="application/xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MLAtoms">
+<meta property="og:title" content="Lookahead">
+<meta property="og:description" content="Slow and fast weights: a wrapper that stabilises any optimiser. Lookahead runs a fast optimiser and periodically pulls it towards slow weights that move only…">
+<meta property="og:url" content="https://abhinav-prabhakar.github.io/MLAtoms/01-optimization/lookahead.html">
+<meta property="og:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MLAtoms — the periodic table of machine learning">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Lookahead">
+<meta name="twitter:description" content="Slow and fast weights: a wrapper that stabilises any optimiser. Lookahead runs a fast optimiser and periodically pulls it towards slow weights that move only…">
+<meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta name="twitter:image:alt" content="The MLAtoms wordmark and tagline">
+<script type="application/ld+json">{"@type": "TechArticle", "headline": "Lookahead", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/01-optimization/lookahead.html", "description": "Slow and fast weights: a wrapper that stabilises any optimiser. Lookahead runs a fast optimiser and periodically pulls it towards slow weights that move only\u2026", "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
+<link rel="stylesheet" href="../assets/style.css?v=c30b083d">
+<script>
+  try {
+    var t = localStorage.getItem("mlatoms-theme");
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+<script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]],displayMath:[["\\[","\\]"]] ,tags:"none",processEscapes:true},options:{skipHtmlTags:["script","noscript","style","textarea","pre","code"]},svg:{fontCache:"global"}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+</head>
+<body data-root="../">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="../index.html">
+      <img src="../assets/favicon.svg" alt="" width="22" height="22">
+      <span>MLAtoms</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html#contents" aria-current="page">Chapters</a><a href="../docs/index.html">Docs</a><a href="https://github.com/Abhinav-Prabhakar/MLAtoms">GitHub</a></nav>
+    <button class="icon-btn" type="button" data-search-open aria-label="Search">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg></span>
+      <span class="icon-btn__label">Search</span>
+      <kbd class="search-key">/</kbd>
+    </button>
+    <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg></span>
+    </button>
+  </div>
+</header>
+<dialog class="search" aria-label="Search MLAtoms">
+  <form class="search__form" method="dialog" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>
+    <input type="search" name="q" placeholder="Search atoms, variants, chapters…" autocomplete="off" spellcheck="false" aria-label="Search query">
+    <kbd class="search-key">esc</kbd>
+  </form>
+  <ul class="search__results"></ul>
+  <p class="search__status search__hint">Type to search atoms, variants, chapters and docs.</p>
+</dialog>
+<main id="main" class="shell">
+<div class="layout"><div><div class="prose"><p class="page-meta"><a href="index.html">01 · Optimization</a><span class="page-meta__sep">/</span><span class="pill pill--t3">tier 3</span><span class="page-meta__sep">/</span><span>3 variants</span><span class="page-meta__sep">/</span><a href="lookahead.py.html">source</a></p><h1>Lookahead — slow weights that pull a fast optimiser back every <span class="math inline">\(k\)</span> steps</h1>
+<p>Lookahead runs a fast optimiser and periodically pulls it towards slow
+weights that move only by interpolation towards the fast ones. The slow
+trajectory is a low-pass-filtered version of the fast one. On the demo
+quadratic, <code>lookahead_k</code> reaches slow error <span class="math inline">\(7.78\times10^{-16}\)</span> in 400
+steps (80 synchronisations), <code>slow_fast</code> <span class="math inline">\(6.60\times10^{-10}\)</span> (400 slow
+updates), and <code>lookahead_radam</code> <span class="math inline">\(2.87\times10^{-2}\)</span>. The stabilisation is a
+noise effect: at the same learning rate and gradient noise, the slow weights
+sit at error 0.346 where plain momentum-SGD's last iterate is at 0.714.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Variant</th>
+<th style="text-align:left">Slow error after 400 steps</th>
+<th style="text-align:left">Synchronisations</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>lookahead_k</code></td>
+<td style="text-align:left"><span class="math inline">\(7.78\times10^{-16}\)</span></td>
+<td style="text-align:left">80</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>lookahead_radam</code></td>
+<td style="text-align:left"><span class="math inline">\(2.87\times10^{-2}\)</span></td>
+<td style="text-align:left">80</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>slow_fast</code></td>
+<td style="text-align:left"><span class="math inline">\(6.60\times10^{-10}\)</span></td>
+<td style="text-align:left">400</td>
+</tr>
+</tbody>
+</table>
+<h2 id="intuition">Intuition <a class="header-anchor" href="#intuition">#</a></h2>
+<h3 id="two-timescales-one-trajectory">Two timescales, one trajectory <a class="header-anchor" href="#two-timescales-one-trajectory">#</a></h3>
+<p>Fast weights explore with an ordinary optimiser (here SGD-momentum, or
+RAdam for <code>lookahead_radam</code>). Every <span class="math inline">\(k\)</span> steps they are interpolated towards
+slow weights, and restart from there. Slow weights never take a gradient
+step of their own — they only chase the fast weights by a fraction
+<span class="math inline">\(\alpha\)</span> — so high-frequency oscillation in the fast trajectory is filtered
+out of the slow one, which is the iterate you keep.</p>
+<h3 id="why-noise-is-the-demo-that-matters">Why noise is the demo that matters <a class="header-anchor" href="#why-noise-is-the-demo-that-matters">#</a></h3>
+<p>On a deterministic quadratic both plain momentum-SGD and Lookahead converge
+(the demo's first attempt at an aggressive-lr comparison showed exactly
+that: both errors 0.000). Under gradient noise the fast iterate bounces
+around the optimum with amplitude set by the noise and <span class="math inline">\(\eta\)</span>; the slow
+weights average that bounce. Check 4 of the demo therefore uses noisy
+gradients (0.714 plain vs 0.346 slow).</p>
+<h2 id="variants">Variants <a class="header-anchor" href="#variants">#</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Variant</th>
+<th style="text-align:left">Inner optimiser</th>
+<th style="text-align:left">Slow update</th>
+<th style="text-align:left">Fast reset?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>lookahead_k</code></td>
+<td style="text-align:left">SGD-momentum</td>
+<td style="text-align:left">every <span class="math inline">\(k\)</span> steps, rate <span class="math inline">\(\alpha\)</span></td>
+<td style="text-align:left">yes, to slow</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>lookahead_radam</code></td>
+<td style="text-align:left">RAdam</td>
+<td style="text-align:left">every <span class="math inline">\(k\)</span> steps, rate <span class="math inline">\(\alpha\)</span></td>
+<td style="text-align:left">yes, to slow</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>slow_fast</code></td>
+<td style="text-align:left">SGD-momentum</td>
+<td style="text-align:left">every step, rate <span class="math inline">\(\alpha/k\)</span></td>
+<td style="text-align:left">no</td>
+</tr>
+</tbody>
+</table>
+<p><code>slow_fast</code> is the continuous version: no resets, slow weights creep every
+step. The demo asserts the distinction directly — after 4 steps at <span class="math inline">\(k=5\)</span>,
+<code>lookahead_k</code>'s slow weights are untouched while <code>slow_fast</code>'s have moved.</p>
+<h2 id="derivation">Derivation <a class="header-anchor" href="#derivation">#</a></h2>
+<h3 id="synchronisation">Synchronisation <a class="header-anchor" href="#synchronisation">#</a></h3>
+<p>At each synchronisation (slow <span class="math inline">\(w_s\)</span>, fast <span class="math inline">\(w_f\)</span>),</p>
+<div class="math block">
+\[w_s\leftarrow w_s+\alpha\,(w_f-w_s),
+\qquad w_f\leftarrow w_s.
+\qquad (1)\]
+</div>
+<p>The demo's check 1 is (1) with <span class="math inline">\(k=1\)</span>, <span class="math inline">\(\alpha=0.5\)</span>: fast lands on 4, slow
+and fast both become exactly 2.0 afterwards.</p>
+<h3 id="continuous-slow-fast-form">Continuous (slow-fast) form <a class="header-anchor" href="#continuous-slow-fast-form">#</a></h3>
+<p>Updating slow weights every step with rate <span class="math inline">\(\alpha/k\)</span> and never resetting
+fast weights is the <span class="math inline">\(k\to\)</span>small limit of (1) spread over time:</p>
+<div class="math block">
+\[w_s\leftarrow w_s+\frac{\alpha}{k}\,(w_f-w_s).
+\qquad (2)\]
+</div>
+<p>Same fixed point, smoother path; the demo's <code>slow_fast</code> error
+(<span class="math inline">\(6.60\times10^{-10}\)</span>) vs <code>lookahead_k</code> (<span class="math inline">\(7.78\times10^{-16}\)</span>) differ only
+by path, both machine-precision on a clean quadratic.</p>
+<h3 id="radam-inner-step">RAdam inner step <a class="header-anchor" href="#radam-inner-step">#</a></h3>
+<p><code>lookahead_radam</code>'s inner optimiser is RAdam: when the variance-tractable
+length <span class="math inline">\(\rho_t>4\)</span> it uses a rectified adaptive step, else plain momentum.
+That early-phase caution is why it converges more slowly here
+(<span class="math inline">\(2.87\times10^{-2}\)</span>) — the rectification is conservative by design.</p>
+<h2 id="code-walkthrough">Code walkthrough <a class="header-anchor" href="#code-walkthrough">#</a></h2>
+<p>Both slow-update forms side by side — the only difference between the
+variant families is cadence and the reset line <code>fast_arr[...] = slow_arr</code>:</p>
+<pre class="highlight"><code>        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">variant</span> <span class="o">==</span> <span class="s2">"slow_fast"</span><span class="p">:</span>
+            <span class="n">rate</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">alpha</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">k</span>
+            <span class="k">for</span> <span class="n">slow_arr</span><span class="p">,</span> <span class="n">fast_arr</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">slow</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">params</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+                <span class="n">slow_arr</span> <span class="o">+=</span> <span class="n">rate</span> <span class="o">*</span> <span class="p">(</span><span class="n">fast_arr</span> <span class="o">-</span> <span class="n">slow_arr</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">sync_count_</span> <span class="o">+=</span> <span class="mi">1</span>
+        <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">t</span> <span class="o">%</span> <span class="bp">self</span><span class="o">.</span><span class="n">k</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">for</span> <span class="n">slow_arr</span><span class="p">,</span> <span class="n">fast_arr</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">slow</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">params</span><span class="p">,</span> <span class="n">strict</span><span class="o">=</span><span class="kc">True</span><span class="p">):</span>
+                <span class="n">slow_arr</span> <span class="o">+=</span> <span class="bp">self</span><span class="o">.</span><span class="n">alpha</span> <span class="o">*</span> <span class="p">(</span><span class="n">fast_arr</span> <span class="o">-</span> <span class="n">slow_arr</span><span class="p">)</span>
+                <span class="n">fast_arr</span><span class="p">[</span><span class="o">...</span><span class="p">]</span> <span class="o">=</span> <span class="n">slow_arr</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">sync_count_</span> <span class="o">+=</span> <span class="mi">1</span>
+</code></pre>
+<p><code>fast_arr[...] = slow_arr</code> (ellipsis assignment) copies in place, preserving
+the caller's array identity — replacing the array would silently detach the
+optimiser from the parameters being trained.</p>
+<p>RAdam's rectification gate:</p>
+<pre class="highlight"><code>                <span class="n">rho_inf</span> <span class="o">=</span> <span class="mf">2.0</span> <span class="o">/</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">beta2</span><span class="p">)</span> <span class="o">-</span> <span class="mf">1.0</span>
+                <span class="n">rho_t</span> <span class="o">=</span> <span class="n">rho_inf</span> <span class="o">-</span> <span class="mf">2.0</span> <span class="o">*</span> <span class="n">t</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">beta2</span><span class="o">**</span><span class="n">t</span> <span class="o">/</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">beta2</span><span class="o">**</span><span class="n">t</span><span class="p">)</span>
+                <span class="n">m_hat</span> <span class="o">=</span> <span class="n">m</span> <span class="o">/</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">beta1</span><span class="o">**</span><span class="n">t</span><span class="p">)</span>
+                <span class="k">if</span> <span class="n">rho_t</span> <span class="o">&gt;</span> <span class="mf">4.0</span><span class="p">:</span>
+</code></pre>
+<p>Below the gate the step is unnormalised momentum (<span class="math inline">\(-\eta\hat m\)</span>), which is
+also why <code>lookahead_radam</code> is hypersensitive to <span class="math inline">\(\eta\)</span> early: the demo uses
+<span class="math inline">\(\eta=0.1\)</span> against <span class="math inline">\(0.05\)</span> for the SGD variants.</p>
+<h2 id="complexity">Complexity <a class="header-anchor" href="#complexity">#</a></h2>
+<p>Inner step <span class="math inline">\(O(P)\)</span>; synchronisation <span class="math inline">\(O(P)\)</span> every <span class="math inline">\(k\)</span> steps (negligible);
+<code>slow_fast</code> pays <span class="math inline">\(O(P)\)</span> per step like the inner optimiser. State is one
+copy of the parameters (slow weights) plus inner-optimiser state: <span class="math inline">\(O(2P)\)</span>
+with SGD-momentum, <span class="math inline">\(O(3P)\)</span> with RAdam. <code>slow_params()</code> returns copies, so
+callers cannot mutate slow weights accidentally.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Variant</th>
+<th style="text-align:left">Per-step time</th>
+<th style="text-align:left">Extra state</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>lookahead_k</code></td>
+<td style="text-align:left"><span class="math inline">\(O(P)\)</span> + <span class="math inline">\(O(P/k)\)</span> sync</td>
+<td style="text-align:left"><span class="math inline">\(O(P)\)</span> slow</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>lookahead_radam</code></td>
+<td style="text-align:left"><span class="math inline">\(O(P)\)</span> + <span class="math inline">\(O(P/k)\)</span> sync</td>
+<td style="text-align:left"><span class="math inline">\(O(2P)\)</span> moments</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>slow_fast</code></td>
+<td style="text-align:left"><span class="math inline">\(O(P)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(P)\)</span> slow</td>
+</tr>
+</tbody>
+</table>
+<h2 id="failure-modes">Failure modes <a class="header-anchor" href="#failure-modes">#</a></h2>
+<ol>
+<li><strong>Deterministic problems hide the benefit.</strong> On a clean quadratic plain
+momentum-SGD matches Lookahead to machine precision at stable <span class="math inline">\(\eta\)</span>;
+Lookahead's win is noise/oscillation suppression (0.346 vs 0.714 in the
+noisy demo). Evaluating it on deterministic convergence curves
+undersells it.</li>
+<li><strong><span class="math inline">\(\alpha=1\)</span> collapses the filter.</strong> Slow weights become the fast
+weights at each sync and the low-pass effect vanishes; <span class="math inline">\(\alpha\in(0,1)\)</span>,
+typically 0.5, is the operating point in (1).</li>
+<li><strong><span class="math inline">\(k\)</span> too large wastes the fast budget.</strong> Fast weights wander far
+between resets and the interpolation (1) discards most of that travel;
+<span class="math inline">\(k=5\)</span>–<span class="math inline">\(10\)</span> is the usual range, <span class="math inline">\(k=1\)</span> is just averaged SGD.</li>
+<li><strong>Slow/fast confusion in reporting.</strong> The fast weights at step <span class="math inline">\(t\)</span> are
+not the model — <code>slow_params()</code> is. Reporting fast-iterate loss
+mid-cycle overstates noise by exactly the bounce Lookahead removes.</li>
+<li><strong><code>lookahead_radam</code> early steps are plain momentum.</strong> Below the
+<span class="math inline">\(\rho_t>4\)</span> gate there is no adaptivity at all; with a large <span class="math inline">\(\eta\)</span> those
+first steps can diverge before rectification engages.</li>
+</ol>
+<h2 id="applications">Applications <a class="header-anchor" href="#applications">#</a></h2>
+<p>Lookahead is a wrapper, not a base optimiser: pair it with SGD-momentum
+(<code>lookahead_k</code>, the original recipe) for image training, or RAdam
+(<code>lookahead_radam</code>) where adaptive steps help. <code>slow_fast</code> suits settings
+where resetting fast weights mid-run is awkward (e.g. external optimiser
+state). It composes with weight averaging philosophically — both filter the
+trajectory — but Lookahead does so online with <span class="math inline">\(O(P)\)</span> extra state.</p>
+<h2 id="references">References <a class="header-anchor" href="#references">#</a></h2>
+<ul>
+<li>Zhang, M., Lucas, J., Hinton, G. and Ba, J. (2019). <em>Lookahead
+Optimizer: <span class="math inline">\(k\)</span> steps forward, 1 step back</em>. arXiv:1907.08610.</li>
+<li>Liu, L., Jiang, H., He, P., Chen, W., Liu, X., Gao, J. and Han, J.
+(2020). <em>On the Variance of the Adaptive Learning Rate and Beyond</em>.
+International Conference on Learning Representations. (RAdam)</li>
+<li>Sutskever, I., Martens, J., Dahl, G. and Hinton, G. (2013). <em>On the
+Importance of Initialization and Momentum in Deep Learning</em>. International
+Conference on Machine Learning. (Momentum SGD inner loop.)</li>
+</ul>
+</div><nav class="pager" aria-label="Pagination"><a class="prev" href="zeroth_order.html"><small>Previous</small><span>Zeroth-order</span></a><a class="next" href="../02-linear-models/index.html"><small>Next</small><span>02 · Linear models</span></a></nav></div><aside class="layout__rail" aria-label="Section"><div class="rail-inner"><p class="rail-title">01 · Optimization</p><ul class="rail-list"><li><a href="sgd.html"><span>SGD</span></a></li><li><a href="adam.html"><span>Adam / AdamW</span></a></li><li><a href="adaptive.html"><span>Adaptive methods</span></a></li><li><a href="schedules.html"><span>Schedules</span></a></li><li><a href="em.html"><span>EM / MM</span></a></li><li><a href="second_order.html"><span>Second-order</span></a></li><li><a href="proximal.html"><span>Proximal methods</span></a></li><li><a href="weight_averaging.html"><span>Weight averaging</span></a></li><li><a href="lion.html"><span>Lion</span></a></li><li><a href="lamb.html"><span>LAMB</span></a></li><li><a href="muon.html"><span>Muon</span></a></li><li><a href="soap.html"><span>SOAP</span></a></li><li><a href="natural_gradient.html"><span>Natural gradient</span></a></li><li><a href="sam.html"><span>SAM</span></a></li><li><a href="zeroth_order.html"><span>Zeroth-order</span></a></li><li><a href="lookahead.html" aria-current="page"><span>Lookahead</span></a></li></ul><div class="rail-sub"><p class="rail-title">Chapters</p><ul class="rail-list"><li><a href="../00-primitives/index.html"><span class="jump">← 00 · Primitives</span></a></li><li><a href="../02-linear-models/index.html"><span class="jump">02 · Linear models&nbsp;→</span></a></li></ul></div><div class="rail-sub rail-toc"><p class="rail-title">On this page</p><ul class="rail-list"><li class="lvl2"><a href="#intuition">Intuition</a></li><li class="lvl3"><a href="#two-timescales-one-trajectory">Two timescales, one trajectory</a></li><li class="lvl3"><a href="#why-noise-is-the-demo-that-matters">Why noise is the demo that matters</a></li><li class="lvl2"><a href="#variants">Variants</a></li><li class="lvl2"><a href="#derivation">Derivation</a></li><li class="lvl3"><a href="#synchronisation">Synchronisation</a></li><li class="lvl3"><a href="#continuous-slow-fast-form">Continuous (slow-fast) form</a></li><li class="lvl3"><a href="#radam-inner-step">RAdam inner step</a></li><li class="lvl2"><a href="#code-walkthrough">Code walkthrough</a></li><li class="lvl2"><a href="#complexity">Complexity</a></li><li class="lvl2"><a href="#failure-modes">Failure modes</a></li><li class="lvl2"><a href="#applications">Applications</a></li><li class="lvl2"><a href="#references">References</a></li></ul></div></div></aside></div>
+</main>
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <span>MLAtoms · MIT · built from Markdown</span>
+    <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/01-optimization/lookahead.md">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../index.html">Home</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js?v=c30b083d" defer></script>
+</body>
+</html>

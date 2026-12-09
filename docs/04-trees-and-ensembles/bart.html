@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BART · MLAtoms</title>
+<meta name="description" content="Bayesian additive regression trees by MCMC, with uncertainty. On the demo&#x27;s additive truth f(x) = \sin(1.5 x0) + 0.5 x1^2 - x2 with two noise features (n =…">
+<meta name="author" content="Abhinav Prabhakar">
+<meta name="generator" content="tools/site.py">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0e10" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://abhinav-prabhakar.github.io/MLAtoms/04-trees-and-ensembles/bart.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="sitemap" href="../sitemap.xml" type="application/xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MLAtoms">
+<meta property="og:title" content="BART">
+<meta property="og:description" content="Bayesian additive regression trees by MCMC, with uncertainty. On the demo&#x27;s additive truth f(x) = \sin(1.5 x0) + 0.5 x1^2 - x2 with two noise features (n =…">
+<meta property="og:url" content="https://abhinav-prabhakar.github.io/MLAtoms/04-trees-and-ensembles/bart.html">
+<meta property="og:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MLAtoms — the periodic table of machine learning">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="BART">
+<meta name="twitter:description" content="Bayesian additive regression trees by MCMC, with uncertainty. On the demo&#x27;s additive truth f(x) = \sin(1.5 x0) + 0.5 x1^2 - x2 with two noise features (n =…">
+<meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta name="twitter:image:alt" content="The MLAtoms wordmark and tagline">
+<script type="application/ld+json">{"@type": "TechArticle", "headline": "BART", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/04-trees-and-ensembles/bart.html", "description": "Bayesian additive regression trees by MCMC, with uncertainty. On the demo's additive truth f(x) = \\sin(1.5 x0) + 0.5 x1^2 - x2 with two noise features (n =\u2026", "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
+<link rel="stylesheet" href="../assets/style.css?v=c30b083d">
+<script>
+  try {
+    var t = localStorage.getItem("mlatoms-theme");
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+<script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]],displayMath:[["\\[","\\]"]] ,tags:"none",processEscapes:true},options:{skipHtmlTags:["script","noscript","style","textarea","pre","code"]},svg:{fontCache:"global"}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+</head>
+<body data-root="../">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="../index.html">
+      <img src="../assets/favicon.svg" alt="" width="22" height="22">
+      <span>MLAtoms</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html#contents" aria-current="page">Chapters</a><a href="../docs/index.html">Docs</a><a href="https://github.com/Abhinav-Prabhakar/MLAtoms">GitHub</a></nav>
+    <button class="icon-btn" type="button" data-search-open aria-label="Search">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg></span>
+      <span class="icon-btn__label">Search</span>
+      <kbd class="search-key">/</kbd>
+    </button>
+    <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg></span>
+    </button>
+  </div>
+</header>
+<dialog class="search" aria-label="Search MLAtoms">
+  <form class="search__form" method="dialog" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>
+    <input type="search" name="q" placeholder="Search atoms, variants, chapters…" autocomplete="off" spellcheck="false" aria-label="Search query">
+    <kbd class="search-key">esc</kbd>
+  </form>
+  <ul class="search__results"></ul>
+  <p class="search__status search__hint">Type to search atoms, variants, chapters and docs.</p>
+</dialog>
+<main id="main" class="shell">
+<div class="layout"><div><div class="prose"><p class="page-meta"><a href="index.html">04 · Trees &amp; ensembles</a><span class="page-meta__sep">/</span><span class="pill pill--t3">tier 3</span><span class="page-meta__sep">/</span><span>5 variants</span><span class="page-meta__sep">/</span><a href="bart.py.html">source</a></p><h1>BART — Bayesian additive regression trees by MCMC backfitting</h1>
+<p>On the demo's additive truth <span class="math inline">\(f(x) = \sin(1.5 x_0) + 0.5 x_1^2 - x_2\)</span> with
+two noise features (<span class="math inline">\(n = 200\)</span>, noise sd 0.3), standard <code>bart</code> reaches
+RMSE 0.518 against the truth (zero-predictor baseline 1.679) and test <span class="math inline">\(R^2\)</span>
+0.831 after burn-in 60 + keep 90 with <span class="math inline">\(m = 20\)</span> trees; <code>sparse_bart</code> reaches
+0.514 / 0.853 and spreads posterior inclusion probability 0.18–0.25 over the
+three signal features against 0.11–0.24 for noise; <code>xbart</code> reaches
+0.312 / 0.920 in a fraction of the sweeps. On binary data generated from a
+logistic truth, <code>pbart</code> and <code>lbart</code> (longer chains: burn-in 120 + keep 180)
+reach test accuracies 0.767 and 0.770. The demo deliberately runs short
+chains — these are teaching-scale numbers, stated as such. Figures are from
+the seeded demo in <code>bart.py</code>.</p>
+<h2 id="intuition">Intuition <a class="header-anchor" href="#intuition">#</a></h2>
+<p>BART puts a prior on trees and samples from the posterior instead of
+optimising. The sum of <span class="math inline">\(m\)</span> small trees is regularised by the prior itself:
+deep trees are improbable, leaf values are shrunk toward zero, and the
+posterior mean over MCMC samples averages away the greediness of any single
+tree. Sampling is by backfitting — update one tree against the partial
+residual of all the others, Gibson-style — with Metropolis grow/prune/change
+moves on tree structure. Leaf values are integrated out of the acceptance
+ratio (marginal likelihood), then drawn from their conjugate posterior, which
+is what makes the chain mix at all at demo scale. <code>xbart</code> replaces the
+Metropolis structure steps with a greedy grow-from-the-root rebuild scored by
+the same integrated likelihood.</p>
+<h2 id="variants">Variants <a class="header-anchor" href="#variants">#</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Variant</th>
+<th style="text-align:left">Likelihood / structure rule</th>
+<th style="text-align:left">Pick it when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>bart</code></td>
+<td style="text-align:left">Gaussian on standardised <span class="math inline">\(y\)</span>; Gibbs <span class="math inline">\(\sigma^2\)</span></td>
+<td style="text-align:left">The default regression model with uncertainty</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>pbart</code></td>
+<td style="text-align:left">Probit with Albert–Chib truncated-normal latents, <span class="math inline">\(\sigma \equiv 1\)</span></td>
+<td style="text-align:left">Binary outcomes, probit link</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>lbart</code></td>
+<td style="text-align:left">Logit with logistic latents drawn by exact inverse CDF, <span class="math inline">\(\sigma^2 = \pi^2/3\)</span> fixed</td>
+<td style="text-align:left">Binary outcomes, logit link</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>xbart</code></td>
+<td style="text-align:left">Greedy marginal-likelihood grow-from-root rebuild, accepted by construction</td>
+<td style="text-align:left">You need BART-flavoured fits fast, at demo scale</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>sparse_bart</code></td>
+<td style="text-align:left">Dirichlet prior over per-variable inclusion probabilities, updated from split counts each sweep</td>
+<td style="text-align:left">Most features are noise and you want posterior inclusion probabilities</td>
+</tr>
+</tbody>
+</table>
+<p>This is a faithful teaching implementation with two stated simplifications:
+XBART-lite accepts greedy grows by construction rather than running the full
+Metropolis-within-rebuild sampler, and LBART fixes the latent variance at
+<span class="math inline">\(\pi^2/3\)</span> (the variance of the standard logistic) instead of a Pólya–Gamma
+augmentation. Chains in the demo are short by design; production mixing
+needs far more sweeps.</p>
+<h2 id="derivation">Derivation <a class="header-anchor" href="#derivation">#</a></h2>
+<p>The model is <span class="math inline">\(y = \sum_{j=1}^{m} g(x; T_j, M_j) + \varepsilon\)</span>,
+<span class="math inline">\(\varepsilon \sim \mathcal{N}(0, \sigma^2)\)</span>, with tree prior</p>
+<div class="math block">
+\[P(\text{split at depth } h) = \alpha (1 + h)^{-\beta}, \qquad (1)\]
+</div>
+<p>(<span class="math inline">\(\alpha = 0.95\)</span>, <span class="math inline">\(\beta = 2\)</span> by default) and leaf values
+<span class="math inline">\(\mu \sim \mathcal{N}(0, \sigma_\mu^2)\)</span> with
+<span class="math inline">\(\sigma_\mu = 0.5 / (k\sqrt{m})\)</span> on standardised <span class="math inline">\(y\)</span> (<span class="math inline">\(k = 2\)</span>),
+<span class="math inline">\(1/\sqrt{m}\)</span> for <code>pbart</code>, <span class="math inline">\(1.5/\sqrt{m}\)</span> for <code>lbart</code>. Integrating a leaf's
+value out of the likelihood for residuals <span class="math inline">\(r_i\)</span> in the leaf gives the
+marginal likelihood used in every Metropolis ratio,</p>
+<div class="math block">
+\[p(r \mid \sigma^2, \tau^2) = \prod_{\text{leaves } \ell} \mathcal{N}\!\left(r_\ell;\, 0,\, \sigma^2 I + \tau^2 \mathbf{1}\mathbf{1}^{\top}\right), \qquad (2)\]
+</div>
+<p>evaluated per leaf through sufficient statistics <span class="math inline">\(n, s_1 = \sum r_i\)</span>,
+<span class="math inline">\(s_2 = \sum r_i^2\)</span> (see the walkthrough). The Metropolis acceptance for a
+proposed tree <span class="math inline">\(T'\)</span> against current <span class="math inline">\(T\)</span> on partial residual <span class="math inline">\(r\)</span> is</p>
+<div class="math block">
+\[\log \alpha_{\mathrm{MH}} = \log p(r \mid T') - \log p(r \mid T) + \log P(T') - \log P(T) + \log \frac{q(T \mid T')}{q(T' \mid T)}, \qquad (3)\]
+</div>
+<p>with grow/prune/change proposals drawn from the current <span class="math inline">\(q\)</span> (feature
+probabilities, valid thresholds, move counts) and the reverse-<span class="math inline">\(q\)</span> ratio
+computed from the same bookkeeping. Given accepted structure, leaf values
+draw from their conjugate posterior</p>
+<div class="math block">
+\[\mu_\ell \mid r \sim \mathcal{N}\!\left( \frac{\tau^2 s_1}{\sigma^2 + n\tau^2},\, \frac{\tau^2 \sigma^2}{\sigma^2 + n\tau^2} \right), \qquad (4)\]
+</div>
+<p>and <span class="math inline">\(\sigma^2\)</span> draws from its inverse-gamma full conditional with prior
+degrees of freedom <span class="math inline">\(\nu\)</span> = <code>sigma_df</code> calibrated to a pilot ridge residual
+variance. <code>pbart</code> augments with latents <span class="math inline">\(z_i \sim \mathcal{N}(f(x_i), 1)\)</span>
+truncated to the observed class (rejection-sampled truncated normals);
+<code>lbart</code> draws <span class="math inline">\(z_i = f(x_i) + \text{logistic noise}\)</span> by exact inverse CDF on
+the truncated unit interval, with <span class="math inline">\(\sigma^2 = \pi^2/3\)</span> fixed.</p>
+<h2 id="code-walkthrough">Code walkthrough <a class="header-anchor" href="#code-walkthrough">#</a></h2>
+<p>The marginal likelihood (2) is one helper over sufficient statistics — this
+is the function every acceptance ratio in the file calls:</p>
+<pre class="highlight"><code><span class="k">def</span><span class="w"> </span><span class="nf">_log_marginal_leaf</span><span class="p">(</span><span class="n">resid</span><span class="p">,</span> <span class="n">sigma2</span><span class="p">,</span> <span class="n">tau2</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">"""Log marginal likelihood of one leaf with N(0, tau2) leaf prior."""</span>
+    <span class="n">n</span> <span class="o">=</span> <span class="n">resid</span><span class="o">.</span><span class="n">size</span>
+    <span class="k">if</span> <span class="n">n</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="mf">0.0</span>
+    <span class="n">s1</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">resid</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span>
+    <span class="n">s2</span> <span class="o">=</span> <span class="nb">float</span><span class="p">((</span><span class="n">resid</span> <span class="o">*</span> <span class="n">resid</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">())</span>
+</code></pre>
+<pre class="highlight"><code>    <span class="n">quad</span> <span class="o">=</span> <span class="n">s2</span> <span class="o">/</span> <span class="n">sigma2</span> <span class="o">-</span> <span class="n">tau2</span> <span class="o">*</span> <span class="n">s1</span> <span class="o">*</span> <span class="n">s1</span> <span class="o">/</span> <span class="p">(</span><span class="n">sigma2</span> <span class="o">*</span> <span class="p">(</span><span class="n">sigma2</span> <span class="o">+</span> <span class="n">n</span> <span class="o">*</span> <span class="n">tau2</span><span class="p">))</span>
+    <span class="k">return</span> <span class="o">-</span><span class="mf">0.5</span> <span class="o">*</span> <span class="p">(</span><span class="n">n</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="mf">2.0</span> <span class="o">*</span> <span class="n">math</span><span class="o">.</span><span class="n">pi</span> <span class="o">*</span> <span class="n">sigma2</span><span class="p">)</span>
+                   <span class="o">+</span> <span class="n">math</span><span class="o">.</span><span class="n">log1p</span><span class="p">(</span><span class="n">n</span> <span class="o">*</span> <span class="n">tau2</span> <span class="o">/</span> <span class="n">sigma2</span><span class="p">)</span> <span class="o">+</span> <span class="n">quad</span><span class="p">)</span>
+</code></pre>
+<p>The acceptance ratio is (3): marginal likelihood difference, tree-prior
+difference, plus the reverse-proposal correction — the term a naive
+implementation gets wrong by omitting, which biases the chain toward
+whatever move the proposer favours.</p>
+<pre class="highlight"><code>        <span class="n">log_alpha</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_log_marginal</span><span class="p">(</span><span class="n">proposal</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">resid</span><span class="p">,</span> <span class="n">sigma2</span><span class="p">)</span>
+                     <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">_log_marginal</span><span class="p">(</span><span class="n">tree</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">resid</span><span class="p">,</span> <span class="n">sigma2</span><span class="p">)</span>
+                     <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">_log_prior</span><span class="p">(</span><span class="n">proposal</span><span class="p">)</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">_log_prior</span><span class="p">(</span><span class="n">tree</span><span class="p">)</span>
+                     <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">_log_reverse_q</span><span class="p">(</span><span class="n">info</span><span class="p">,</span> <span class="n">proposal</span><span class="p">,</span> <span class="n">X</span><span class="p">,</span> <span class="n">p_move_old</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">math</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">random</span><span class="p">())</span> <span class="o">&lt;</span> <span class="n">log_alpha</span><span class="p">:</span>
+            <span class="k">return</span> <span class="n">proposal</span>
+</code></pre>
+<p>Proposals are applied to a deepcopy; <code>_counterpart</code> replays the
+left/right path to the target node in the copy, since deepcopy breaks
+object identity — the one piece of bookkeeping that must be exactly right
+or grows land on the wrong leaf.</p>
+<pre class="highlight"><code>        <span class="n">path</span> <span class="o">=</span> <span class="n">search</span><span class="p">(</span><span class="n">original</span><span class="p">,</span> <span class="p">[])</span>
+        <span class="k">if</span> <span class="n">path</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"proposal bookkeeping failed to locate node"</span><span class="p">)</span>
+        <span class="n">node</span> <span class="o">=</span> <span class="n">proposal</span>
+        <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="n">path</span><span class="p">:</span>
+            <span class="n">node</span> <span class="o">=</span> <span class="n">node</span><span class="p">[</span><span class="n">step</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">node</span>
+</code></pre>
+<p>LBART's latent draw is the exact truncated-logistic inverse CDF on the
+unit interval below/above zero; probit's is rejection sampling from the
+truncated normal (60 rounds, then a <span class="math inline">\(\pm 10^{-3}\)</span> clamp so a pathological
+draw can never flip a label):</p>
+<pre class="highlight"><code>    <span class="k">def</span><span class="w"> </span><span class="nf">_draw_latent_logit</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">f</span><span class="p">,</span> <span class="n">y_code</span><span class="p">,</span> <span class="n">rng</span><span class="p">):</span>
+        <span class="n">p_below_zero</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">/</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="o">-</span><span class="mi">35</span><span class="p">,</span> <span class="mi">35</span><span class="p">)))</span>
+        <span class="n">u</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">random</span><span class="p">(</span><span class="n">f</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+        <span class="n">lower</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">y_code</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span> <span class="n">p_below_zero</span><span class="p">,</span> <span class="mf">0.0</span><span class="p">)</span>
+        <span class="n">upper</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">y_code</span> <span class="o">==</span> <span class="mi">1</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="n">p_below_zero</span><span class="p">)</span>
+        <span class="n">uu</span> <span class="o">=</span> <span class="n">lower</span> <span class="o">+</span> <span class="n">u</span> <span class="o">*</span> <span class="p">(</span><span class="n">upper</span> <span class="o">-</span> <span class="n">lower</span><span class="p">)</span>
+        <span class="n">uu</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">uu</span><span class="p">,</span> <span class="mf">1e-12</span><span class="p">,</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="mf">1e-12</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">f</span> <span class="o">+</span> <span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">uu</span> <span class="o">/</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">uu</span><span class="p">))</span>
+</code></pre>
+<h2 id="complexity">Complexity <a class="header-anchor" href="#complexity">#</a></h2>
+<p>Let <span class="math inline">\(m\)</span> trees, $S = $ burn-in + keep sweeps, <span class="math inline">\(n\)</span> rows, <span class="math inline">\(d\)</span> features. Each
+sweep updates every tree against its partial residual: a Metropolis step
+costs <span class="math inline">\(O(n)\)</span> to recompute leaf masks and marginal statistics (plus <span class="math inline">\(O(n)\)</span>
+per <code>_valid_thresholds</code> scan), so a fit is <span class="math inline">\(O(S \, m \, n)\)</span> with a largish
+constant, and <code>xbart</code>'s greedy rebuild is <span class="math inline">\(O(S \, m \, (\text{leaves} \cdot d \cdot n))\)</span>.
+The demo's 150-sweep, 20-tree fits take seconds; the default <span class="math inline">\(m = 50\)</span>,
+300-sweep production setting is minutes — MCMC teaches, it does not hurry.
+Memory is <span class="math inline">\(O(\text{keep} \cdot m \cdot \text{nodes})\)</span> for stored snapshots,
+the binding constraint: prediction averages over every kept snapshot.</p>
+<h2 id="failure-modes">Failure modes <a class="header-anchor" href="#failure-modes">#</a></h2>
+<ol>
+<li><strong>Short chains under-mix, and look fine doing it.</strong> Test <span class="math inline">\(R^2\)</span> 0.831 at
+demo scale is not converged; doubling the chain moves the third digit
+and the interval widths move a lot more. Diagnostic: re-running with a
+different seed shifts predictions by more than the reported posterior sd.
+Treat demo fits as plumbing checks; run long chains (and check them)
+for inference.</li>
+<li><strong><code>xbart</code> greedy grows are accepted by construction.</strong> XBART-lite takes
+every positive-gain grow, so it overfits structure relative to the MH
+sampler — visible in the demo as the <em>best</em> RMSE (0.312): that is the
+greediness, not superior posterior accuracy. Diagnostic: <code>xbart</code>
+beating <code>bart</code> on train fit while its spread across seeds collapses.</li>
+<li><strong><code>sparse_bart</code> inclusion probabilities are not variable-importance
+guarantees.</strong> With only 20 trees and short chains, noise features 3–4
+drew 0.235 / 0.112 in the demo — overlapping the signal range. Diagnostic:
+inclusion probs near <span class="math inline">\(1/d\)</span> for everything. The Dirichlet update needs
+many sweeps of split counts to concentrate; read it as a soft ranking.</li>
+<li><strong>The <span class="math inline">\(\sigma\)</span> prior is calibrated to a pilot ridge.</strong> If the truth is
+far from linear, <code>sigma_hat2</code> starts too large and the early chain
+explores with inflated noise. Diagnostic: <span class="math inline">\(\hat{\sigma}\)</span> drifting down
+steadily through burn-in. Lengthen burn-in or set <code>sigma_df</code> smaller.</li>
+<li><strong>Binary latent draws can stall at extreme <span class="math inline">\(f\)</span>.</strong> Rejection sampling for
+probit latents at <span class="math inline">\(|f| \gg 0\)</span> needs many rounds (capped at 60, then
+clamped); a systematically extreme <span class="math inline">\(f\)</span> means the trees have overshot.
+Diagnostic: many clamped latents, saturating probabilities late in the
+chain. The leaf prior <span class="math inline">\(\sigma_\mu\)</span> is the brake — do not raise it
+casually.</li>
+</ol>
+<h2 id="applications">Applications <a class="header-anchor" href="#applications">#</a></h2>
+<p>BART is the right tool when uncertainty quantification matters (credible
+intervals, posterior inclusion probabilities), when the response surface is
+additive-ish in small trees, and at moderate <span class="math inline">\(n\)</span> where minutes of MCMC are
+acceptable. It is a trap at demo-scale chains presented as converged
+inference, on streaming/online data (no warm start across batches here), and
+when <code>xbart</code>'s greedy fit is mistaken for a posterior sample.</p>
+<h2 id="references">References <a class="header-anchor" href="#references">#</a></h2>
+<ul>
+<li>Chipman, H. A., George, E. I. and McCulloch, R. E. (2010), <em>Bayesian
+Additive Regression Trees</em>. Journal of the Royal Statistical Society B
+72(4), 439–455. The tree prior (1) and backfitting sampler.</li>
+<li>Albert, J. H. and Chib, S. (1993), <em>Bayesian Analysis of Binary
+Regression</em>. The truncated-normal latent scheme behind <code>pbart</code>.</li>
+<li>He, Hahn and Carvalho (2019), XBART. Proceedings of the 22nd
+International Conference on Artificial Intelligence and Statistics
+(AISTATS), PMLR 89. Grow-from-root structure proposals.</li>
+<li>Hahn, P. R., Murray, J. S. and Carvalho, C. M. (2020), <em>Bayesian
+Regression Tree Models for Causal Inference: Regularisation, Confounding,
+and Heterogeneous Effects</em>. Bayesian Analysis 15(3), 965–1056. Sparsity
+priors behind <code>sparse_bart</code>.</li>
+</ul>
+</div><nav class="pager" aria-label="Pagination"><a class="prev" href="stacking.html"><small>Previous</small><span>Stacking &amp; blending</span></a><a class="next" href="oblique_trees.html"><small>Next</small><span>Oblique trees</span></a></nav></div><aside class="layout__rail" aria-label="Section"><div class="rail-inner"><p class="rail-title">04 · Trees &amp; ensembles</p><ul class="rail-list"><li><a href="cart.html"><span>CART</span></a></li><li><a href="random_forest.html"><span>Random forest</span></a></li><li><a href="gradient_boosting.html"><span>Gradient boosting</span></a></li><li><a href="xgboost.html"><span>XGBoost</span></a></li><li><a href="lightgbm.html"><span>LightGBM</span></a></li><li><a href="adaboost.html"><span>AdaBoost</span></a></li><li><a href="c45.html"><span>C4.5</span></a></li><li><a href="extra_trees.html"><span>Extremely randomised trees</span></a></li><li><a href="catboost.html"><span>CatBoost</span></a></li><li><a href="stacking.html"><span>Stacking &amp; blending</span></a></li><li><a href="bart.html" aria-current="page"><span>BART</span></a></li><li><a href="oblique_trees.html"><span>Oblique trees</span></a></li><li><a href="rule_lists.html"><span>Rule lists</span></a></li><li><a href="tsetlin_machine.html"><span>Tsetlin machine</span></a></li></ul><div class="rail-sub"><p class="rail-title">Chapters</p><ul class="rail-list"><li><a href="../03-kernels-and-instance/index.html"><span class="jump">← 03 · Kernels &amp; instance-based</span></a></li><li><a href="../05-probabilistic/index.html"><span class="jump">05 · Probabilistic models&nbsp;→</span></a></li></ul></div><div class="rail-sub rail-toc"><p class="rail-title">On this page</p><ul class="rail-list"><li class="lvl2"><a href="#intuition">Intuition</a></li><li class="lvl2"><a href="#variants">Variants</a></li><li class="lvl2"><a href="#derivation">Derivation</a></li><li class="lvl2"><a href="#code-walkthrough">Code walkthrough</a></li><li class="lvl2"><a href="#complexity">Complexity</a></li><li class="lvl2"><a href="#failure-modes">Failure modes</a></li><li class="lvl2"><a href="#applications">Applications</a></li><li class="lvl2"><a href="#references">References</a></li></ul></div></div></aside></div>
+</main>
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <span>MLAtoms · MIT · built from Markdown</span>
+    <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/04-trees-and-ensembles/bart.md">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../index.html">Home</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js?v=c30b083d" defer></script>
+</body>
+</html>

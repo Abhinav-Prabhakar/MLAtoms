@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TabNet · MLAtoms</title>
+<meta name="description" content="Sequential attention with sparse feature masks. Three sparsemax decision steps reach AUC 0.824, edging the linear logistic baseline (0.810), on data with…">
+<meta name="author" content="Abhinav Prabhakar">
+<meta name="generator" content="tools/site.py">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0e10" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://abhinav-prabhakar.github.io/MLAtoms/19-tabular/tabnet.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="sitemap" href="../sitemap.xml" type="application/xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MLAtoms">
+<meta property="og:title" content="TabNet">
+<meta property="og:description" content="Sequential attention with sparse feature masks. Three sparsemax decision steps reach AUC 0.824, edging the linear logistic baseline (0.810), on data with…">
+<meta property="og:url" content="https://abhinav-prabhakar.github.io/MLAtoms/19-tabular/tabnet.html">
+<meta property="og:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MLAtoms — the periodic table of machine learning">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="TabNet">
+<meta name="twitter:description" content="Sequential attention with sparse feature masks. Three sparsemax decision steps reach AUC 0.824, edging the linear logistic baseline (0.810), on data with…">
+<meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta name="twitter:image:alt" content="The MLAtoms wordmark and tagline">
+<script type="application/ld+json">{"@type": "TechArticle", "headline": "TabNet", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/19-tabular/tabnet.html", "description": "Sequential attention with sparse feature masks. Three sparsemax decision steps reach AUC 0.824, edging the linear logistic baseline (0.810), on data with\u2026", "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
+<link rel="stylesheet" href="../assets/style.css?v=c30b083d">
+<script>
+  try {
+    var t = localStorage.getItem("mlatoms-theme");
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+<script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]],displayMath:[["\\[","\\]"]] ,tags:"none",processEscapes:true},options:{skipHtmlTags:["script","noscript","style","textarea","pre","code"]},svg:{fontCache:"global"}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+</head>
+<body data-root="../">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="../index.html">
+      <img src="../assets/favicon.svg" alt="" width="22" height="22">
+      <span>MLAtoms</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html#contents" aria-current="page">Chapters</a><a href="../docs/index.html">Docs</a><a href="https://github.com/Abhinav-Prabhakar/MLAtoms">GitHub</a></nav>
+    <button class="icon-btn" type="button" data-search-open aria-label="Search">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg></span>
+      <span class="icon-btn__label">Search</span>
+      <kbd class="search-key">/</kbd>
+    </button>
+    <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg></span>
+    </button>
+  </div>
+</header>
+<dialog class="search" aria-label="Search MLAtoms">
+  <form class="search__form" method="dialog" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>
+    <input type="search" name="q" placeholder="Search atoms, variants, chapters…" autocomplete="off" spellcheck="false" aria-label="Search query">
+    <kbd class="search-key">esc</kbd>
+  </form>
+  <ul class="search__results"></ul>
+  <p class="search__status search__hint">Type to search atoms, variants, chapters and docs.</p>
+</dialog>
+<main id="main" class="shell">
+<div class="layout"><div><div class="prose"><p class="page-meta"><a href="index.html">19 · Tabular frontier</a><span class="page-meta__sep">/</span><span class="pill pill--t3">tier 3</span><span class="page-meta__sep">/</span><span>4 variants</span><span class="page-meta__sep">/</span><a href="tabnet.py.html">source</a></p><h1>TabNet — sequential attention with sparse feature masks</h1>
+<p>Three sparsemax decision steps reach AUC 0.824, edging the linear
+logistic baseline (0.810), on data with signal in <span class="math inline">\(x_0,x_1,x_3,x_5\)</span>;
+mask sparsity is 0.770, so each row's decision uses roughly one
+feature per step. The single-step <code>attentive_transformer</code> ablation
+falls to 0.633 — sequential reuse of features is the mechanism, not
+decoration. <code>sparse_mask</code> (20<span class="math inline">\(\times\)</span> entropy penalty) is sparser
+(0.833) at a small AUC cost (0.811), and <code>pretraining</code> matches
+supervised-only training (0.814) after masked-reconstruction error
+falls from 2.110 to 1.000.</p>
+<h2 id="intuition">Intuition <a class="header-anchor" href="#intuition">#</a></h2>
+<p>TabNet processes a row in sequential decision steps. Each step
+computes an attention mask over features — sparsemax-normalised, so
+rows sum to one and most entries are exactly zero — feeds only the
+masked features into a small feature transformer, and emits a scalar
+decision contribution plus the attention state for the next step. A
+decaying prior discourages re-selecting the same feature step after
+step. The masks are the interpretability story: per row, per step,
+which features were used.</p>
+<h2 id="variants">Variants <a class="header-anchor" href="#variants">#</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Variant</th>
+<th style="text-align:center">Steps</th>
+<th style="text-align:center">Sparsity weight</th>
+<th style="text-align:left">Extra</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>tabnet</code></td>
+<td style="text-align:center">3</td>
+<td style="text-align:center">1<span class="math inline">\(\times\)</span></td>
+<td style="text-align:left">—</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>attentive_transformer</code></td>
+<td style="text-align:center">1</td>
+<td style="text-align:center">1<span class="math inline">\(\times\)</span></td>
+<td style="text-align:left">isolates one attentive step</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>sparse_mask</code></td>
+<td style="text-align:center">3</td>
+<td style="text-align:center">20<span class="math inline">\(\times\)</span></td>
+<td style="text-align:left">stronger mask-entropy penalty</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>pretraining</code></td>
+<td style="text-align:center">3</td>
+<td style="text-align:center">1<span class="math inline">\(\times\)</span></td>
+<td style="text-align:left">masked-reconstruction pretraining of step 0</td>
+</tr>
+</tbody>
+</table>
+<h2 id="derivation">Derivation <a class="header-anchor" href="#derivation">#</a></h2>
+<h3 id="masked-decision-step">Masked decision step <a class="header-anchor" href="#masked-decision-step">#</a></h3>
+<p>Step <span class="math inline">\(s\)</span> maps attention state <span class="math inline">\(a_s\)</span> to logits, multiplies by the
+feature prior <span class="math inline">\(P_s\)</span>, and normalises:</p>
+<div class="math block">
+\[M_s=\mathrm{sparsemax}\!\left(P_s\odot(W_a^{(s)}a_s+b_a^{(s)})\right),
+\qquad \tilde{x}=x\odot M_s,
+\qquad (1)\]
+</div>
+<p>then a one-hidden-layer transformer gives contribution and next
+state:</p>
+<div class="math block">
+\[c_s=v_s^{\top}\mathrm{relu}(W_1^{(s)}\tilde{x}+b_1^{(s)}),\qquad
+a_{s+1}=U^{(s)}\mathrm{relu}(W_1^{(s)}\tilde{x}+b_1^{(s)}).
+\qquad (2)\]
+</div>
+<h3 id="prior-decay-and-sparsity-penalty">Prior decay and sparsity penalty <a class="header-anchor" href="#prior-decay-and-sparsity-penalty">#</a></h3>
+<p>After each step the prior is damped where the mask was large,</p>
+<div class="math block">
+\[P_{s+1}=P_s\odot(\gamma-M_s),\qquad \gamma=\texttt{reuse}=1.3>1,
+\qquad (3)\]
+</div>
+<p>and training adds a mask-entropy penalty
+<span class="math inline">\(\lambda\sum_{s,j}[-M_{s,j}\log(M_{s,j}+\epsilon)]\)</span> (all steps
+averaged; <span class="math inline">\(\lambda\)</span> multiplied by 20 for <code>sparse_mask</code>). The logit
+is the sum of contributions, <span class="math inline">\(\hat{z}=\sum_s c_s+b\)</span>, trained with
+binary cross-entropy. The prior <span class="math inline">\(P_s\)</span> is treated as a constant in
+the backward pass (stop-gradient), so gradients flow through the
+mask logits but not through (3)'s recursion.</p>
+<h3 id="pretraining">Pretraining <a class="header-anchor" href="#pretraining">#</a></h3>
+<p>The <code>pretraining</code> variant first drops 30% of entries at random and
+trains step 0's encoder plus a throwaway decoder to reconstruct the
+dropped standardised features (dropped-entry MSE only); the decoder
+is discarded and the encoder fine-tuned supervised.</p>
+<h2 id="code-walkthrough">Code walkthrough <a class="header-anchor" href="#code-walkthrough">#</a></h2>
+<h3 id="mask-prior-decay-contribution">Mask, prior decay, contribution <a class="header-anchor" href="#mask-prior-decay-contribution">#</a></h3>
+<pre class="highlight"><code>            <span class="n">mask</span> <span class="o">=</span> <span class="n">_sparsemax</span><span class="p">(</span><span class="n">logits</span> <span class="o">*</span> <span class="n">prior</span><span class="p">)</span>
+            <span class="n">xm</span> <span class="o">=</span> <span class="n">xs</span> <span class="o">*</span> <span class="n">mask</span>
+</code></pre>
+<pre class="highlight"><code>            <span class="n">prior</span> <span class="o">=</span> <span class="n">prior</span> <span class="o">*</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">reuse</span> <span class="o">-</span> <span class="n">mask</span><span class="p">)</span>
+</code></pre>
+<p>Equations (1) and (3) three lines apart in the forward loop: mask
+first, decay after the step's contribution is computed.</p>
+<h3 id="mask-entropy-gradient">Mask-entropy gradient <a class="header-anchor" href="#mask-entropy-gradient">#</a></h3>
+<pre class="highlight"><code>            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">eff_sparsity</span> <span class="o">&gt;</span> <span class="mf">0.0</span><span class="p">:</span>
+                <span class="n">d_mask</span> <span class="o">=</span> <span class="n">d_mask</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">eff_sparsity</span> <span class="o">*</span> <span class="p">(</span>
+                    <span class="o">-</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">mask</span> <span class="o">+</span> <span class="mf">1e-9</span><span class="p">)</span> <span class="o">+</span> <span class="mf">1.0</span><span class="p">))</span> <span class="o">/</span> <span class="p">(</span><span class="n">xs</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">*</span> <span class="n">steps</span><span class="p">)</span>
+</code></pre>
+<p>Derivative of the entropy term in (3)'s penalty, added to the mask
+gradient before the sparsemax Jacobian is applied.</p>
+<h3 id="masked-reconstruction-pretraining">Masked-reconstruction pretraining <a class="header-anchor" href="#masked-reconstruction-pretraining">#</a></h3>
+<pre class="highlight"><code>            <span class="n">keep</span> <span class="o">=</span> <span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">random</span><span class="p">(</span><span class="n">xs</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span> <span class="o">&lt;</span> <span class="mf">0.7</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>
+            <span class="n">dropped</span> <span class="o">=</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="n">keep</span>
+            <span class="n">xm</span> <span class="o">=</span> <span class="n">xs</span> <span class="o">*</span> <span class="n">keep</span>
+</code></pre>
+<p>The 30% dropout behind pretraining; loss is counted on dropped
+entries only.</p>
+<h2 id="complexity">Complexity <a class="header-anchor" href="#complexity">#</a></h2>
+<p>With <span class="math inline">\(S\)</span> steps, <span class="math inline">\(d\)</span> features, hidden width <span class="math inline">\(h\)</span>, <span class="math inline">\(n\)</span> rows: parameters
+are <span class="math inline">\(O(S(d^2+dh))\)</span> (1,135 here), forward <span class="math inline">\(O(nS(d^2+dh))\)</span> dominated by
+the <span class="math inline">\(d\times d\)</span> attention maps. Full-batch training of all four
+variants takes about a second at demo scale. Pretraining adds
+<span class="math inline">\(O(\texttt{pretrain\_epochs}\cdot ndh)\)</span>.</p>
+<h2 id="failure-modes">Failure modes <a class="header-anchor" href="#failure-modes">#</a></h2>
+<ol>
+<li><strong>One step is not enough.</strong> <code>attentive_transformer</code> reaches only
+0.633 because a single sparsemax mask can spotlight too few
+features and nothing revisits the rest. Sequential steps with
+prior decay are load-bearing, not cosmetic.</li>
+<li><strong>Stop-gradient prior is a real simplification.</strong> Treating <span class="math inline">\(P_s\)</span>
+as constant in backprop (equation (3) discussion) discards
+gradient signal through the reuse mechanism; the published model
+differentiates through its prior scale. Masks therefore adapt
+less precisely than the paper's.</li>
+<li><strong>Toy-scale simplifications.</strong> Numeric features only (no BN
+feature transformers, no deep step MLPs, no categorical
+embeddings), binary cross-entropy only, full-batch Adam, one
+hidden layer per step. Production TabNet is substantially
+deeper per step.</li>
+<li><strong>Sparsity trades accuracy for legibility.</strong> 20<span class="math inline">\(\times\)</span> entropy
+weight buys 0.833 sparsity from 0.770 and costs 0.013 AUC here;
+push further and masks collapse onto single features regardless
+of signal.</li>
+<li><strong>Pretraining gains are not automatic.</strong> Reconstruction fell
+from 2.110 to 1.000 yet supervised AUC (0.814) merely matches
+<code>tabnet</code> (0.824 within noise). Masked pretraining helps when
+labels are scarce relative to rows, not demonstrated here.</li>
+</ol>
+<h2 id="applications">Applications <a class="header-anchor" href="#applications">#</a></h2>
+<p>TabNet suits interpretability-first tabular classification: the
+per-row masks double as local explanations, and sequential feature
+selection matches problems where a few features should dominate each
+sub-decision. It is less attractive where raw accuracy on large
+tables is the goal (boosted trees and ensembled MLPs usually win)
+or where dense feature use is genuinely required.</p>
+<h2 id="references">References <a class="header-anchor" href="#references">#</a></h2>
+<ul>
+<li>Arik, S. and Pfister, T. (2021), <em>TabNet: attentive interpretable
+tabular learning</em>. AAAI. Sequential attentive transformers,
+sparsemax masks and the prior in (1)–(3).</li>
+<li>Martins, A. and Astudillo, R. (2016), <em>From softmax to sparsemax:
+a sparse model of attention and multi-label classification</em>.
+ICML. The mask normalisation in (1).</li>
+<li>Popov, S., Morozov, S. and Babenko, A. (2019), <em>Neural oblivious
+decision ensembles for deep learning on tabular data</em>. ICLR.
+The differentiable-tree alternative in the same chapter.</li>
+</ul>
+</div><nav class="pager" aria-label="Pagination"><a class="prev" href="xrfm.html"><small>Previous</small><span>xRFM</span></a><a class="next" href="saint.html"><small>Next</small><span>SAINT</span></a></nav></div><aside class="layout__rail" aria-label="Section"><div class="rail-inner"><p class="rail-title">19 · Tabular frontier</p><ul class="rail-list"><li><a href="feature_engineering.html"><span>Feature engineering</span></a></li><li><a href="ebm.html"><span>Explainable boosting machine</span></a></li><li><a href="ft_transformer.html"><span>FT-Transformer</span></a></li><li><a href="tabpfn.html"><span>TabPFN</span></a></li><li><a href="node.html"><span>NODE</span></a></li><li><a href="tabm.html"><span>TabM</span></a></li><li><a href="xrfm.html"><span>xRFM</span></a></li><li><a href="tabnet.html" aria-current="page"><span>TabNet</span></a></li><li><a href="saint.html"><span>SAINT</span></a></li></ul><div class="rail-sub"><p class="rail-title">Chapters</p><ul class="rail-list"><li><a href="../18-reinforcement-learning/index.html"><span class="jump">← 18 · Reinforcement learning</span></a></li><li><a href="../20-evaluation/index.html"><span class="jump">20 · Evaluation &amp; uncertainty&nbsp;→</span></a></li></ul></div><div class="rail-sub rail-toc"><p class="rail-title">On this page</p><ul class="rail-list"><li class="lvl2"><a href="#intuition">Intuition</a></li><li class="lvl2"><a href="#variants">Variants</a></li><li class="lvl2"><a href="#derivation">Derivation</a></li><li class="lvl3"><a href="#masked-decision-step">Masked decision step</a></li><li class="lvl3"><a href="#prior-decay-and-sparsity-penalty">Prior decay and sparsity penalty</a></li><li class="lvl3"><a href="#pretraining">Pretraining</a></li><li class="lvl2"><a href="#code-walkthrough">Code walkthrough</a></li><li class="lvl3"><a href="#mask-prior-decay-contribution">Mask, prior decay, contribution</a></li><li class="lvl3"><a href="#mask-entropy-gradient">Mask-entropy gradient</a></li><li class="lvl3"><a href="#masked-reconstruction-pretraining">Masked-reconstruction pretraining</a></li><li class="lvl2"><a href="#complexity">Complexity</a></li><li class="lvl2"><a href="#failure-modes">Failure modes</a></li><li class="lvl2"><a href="#applications">Applications</a></li><li class="lvl2"><a href="#references">References</a></li></ul></div></div></aside></div>
+</main>
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <span>MLAtoms · MIT · built from Markdown</span>
+    <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/19-tabular/tabnet.md">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../index.html">Home</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js?v=c30b083d" defer></script>
+</body>
+</html>
