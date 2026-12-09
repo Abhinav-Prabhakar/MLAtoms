@@ -1,0 +1,816 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PPO · MLAtoms</title>
+<meta name="description" content="Clipped surrogate objective and the trust-region intuition. PPO answers a practical question: how far should one policy update move? A policy-gradient step…">
+<meta name="author" content="Abhinav Prabhakar">
+<meta name="generator" content="tools/site.py">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0e10" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://abhinav-prabhakar.github.io/MLAtoms/18-reinforcement-learning/ppo.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="sitemap" href="../sitemap.xml" type="application/xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MLAtoms">
+<meta property="og:title" content="PPO">
+<meta property="og:description" content="Clipped surrogate objective and the trust-region intuition. PPO answers a practical question: how far should one policy update move? A policy-gradient step…">
+<meta property="og:url" content="https://abhinav-prabhakar.github.io/MLAtoms/18-reinforcement-learning/ppo.html">
+<meta property="og:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MLAtoms — the periodic table of machine learning">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="PPO">
+<meta name="twitter:description" content="Clipped surrogate objective and the trust-region intuition. PPO answers a practical question: how far should one policy update move? A policy-gradient step…">
+<meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta name="twitter:image:alt" content="The MLAtoms wordmark and tagline">
+<script type="application/ld+json">{"@type": "TechArticle", "headline": "PPO", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/18-reinforcement-learning/ppo.html", "description": "Clipped surrogate objective and the trust-region intuition. PPO answers a practical question: how far should one policy update move? A policy-gradient step\u2026", "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
+<link rel="stylesheet" href="../assets/style.css?v=c30b083d">
+<script>
+  try {
+    var t = localStorage.getItem("mlatoms-theme");
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+<script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]],displayMath:[["\\[","\\]"]] ,tags:"none",processEscapes:true},options:{skipHtmlTags:["script","noscript","style","textarea","pre","code"]},svg:{fontCache:"global"}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+</head>
+<body data-root="../">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="../index.html">
+      <img src="../assets/favicon.svg" alt="" width="22" height="22">
+      <span>MLAtoms</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html#contents" aria-current="page">Chapters</a><a href="../docs/index.html">Docs</a><a href="https://github.com/Abhinav-Prabhakar/MLAtoms">GitHub</a></nav>
+    <button class="icon-btn" type="button" data-search-open aria-label="Search">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg></span>
+      <span class="icon-btn__label">Search</span>
+      <kbd class="search-key">/</kbd>
+    </button>
+    <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg></span>
+    </button>
+  </div>
+</header>
+<dialog class="search" aria-label="Search MLAtoms">
+  <form class="search__form" method="dialog" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>
+    <input type="search" name="q" placeholder="Search atoms, variants, chapters…" autocomplete="off" spellcheck="false" aria-label="Search query">
+    <kbd class="search-key">esc</kbd>
+  </form>
+  <ul class="search__results"></ul>
+  <p class="search__status search__hint">Type to search atoms, variants, chapters and docs.</p>
+</dialog>
+<main id="main" class="shell">
+<div class="layout"><div><div class="prose"><p class="page-meta"><a href="index.html">18 · Reinforcement learning</a><span class="page-meta__sep">/</span><span class="pill pill--t1">tier 1</span><span class="page-meta__sep">/</span><span>5 variants</span><span class="page-meta__sep">/</span><a href="ppo.py.html">source</a></p><h1>PPO — clipped surrogates, KL control and constraints</h1>
+<p>PPO answers a practical question: how far should one policy update move? A
+policy-gradient step is only as good as the batch it was estimated from, and a
+step that is small in parameter space can be enormous in probability space.
+TRPO turns the question into a constrained optimisation and solves it with a
+Fisher-matrix step. PPO keeps the trust-region idea but replaces the constraint
+with a first-order surrogate: either clip the probability ratio or subtract a KL
+penalty. The result needs only gradients, which is why it became the default
+policy optimiser for continuous control, games and language models.</p>
+<p>This atom implements five variants on a tabular softmax actor and a tabular
+critic. <code>clip</code> uses the clipped surrogate; <code>kl_penalty</code> uses an unclipped
+surrogate with a fixed KL penalty; <code>adaptive_kl</code> adjusts the penalty towards a
+target divergence; <code>recurrent_ppo</code> adds the previous observation to the policy's
+state; <code>ppo_lagrangian</code> adds a cost critic and a multiplier for a constraint.
+Three environments separate the mechanisms: the four-state fork from the
+actor-critic atom, a two-step cue-delay task, and a one-state constrained
+bandit.</p>
+<p>On the fork, all three unconstrained variants choose the optimal action in both
+states after 200 updates. <code>clip</code> reaches <span class="math inline">\(\pi(\text{right}\mid 0)=0.996\)</span> and
+<span class="math inline">\(\pi(\text{left}\mid 1)=0.966\)</span>; its critic is within 0.0056 of the exact value
+of the learned policy, and that value is within 0.0154 of the optimum. The KL
+variants land within 0.016 of the optimum, and the peak mean divergence of any
+update is 0.0024, below the 0.01 target. On the cue-delay task, a memoryless
+policy scores 0.090 and <code>recurrent_ppo</code> scores 0.900. On the constrained bandit,
+the unconstrained policy takes the risky arm with probability 0.948 and pays
+cost 0.948; the Lagrangian policy takes it with probability 0.395 and pays
+0.395, at a reward of 0.698 instead of 0.974. Its multiplier medians at 0.521,
+close to the exact price of the constraint, 0.5.</p>
+<h2 id="intuition">Intuition <a class="header-anchor" href="#intuition">#</a></h2>
+<h3 id="the-ratio-measures-the-step">The ratio measures the step <a class="header-anchor" href="#the-ratio-measures-the-step">#</a></h3>
+<p>The batch was collected under an old policy <span class="math inline">\(\pi_{\mathrm{old}}\)</span>. The new policy
+assigns a different probability to every action, and the ratio</p>
+<div class="math block">
+\[r_t(\theta)
+=\frac{\pi_\theta(a_t\mid s_t)}{\pi_{\mathrm{old}}(a_t\mid s_t)}
+\qquad (1)\]
+</div>
+<p>records how much the probability of the action that was actually taken has
+changed. At <span class="math inline">\(\theta=\theta_{\mathrm{old}}\)</span> the ratio is one. The surrogate
+objective multiplies the ratio by the advantage and averages over the batch. Its
+gradient at the old parameters is the ordinary policy gradient, because the
+derivative of the ratio brings down the score of the new policy, which equals
+the old score at that point. The ratio is therefore a local model: it is a
+first-order approximation of the new objective, and it is only trustworthy near
+one.</p>
+<p>Without a limit, the model can be exploited. If an action had a positive
+advantage, the surrogate grows without bound as its probability grows, even
+though the true objective is bounded by the largest possible return. The extra
+growth is an artefact of extrapolating a local model. A trust region says: trust
+the model inside a small interval around the old policy, and ignore it outside.</p>
+<h3 id="clipping-removes-the-incentive-to-extrapolate">Clipping removes the incentive to extrapolate <a class="header-anchor" href="#clipping-removes-the-incentive-to-extrapolate">#</a></h3>
+<p>The clipped objective takes the minimum of the unclipped surrogate and a version
+whose ratio is clamped to <span class="math inline">\([1-\epsilon,1+\epsilon]\)</span>. For a positive advantage,
+the objective is flat once the ratio exceeds <span class="math inline">\(1+\epsilon\)</span>, so moving further
+earns nothing and the gradient is zero. For a negative advantage, the objective
+is flat once the ratio falls below <span class="math inline">\(1-\epsilon\)</span>, for the same reason. Inside the
+interval the gradient is the ordinary advantage-weighted score.</p>
+<p>The asymmetry matters. The clip never blocks a move back towards the old policy:
+a bad action whose probability has already fallen below <span class="math inline">\(1-\epsilon\)</span> can still
+recover, and the gradient returns as soon as it does. What the clip removes is
+the reward for pushing further in the direction the update was already going.
+That is the direction in which the local model is least trustworthy.</p>
+<p>The clip is not a hard constraint. It is applied per sample, and a batch of
+clipped samples can still move the policy a long way, especially after several
+epochs on the same data. The usual safeguard is to measure the mean KL after
+each epoch and stop early. This atom does not early-stop; the demo's peak
+divergence is small enough that the omission does not matter, and the failure
+modes discuss what happens when it does.</p>
+<h3 id="kl-penalties-are-a-soft-trust-region">KL penalties are a soft trust region <a class="header-anchor" href="#kl-penalties-are-a-soft-trust-region">#</a></h3>
+<p>Instead of clipping, subtract a penalty proportional to the divergence between
+the old and new policies. The penalty is zero at the start of the update and
+grows as the policy moves. Its gradient is a restoring force towards the old
+policy, weighted by the coefficient <span class="math inline">\(\beta\)</span>. A large <span class="math inline">\(\beta\)</span> makes the update
+timid; a small one makes it unconstrained. The adaptive variant measures the
+divergence after each update and raises <span class="math inline">\(\beta\)</span> when it is above target and
+lowers it when it is below. That turns a hyperparameter into a feedback loop,
+though the loop still has a target, bounds and a measurement delay.</p>
+<p>The direction of the divergence is a choice. This atom uses
+<span class="math inline">\(\mathrm{KL}(\pi_{\mathrm{old}}\,\|\,\pi_\theta)\)</span>, which heavily penalises
+losing probability mass that the old policy had. That is the quantity that
+controls the variance of the importance weights: an action the old policy
+sampled often but the new policy almost never samples would produce an enormous
+ratio. The reverse divergence behaves differently and is not a drop-in
+replacement.</p>
+<h3 id="the-critic-and-the-memory">The critic and the memory <a class="header-anchor" href="#the-critic-and-the-memory">#</a></h3>
+<p>The advantage is estimated with generalised advantage estimation, which mixes
+one-step TD errors with a trace parameter <span class="math inline">\(\lambda\)</span>. The critic is trained on
+the same batch with the TD(<span class="math inline">\(\lambda\)</span>) return as its target. The actor's
+advantage is held fixed during the epochs, so the ratio is the only thing that
+changes within an update; the critic moves underneath it.</p>
+<p>A memoryless policy cannot solve a task in which the cue has already
+disappeared. The smallest fix is to give the policy the previous observation as
+well as the current one, which makes the state the pair
+<span class="math inline">\((s_t,s_{t-1})\)</span>. This is observation stacking, the same trick as frame stacking
+in Atari. It is a finite memory, not a learned recurrence: it cannot compress an
+arbitrary history, but it is exact for tasks whose relevant past is one step
+long, and it needs no backpropagation through time.</p>
+<h3 id="constraints-have-a-price">Constraints have a price <a class="header-anchor" href="#constraints-have-a-price">#</a></h3>
+<p>A constrained problem asks for reward subject to a cost. The Lagrangian adds the
+cost to the reward with a multiplier <span class="math inline">\(\lambda\)</span>: the agent maximises
+<span class="math inline">\(r-\lambda c\)</span>, and <span class="math inline">\(\lambda\)</span> is raised when the cost exceeds its limit and
+lowered when it is below. The multiplier is a price. At the optimum it equals
+the marginal reward that must be given up to satisfy the constraint. In the
+one-state bandit the exact price is <span class="math inline">\(0.5\)</span>: the risky arm pays one unit of cost
+for half a unit of extra reward, so a multiplier below <span class="math inline">\(0.5\)</span> makes risk
+attractive and one above <span class="math inline">\(0.5\)</span> makes it repulsive.</p>
+<h2 id="variants">Variants <a class="header-anchor" href="#variants">#</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Variant</th>
+<th style="text-align:left">Policy objective</th>
+<th style="text-align:left">Extra state</th>
+<th style="text-align:left">Demo task</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>clip</code></td>
+<td style="text-align:left"><span class="math inline">\(\min(rA,\mathrm{clip}(r)A)\)</span></td>
+<td style="text-align:left">none</td>
+<td style="text-align:left">fork</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>kl_penalty</code></td>
+<td style="text-align:left"><span class="math inline">\(rA-\beta\,\mathrm{KL}\)</span></td>
+<td style="text-align:left">fixed <span class="math inline">\(\beta\)</span></td>
+<td style="text-align:left">fork</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>adaptive_kl</code></td>
+<td style="text-align:left"><span class="math inline">\(rA-\beta\,\mathrm{KL}\)</span></td>
+<td style="text-align:left">adaptive <span class="math inline">\(\beta\)</span></td>
+<td style="text-align:left">fork</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>recurrent_ppo</code></td>
+<td style="text-align:left">clipped surrogate</td>
+<td style="text-align:left">previous observation</td>
+<td style="text-align:left">cue delay</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>ppo_lagrangian</code></td>
+<td style="text-align:left">clipped, <span class="math inline">\(A-\lambda C\)</span></td>
+<td style="text-align:left">cost critic and <span class="math inline">\(\lambda\)</span></td>
+<td style="text-align:left">bandit</td>
+</tr>
+</tbody>
+</table>
+<p>The three unconstrained variants share the actor, the critic, the GAE parameter,
+the epoch count and the episode budget. <code>clip</code> reads <code>clip</code> and ignores
+<code>beta</code>; the KL variants read <code>beta</code> and ignore <code>clip</code>. <code>adaptive_kl</code> also reads
+<code>target_kl</code>, <code>kl_factor</code>, <code>beta_min</code> and <code>beta_max</code>. <code>recurrent_ppo</code> uses the
+clipped objective and widens the policy table to <span class="math inline">\(n^2\)</span> rows. <code>ppo_lagrangian</code>
+uses the clipped objective, requires an environment with a <code>cost</code> method, and
+adds a cost critic, a multiplier and the <code>cost_limit</code> and <code>lagrangian_lr</code>
+settings.</p>
+<p>The fork results below use 200 iterations, 8 episodes per iteration, 4 epochs,
+<span class="math inline">\(\gamma=0.9\)</span>, <span class="math inline">\(\lambda=0.95\)</span> and a learning rate of 0.2. The policy column is
+<span class="math inline">\(\pi(\text{right}\mid 0)\)</span> and <span class="math inline">\(\pi(\text{left}\mid 1)\)</span>; the errors are measured
+against exact linear solves.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Variant</th>
+<th style="text-align:left">Policy</th>
+<th style="text-align:right">Critic error</th>
+<th style="text-align:right">Policy error</th>
+<th style="text-align:left">Extra</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>clip</code></td>
+<td style="text-align:left">0.996 / 0.966</td>
+<td style="text-align:right">0.0056</td>
+<td style="text-align:right">0.0154</td>
+<td style="text-align:left">peak KL 0.0024</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>kl_penalty</code></td>
+<td style="text-align:left">0.996 / 0.966</td>
+<td style="text-align:right">0.0129</td>
+<td style="text-align:right">0.0145</td>
+<td style="text-align:left"><span class="math inline">\(\beta=0.5\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>adaptive_kl</code></td>
+<td style="text-align:left">0.996 / 0.966</td>
+<td style="text-align:right">0.0055</td>
+<td style="text-align:right">0.0158</td>
+<td style="text-align:left"><span class="math inline">\(\beta=10^{-4}\)</span></td>
+</tr>
+</tbody>
+</table>
+<p>The KL variants are almost indistinguishable from the clipped one on this task.
+The updates never approach the trust region, so the penalty and the clip are
+inactive after the first few iterations; the adaptive coefficient decays to its
+floor because the measured divergence is far below the target. The direct checks
+in the demo exercise the clipping boundary and the penalty gradient, where the
+training data does not.</p>
+<p>The cue-delay task uses 120 iterations, 16 episodes, 4 epochs and a learning
+rate of 0.05. A memoryless <code>clip</code> policy scores 0.090, which is sampling noise
+around the chance level of zero: the decision observation is always zero, so the
+policy cannot tell the two cues apart. <code>recurrent_ppo</code> scores 0.900. Its decision
+rows put probability 0.954 on action 0 after cue 0 and 0.950 on action 1 after
+cue 1, so it errs on about five per cent of episodes.</p>
+<p>The bandit uses 300 iterations, 64 episodes and a learning rate of 0.02. The
+unconstrained policy takes the risky arm with probability 0.948, earns 0.974 and
+pays cost 0.948. The Lagrangian policy takes it with probability 0.395, earns
+0.698 and pays 0.395. The exact constrained optimum is <span class="math inline">\(p=0.4\)</span> with reward
+<span class="math inline">\(0.5+0.5(0.4)=0.7\)</span>, so the learned policy is close. The multiplier is reported
+as the median over the last 100 iterations, 0.521, because its instantaneous
+value is a noisy sample of the price; the exact price is 0.5.</p>
+<h2 id="derivation">Derivation <a class="header-anchor" href="#derivation">#</a></h2>
+<h3 id="the-surrogate-objective">The surrogate objective <a class="header-anchor" href="#the-surrogate-objective">#</a></h3>
+<p>Write the ratio as in (1). The policy gradient theorem gives</p>
+<div class="math block">
+\[\nabla_\theta J(\theta)
+=\mathbb{E}_{\pi_\theta}
+\left[A^{\pi_\theta}(S,A)\nabla_\theta\log\pi_\theta(A\mid S)\right],
+\qquad (2)\]
+</div>
+<p>where <span class="math inline">\(A^{\pi_\theta}=Q^{\pi_\theta}-V^{\pi_\theta}\)</span>. Multiplying and dividing
+by the old action probability turns the expectation under the new policy into
+one under the old policy:</p>
+<div class="math block">
+\[\nabla_\theta J(\theta)\big|_{\theta_{\mathrm{old}}}
+=\mathbb{E}_{\pi_{\mathrm{old}}}
+\left[r_t(\theta_{\mathrm{old}})A_t\nabla_\theta\log\pi_\theta(a_t\mid s_t)
+\big|_{\theta_{\mathrm{old}}}\right]
+=\mathbb{E}_{\pi_{\mathrm{old}}}\left[A_t\nabla_\theta\log\pi_\theta
+(a_t\mid s_t)\big|_{\theta_{\mathrm{old}}}\right].
+\qquad (3)\]
+</div>
+<p>The surrogate</p>
+<div class="math block">
+\[L(\theta)=\mathbb{E}_{\pi_{\mathrm{old}}}\left[r_t(\theta)A_t\right]
+\qquad (4)\]
+</div>
+<p>has the same gradient at <span class="math inline">\(\theta_{\mathrm{old}}\)</span>. The advantage is treated as a
+constant: it was computed with the old critic on the old batch and is not
+differentiated with respect to the new policy. That stop-gradient is what makes
+the surrogate a local model rather than the true objective.</p>
+<h3 id="the-clipped-objective">The clipped objective <a class="header-anchor" href="#the-clipped-objective">#</a></h3>
+<p>Define the clamp <span class="math inline">\(\mathrm{clip}(x,l,u)=\min(\max(x,l),u)\)</span>. The clipped surrogate
+is</p>
+<div class="math block">
+\[L^{\mathrm{clip}}(\theta)
+=\mathbb{E}\left[\min\left(r_t(\theta)A_t,\,
+\mathrm{clip}(r_t(\theta),1-\epsilon,1+\epsilon)A_t\right)\right].
+\qquad (5)\]
+</div>
+<p>For <span class="math inline">\(A_t>0\)</span> the minimum is <span class="math inline">\(A_t\min(r_t,1+\epsilon)\)</span>: the objective rises
+linearly with the ratio, then flattens. For <span class="math inline">\(A_t<0\)</span> the minimum is
+<span class="math inline">\(A_t\max(r_t,1-\epsilon)\)</span>: the objective falls as the ratio falls, then flattens
+at the lower edge. In both cases the flat region has zero gradient, so the
+update stops being rewarded for moving further away.</p>
+<h3 id="the-gradient">The gradient <a class="header-anchor" href="#the-gradient">#</a></h3>
+<p>For a tabular softmax, let <span class="math inline">\(z(s)\)</span> be the logits at state <span class="math inline">\(s\)</span> and
+<span class="math inline">\(\pi_\theta(a\mid s)=\mathrm{softmax}(z(s))_a\)</span>. The derivative of the taken
+action's probability is</p>
+<div class="math block">
+\[\frac{\partial\pi_\theta(a_t\mid s_t)}{\partial z(s_t)}
+=\pi_\theta(a_t\mid s_t)\left(e_{a_t}-\pi_\theta(\cdot\mid s_t)\right),
+\qquad (6)\]
+</div>
+<p>where <span class="math inline">\(e_{a_t}\)</span> is the one-hot vector at the taken action. Since
+<span class="math inline">\(r_t=\pi_\theta(a_t\mid s_t)/\pi_{\mathrm{old}}(a_t\mid s_t)\)</span>, the gradient of
+the unclipped surrogate is</p>
+<div class="math block">
+\[\nabla_{z(s_t)}L
+=A_t\,r_t\left(e_{a_t}-\pi_\theta(\cdot\mid s_t)\right).
+\qquad (7)\]
+</div>
+<p>Inside the trust region the clipped objective has the same gradient; outside it
+the gradient is zero. The implementation multiplies (7) by a boolean mask that
+encodes the two flat cases. The mask depends on the sign of the advantage, which
+is why the same ratio can be active for one sample and clipped for another.</p>
+<h3 id="kl-penalties">KL penalties <a class="header-anchor" href="#kl-penalties">#</a></h3>
+<p>The penalised objective is</p>
+<div class="math block">
+\[L^{\mathrm{KL}}(\theta)
+=\mathbb{E}\left[r_t(\theta)A_t\right]
+-\beta\,\mathbb{E}\left[
+\mathrm{KL}\left(\pi_{\mathrm{old}}(\cdot\mid s_t)
+\,\|\,\pi_\theta(\cdot\mid s_t)\right)\right].
+\qquad (8)\]
+</div>
+<p>At a single state, with old probabilities <span class="math inline">\(o\)</span> and new probabilities <span class="math inline">\(p\)</span>,</p>
+<div class="math block">
+\[\mathrm{KL}(o\,\|\,p)=\sum_a o_a\log\frac{o_a}{p_a},
+\qquad
+\frac{\partial}{\partial z_b}\left[-\beta\,\mathrm{KL}(o\,\|\,p)\right]
+=\beta\left(o_b-p_b\right).
+\qquad (9)\]
+</div>
+<p>The penalty therefore adds <span class="math inline">\(\beta(o-p)\)</span> to the logit gradient at every visited
+state. It pulls the new distribution back towards the old one, with a force
+proportional to the difference. The coefficient is adapted after each update:</p>
+<div class="math block">
+\[\beta\leftarrow\min(\beta_{\max},f\beta)
+\ \text{if}\ \mathrm{KL}>f\delta,
+\qquad
+\beta\leftarrow\max(\beta_{\min},\beta/f)
+\ \text{if}\ \mathrm{KL}<\delta/f,
+\qquad (10)\]
+</div>
+<p>where <span class="math inline">\(\delta\)</span> is the target, <span class="math inline">\(f\)</span> the factor, and the two bounds stop the
+coefficient running away. Between the thresholds the coefficient is unchanged. A
+target of 0.01 with <span class="math inline">\(f=1.5\)</span> means that a measured divergence above 0.015 raises
+the penalty and one below 0.0067 lowers it.</p>
+<h3 id="advantages-and-the-critic">Advantages and the critic <a class="header-anchor" href="#advantages-and-the-critic">#</a></h3>
+<p>The advantage is the generalised advantage estimate. With
+<span class="math inline">\(\delta_t=r_{t+1}+\gamma V_\phi(s_{t+1})-V_\phi(s_t)\)</span>,</p>
+<div class="math block">
+\[A_t=\sum_{k=0}^{T-t-1}(\gamma\lambda)^k\delta_{t+k}.
+\qquad (11)\]
+</div>
+<p>The sum stops at the end of the episode. Setting <span class="math inline">\(\lambda=0\)</span> gives the one-step
+TD error; setting <span class="math inline">\(\lambda=1\)</span> gives the Monte Carlo advantage minus the
+baseline. The trace is reset at every episode boundary because the implementation
+calls the estimator once per episode.</p>
+<p>The critic is a table <span class="math inline">\(w_s\)</span>. Its target is the TD(<span class="math inline">\(\lambda\)</span>) return
+<span class="math inline">\(G_t=A_t+w_{s_t}\)</span>, so the semi-gradient update, averaged over a batch of <span class="math inline">\(N\)</span>
+transitions, is</p>
+<div class="math block">
+\[w_s\leftarrow w_s+\alpha_c\,\frac{1}{N}\sum_{t:\,s_t=s}A_t,
+\qquad (12)\]
+</div>
+<p>where the sum runs over the transitions whose state is <span class="math inline">\(s\)</span>. A state that is
+visited more often receives a proportionally larger total update, because each
+of its transitions contributes the same amount. For <span class="math inline">\(\lambda=0\)</span> this is the
+ordinary TD update; for <span class="math inline">\(\lambda=1\)</span> it is the Monte Carlo update. The cost critic
+in the Lagrangian variant uses the same estimator with the cost in place of the
+reward.</p>
+<h3 id="memory-as-part-of-the-state">Memory as part of the state <a class="header-anchor" href="#memory-as-part-of-the-state">#</a></h3>
+<p>A memoryless policy sees only <span class="math inline">\(s_t\)</span>. The recurrent variant sees the pair</p>
+<div class="math block">
+\[u_t=(s_t,s_{t-1}),\qquad s_{-1}=s_0,
+\qquad (13)\]
+</div>
+<p>and the policy table is indexed by <span class="math inline">\(u_t\)</span> instead of <span class="math inline">\(s_t\)</span>. The table has <span class="math inline">\(n^2\)</span>
+rows, one for each pair of observations. The previous observation is reset to
+the first observation of the episode, so no information crosses an episode
+boundary. The critic remains a function of <span class="math inline">\(s_t\)</span> alone in every variant. That is
+exact on the fork and the bandit, where the observation is the state. On the cue
+task it aliases the two possible hidden contexts into one value, so the baseline
+at the decision step cannot distinguish a state that is about to pay well from
+one that is about to pay badly. The aliasing adds variance to the first-step
+advantage estimates without biasing the second-step credit, which is where the
+reward arrives. The simplification keeps the critic tabular and isolates the
+memory effect in the policy.</p>
+<p>This is exact when the task is a finite-memory POMDP whose sufficient statistic
+is one step of history. It is not a general recurrence: a task that needs the
+whole prefix would require a learned hidden state and backpropagation through
+time. The demo chooses the finite-memory case so that the memory mechanism is
+visible in isolation.</p>
+<h3 id="the-lagrangian">The Lagrangian <a class="header-anchor" href="#the-lagrangian">#</a></h3>
+<p>A constrained problem is</p>
+<div class="math block">
+\[\max_\theta\ \mathbb{E}_{\pi_\theta}[R]
+\quad\text{subject to}\quad
+\mathbb{E}_{\pi_\theta}[C]\le d.
+\qquad (14)\]
+</div>
+<p>The Lagrangian relaxes the constraint with a multiplier <span class="math inline">\(\lambda\ge0\)</span>:</p>
+<div class="math block">
+\[L(\theta,\lambda)
+=\mathbb{E}_{\pi_\theta}\left[R-\lambda\left(C-d\right)\right].
+\qquad (15)\]
+</div>
+<p>For fixed <span class="math inline">\(\lambda\)</span>, the policy gradient uses the advantage
+<span class="math inline">\(A_t-\lambda C_t\)</span>, where <span class="math inline">\(C_t\)</span> is the cost advantage from the cost critic. The
+multiplier is updated by projected gradient ascent on the dual:</p>
+<div class="math block">
+\[\lambda\leftarrow
+\max\left(0,\lambda+\eta\left(\mathbb{E}_{\pi_\theta}[C]-d\right)\right).
+\qquad (16)\]
+</div>
+<p>If the cost exceeds the limit, <span class="math inline">\(\lambda\)</span> rises and the risky actions become less
+attractive; if it is below, <span class="math inline">\(\lambda\)</span> falls. The projection keeps the price
+non-negative. The update is slow relative to the policy because it uses the same
+batch's cost estimate and because the two updates interact.</p>
+<p>In the bandit, the reward is <span class="math inline">\(0.5+0.5p\)</span> and the cost is <span class="math inline">\(p\)</span>, where <span class="math inline">\(p\)</span> is the
+probability of the risky arm. The Lagrangian is
+<span class="math inline">\(0.5+\lambda d+p(0.5-\lambda)\)</span>. If <span class="math inline">\(\lambda<0.5\)</span> the coefficient of <span class="math inline">\(p\)</span> is
+positive and the optimum is <span class="math inline">\(p=1\)</span>; if <span class="math inline">\(\lambda>0.5\)</span> it is negative and the
+optimum is <span class="math inline">\(p=0\)</span>; at <span class="math inline">\(\lambda=0.5\)</span> every <span class="math inline">\(p\)</span> is optimal and the constraint picks
+<span class="math inline">\(p=d=0.4\)</span>. The exact solution is therefore</p>
+<div class="math block">
+\[\lambda^\star=0.5,\qquad p^\star=0.4.
+\qquad (17)\]
+</div>
+<p>The demo's median multiplier 0.521 and policy 0.395 are close to both values.</p>
+<h3 id="exact-evaluation">Exact evaluation <a class="header-anchor" href="#exact-evaluation">#</a></h3>
+<p>The fork is small enough to evaluate a policy exactly. Restricted to the
+non-terminal states, with <span class="math inline">\(P^\pi\)</span> the transition matrix averaged over the
+policy's actions and <span class="math inline">\(r^\pi\)</span> the expected reward vector,</p>
+<div class="math block">
+\[V^\pi=\left(I-\gamma P^\pi\right)^{-1}r^\pi.
+\qquad (18)\]
+</div>
+<p>The demo uses this solve to measure the critic error against the value of the
+learned policy and the policy error against the optimal value. Neither number
+contains sampling noise.</p>
+<h2 id="code-walkthrough">Code walkthrough <a class="header-anchor" href="#code-walkthrough">#</a></h2>
+<p>The file is organised around <code>PPO</code>, with three environments, two estimators
+(<code>_gae</code> and <code>_surrogate_gradient</code>), and two schedule helpers (<code>_adapt_beta</code> and
+<code>_lagrangian_step</code>). The policy is a table of logits, the reward critic is a
+table of values, and the cost critic is a second table of values.</p>
+<h3 id="the-clipped-surrogate">The clipped surrogate <a class="header-anchor" href="#the-clipped-surrogate">#</a></h3>
+<p><code>_surrogate_gradient</code> computes the new log-probabilities, the ratio and the
+gradient for one epoch. The clip is a boolean mask whose comparison depends on
+the sign of the advantage.</p>
+<pre class="highlight"><code>    <span class="k">if</span> <span class="n">clip</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">coefficient</span> <span class="o">=</span> <span class="n">advantages</span> <span class="o">*</span> <span class="n">ratio</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">active</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span>
+            <span class="n">advantages</span> <span class="o">&gt;=</span> <span class="mf">0.0</span><span class="p">,</span>
+            <span class="n">ratio</span> <span class="o">&lt;=</span> <span class="mf">1.0</span> <span class="o">+</span> <span class="n">clip</span><span class="p">,</span>
+            <span class="n">ratio</span> <span class="o">&gt;=</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="n">clip</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">coefficient</span> <span class="o">=</span> <span class="n">advantages</span> <span class="o">*</span> <span class="n">ratio</span> <span class="o">*</span> <span class="n">active</span>
+</code></pre>
+<p>For a positive advantage the sample is active while the ratio is at most
+<span class="math inline">\(1+\epsilon\)</span>; for a negative advantage it is active while the ratio is at least
+<span class="math inline">\(1-\epsilon\)</span>. Multiplying by <code>active</code> zeroes the gradient in the flat region.
+The result is the gradient of the min form, not of the clipped ratio alone: the
+clipped ratio's own gradient would keep pushing at the boundary, which is the
+behaviour the min is designed to remove.</p>
+<p>The gradient itself is the softmax Jacobian times the coefficient. <code>np.add.at</code>
+accumulates the contributions of repeated states, and dividing by <code>count</code> turns
+the sum into the mean over the batch.</p>
+<pre class="highlight"><code>    <span class="n">np</span><span class="o">.</span><span class="n">add</span><span class="o">.</span><span class="n">at</span><span class="p">(</span>
+        <span class="n">gradient</span><span class="p">,</span>
+        <span class="n">indices</span><span class="p">,</span>
+        <span class="n">coefficient</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="n">onehot</span> <span class="o">-</span> <span class="n">probs</span><span class="p">)</span> <span class="o">/</span> <span class="n">count</span><span class="p">,</span>
+    <span class="p">)</span>
+</code></pre>
+<p><code>onehot - probs</code> is <span class="math inline">\(e_{a_t}-\pi_\theta\)</span>, and <code>coefficient</code> is
+<span class="math inline">\(A_t r_t\)</span> inside the region. The same routine computes the mean KL for the
+diagnostic and, when <code>beta</code> is positive, adds the penalty gradient.</p>
+<pre class="highlight"><code>    <span class="k">if</span> <span class="n">beta</span> <span class="o">&gt;</span> <span class="mf">0.0</span><span class="p">:</span>
+        <span class="n">np</span><span class="o">.</span><span class="n">add</span><span class="o">.</span><span class="n">at</span><span class="p">(</span><span class="n">gradient</span><span class="p">,</span> <span class="n">indices</span><span class="p">,</span> <span class="n">beta</span> <span class="o">*</span> <span class="p">(</span><span class="n">old_probs</span> <span class="o">-</span> <span class="n">probs</span><span class="p">)</span> <span class="o">/</span> <span class="n">count</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">gradient</span><span class="p">,</span> <span class="n">kl</span>
+</code></pre>
+<p>The penalty uses the full old distribution, not just the taken action's
+probability, because the KL sums over all actions. The <code>1e-12</code> inside the
+logarithm guards against a probability that underflows to zero.</p>
+<h3 id="collection-and-the-terminal-mask">Collection and the terminal mask <a class="header-anchor" href="#collection-and-the-terminal-mask">#</a></h3>
+<p><code>_collect</code> runs the episodes, stores the old probabilities and log-probabilities,
+and computes the advantages after the episode ends. The terminal mask is applied
+once, before every estimator sees the next value.</p>
+<pre class="highlight"><code>            <span class="n">values</span> <span class="o">=</span> <span class="n">w</span><span class="p">[</span><span class="n">obs_array</span><span class="p">]</span>
+            <span class="n">next_values</span> <span class="o">=</span> <span class="n">w</span><span class="p">[</span><span class="n">next_array</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="o">~</span><span class="n">done_array</span><span class="p">)</span>
+            <span class="n">adv</span> <span class="o">=</span> <span class="n">_gae</span><span class="p">(</span>
+                <span class="n">reward_array</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">next_values</span><span class="p">,</span> <span class="n">done_array</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">gamma</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">lam</span>
+            <span class="p">)</span>
+            <span class="n">ret</span> <span class="o">=</span> <span class="n">adv</span> <span class="o">+</span> <span class="n">values</span>
+</code></pre>
+<p>A terminal transition contributes its reward but not its next value: the value
+after termination is zero. A truncated episode is different. If the step cap is
+reached without <code>done</code>, the mask is one and the advantage bootstraps from the
+critic's value of the last next state. The distinction is the same one that
+matters in the actor-critic atom, and it is easy to get wrong because both cases
+end the loop.</p>
+<p>The old log-probability is stored at collection time, not recomputed during the
+epochs:</p>
+<pre class="highlight"><code>                <span class="n">ep_probs</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">probs</span><span class="p">)</span>
+                <span class="n">ep_logp</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">probs</span><span class="p">[</span><span class="n">action</span><span class="p">])))</span>
+</code></pre>
+<p>Recomputing it after an update would set the ratio to one and silently turn PPO
+into a vanilla policy gradient. The stored value is the denominator of every
+ratio in the update.</p>
+<h3 id="the-memory-index">The memory index <a class="header-anchor" href="#the-memory-index">#</a></h3>
+<p>The recurrent variant changes only the index into the policy table and the
+bookkeeping of the previous observation.</p>
+<pre class="highlight"><code>                <span class="n">index</span> <span class="o">=</span> <span class="n">observation</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">memory</span><span class="p">:</span>
+                    <span class="n">index</span> <span class="o">=</span> <span class="n">index</span> <span class="o">*</span> <span class="n">n_states</span> <span class="o">+</span> <span class="n">previous</span>
+                <span class="n">probs</span> <span class="o">=</span> <span class="n">_softmax</span><span class="p">(</span><span class="n">theta</span><span class="p">[</span><span class="n">index</span><span class="p">])</span>
+</code></pre>
+<p>The previous observation is advanced after the transition, so the next decision
+sees the observation that was current before the step.</p>
+<pre class="highlight"><code>                <span class="n">previous</span> <span class="o">=</span> <span class="n">observation</span>
+                <span class="n">observation</span> <span class="o">=</span> <span class="n">next_observation</span>
+</code></pre>
+<p>At reset, <code>previous</code> is set to the first observation, which is the convention
+used by <code>policy</code> when no previous observation is supplied. The table has
+<span class="math inline">\(n^2\)</span> rows even though only a few are reachable in a given task; the unused rows
+receive no gradient and stay at their initial logits.</p>
+<h3 id="the-critic-and-the-multiplier">The critic and the multiplier <a class="header-anchor" href="#the-critic-and-the-multiplier">#</a></h3>
+<p>The reward and cost critics are updated inside the same epoch loop, after the
+actor step. Each is a mean over the transitions of the batch.</p>
+<pre class="highlight"><code>            <span class="n">critic</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">w</span><span class="p">)</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">add</span><span class="o">.</span><span class="n">at</span><span class="p">(</span>
+                <span class="n">critic</span><span class="p">,</span>
+                <span class="n">batch</span><span class="p">[</span><span class="s2">"observations"</span><span class="p">],</span>
+                <span class="p">(</span><span class="n">batch</span><span class="p">[</span><span class="s2">"returns"</span><span class="p">]</span> <span class="o">-</span> <span class="n">w</span><span class="p">[</span><span class="n">batch</span><span class="p">[</span><span class="s2">"observations"</span><span class="p">]])</span> <span class="o">/</span> <span class="n">count</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="n">w</span> <span class="o">+=</span> <span class="bp">self</span><span class="o">.</span><span class="n">lr</span> <span class="o">*</span> <span class="n">critic</span>
+</code></pre>
+<p>The cost critic is the same block with <code>cost_returns</code> and <code>wc</code>. The multiplier
+is updated once per iteration, after the epochs, from the mean episode cost of
+the batch that was just used.</p>
+<pre class="highlight"><code><span class="k">def</span><span class="w"> </span><span class="nf">_lagrangian_step</span><span class="p">(</span><span class="n">multiplier</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">cost</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">limit</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span> <span class="n">lr</span><span class="p">:</span> <span class="nb">float</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Projected gradient ascent on the cost multiplier."""</span>
+    <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">multiplier</span> <span class="o">+</span> <span class="n">lr</span> <span class="o">*</span> <span class="p">(</span><span class="n">cost</span> <span class="o">-</span> <span class="n">limit</span><span class="p">)))</span>
+</code></pre>
+<p>The cost advantage enters the actor's advantage before the epochs:</p>
+<pre class="highlight"><code>                <span class="n">cadv</span> <span class="o">=</span> <span class="n">_gae</span><span class="p">(</span>
+                    <span class="n">cost_array</span><span class="p">,</span> <span class="n">cost_values</span><span class="p">,</span> <span class="n">cost_next</span><span class="p">,</span> <span class="n">done_array</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">gamma</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">lam</span>
+                <span class="p">)</span>
+                <span class="n">cret</span> <span class="o">=</span> <span class="n">cadv</span> <span class="o">+</span> <span class="n">cost_values</span>
+                <span class="n">actor_adv</span> <span class="o">=</span> <span class="n">adv</span> <span class="o">-</span> <span class="n">multiplier</span> <span class="o">*</span> <span class="n">cadv</span>
+</code></pre>
+<p><code>cret</code> trains the cost critic; <code>actor_adv</code> is the only place the multiplier
+enters the policy gradient. The reward return <code>ret</code> is computed before this
+subtraction, so the reward critic learns the reward, not the penalised objective.
+Mixing the two would make the critic's value depend on the current price.</p>
+<h3 id="exact-evaluation-1">Exact evaluation <a class="header-anchor" href="#exact-evaluation-1">#</a></h3>
+<p>The fork's policy value is a two-by-two linear solve. The transition matrix is
+built by averaging the environment's transitions over the policy's action
+probabilities.</p>
+<pre class="highlight"><code>    <span class="n">system</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">eye</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">states</span><span class="p">))</span> <span class="o">-</span> <span class="n">gamma</span> <span class="o">*</span> <span class="n">transitions</span>
+    <span class="k">return</span> <span class="n">np</span><span class="o">.</span><span class="n">linalg</span><span class="o">.</span><span class="n">solve</span><span class="p">(</span><span class="n">system</span><span class="p">,</span> <span class="n">rewards</span><span class="p">)</span>
+</code></pre>
+<p>The <code>if not done</code> guard in the loop that builds <code>transitions</code> is the same
+terminal mask as in the rollout: a terminal transition contributes its reward to
+<code>rewards</code> but no row to <code>transitions</code>, because the value after termination is
+zero.</p>
+<h2 id="complexity">Complexity <a class="header-anchor" href="#complexity">#</a></h2>
+<p>Let <span class="math inline">\(n\)</span> be the number of observations, <span class="math inline">\(m\)</span> the number of actions, <span class="math inline">\(E\)</span> the
+episodes per iteration, <span class="math inline">\(H\)</span> the episode cap and <span class="math inline">\(K\)</span> the number of epochs.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Operation</th>
+<th style="text-align:left">Time</th>
+<th style="text-align:left">Memory</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">One episode</td>
+<td style="text-align:left"><span class="math inline">\(O(Hm)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(H)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">Collect one batch</td>
+<td style="text-align:left"><span class="math inline">\(O(EHm)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(EHm)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">One epoch</td>
+<td style="text-align:left"><span class="math inline">\(O(EHm)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(EHm)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">One iteration</td>
+<td style="text-align:left"><span class="math inline">\(O(KEHm)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(EHm)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">Reward critic</td>
+<td style="text-align:left"><span class="math inline">\(O(n)\)</span> parameters</td>
+<td style="text-align:left"><span class="math inline">\(O(n)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">Policy table</td>
+<td style="text-align:left"><span class="math inline">\(O(nm)\)</span> parameters</td>
+<td style="text-align:left"><span class="math inline">\(O(nm)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">Recurrent policy</td>
+<td style="text-align:left"><span class="math inline">\(O(n^2m)\)</span> parameters</td>
+<td style="text-align:left"><span class="math inline">\(O(n^2m)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">Exact evaluation</td>
+<td style="text-align:left"><span class="math inline">\(O(n^3)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(n^2)\)</span></td>
+</tr>
+</tbody>
+</table>
+<p>The demo has <span class="math inline">\(n=4\)</span>, <span class="math inline">\(m=2\)</span>, <span class="math inline">\(E=8\)</span>, <span class="math inline">\(H=20\)</span> and <span class="math inline">\(K=4\)</span> on the fork, so an iteration
+touches at most 160 transitions and an epoch is a handful of vector operations.
+The fork episodes are usually one or two steps long, so the realised batch is
+much smaller than the cap. The cue-delay task uses <span class="math inline">\(n=2\)</span>, <span class="math inline">\(E=16\)</span> and <span class="math inline">\(H=2\)</span>; its
+recurrent table has 8 rows. The bandit uses <span class="math inline">\(n=1\)</span>, <span class="math inline">\(E=64\)</span> and <span class="math inline">\(H=1\)</span>; its cost
+critic has one weight.</p>
+<p>The whole demo runs in about a second. The dominant cost is the 300 bandit
+iterations with 64 episodes each, not the fork's exact solve.</p>
+<h2 id="failure-modes">Failure modes <a class="header-anchor" href="#failure-modes">#</a></h2>
+<ol>
+<li>
+<p><strong>The ratio can explode.</strong> If the old policy gave an action a probability
+near zero, <code>old_logp</code> is very negative and the ratio is enormous when the new
+policy raises it. The clip caps the objective but not the numerical value of
+the ratio. A deep policy should compute the log-ratio directly and floor the
+old log-probability; the tabular softmax here is bounded away from zero by
+its logits.</p>
+</li>
+<li>
+<p><strong>The clip does not bound the KL.</strong> It bounds the incentive per sample, not
+the aggregate divergence. Several epochs on correlated data, or a batch in
+which the clip binds on few samples, can still move the policy far. The usual
+guard is to measure the mean KL after each epoch and stop early. The demo's
+peak divergence is 0.0024 against a 0.01 target, so the guard is not needed
+here.</p>
+</li>
+<li>
+<p><strong>The KL direction matters.</strong> Using <span class="math inline">\(\mathrm{KL}(\pi_\theta\,\|\,
+\pi_{\mathrm{old}})\)</span> instead of the other direction changes which deviations
+are penalised. The reverse divergence is mode-seeking and can collapse the
+policy onto one action. The implementation uses the direction that controls
+the importance weights.</p>
+</li>
+<li>
+<p><strong>Stale old probabilities.</strong> The ratio must use the log-probabilities stored
+at collection. Recomputing them during the epochs makes every ratio one and
+removes the trust region without any error message. This is the most common
+silent bug in a PPO implementation.</p>
+</li>
+<li>
+<p><strong>The advantage scale sets the step size.</strong> The actor step is linear in the
+advantage. Rewards ten times larger produce updates ten times larger at the
+same learning rate. Normalising the advantages per batch, or tuning the rate
+to the reward scale, is necessary when the scale is not fixed.</p>
+</li>
+<li>
+<p><strong>Too many epochs.</strong> Each epoch moves the policy away from the old
+distribution that the batch was collected from. After enough epochs the
+surrogate is no longer a local model and the clip is the only thing left
+holding the policy back. Four epochs is the usual compromise; the demo uses
+four.</p>
+</li>
+<li>
+<p><strong>A fixed penalty is not tuning-free.</strong> A large <span class="math inline">\(\beta\)</span> stalls learning and a
+small one is unconstrained. The adaptive variant replaces the constant with a
+feedback loop, but the loop has a target, a measurement delay and bounds; it
+is not the same as solving the constrained problem.</p>
+</li>
+<li>
+<p><strong>The Lagrangian multiplier oscillates.</strong> The cost estimate comes from a
+finite batch, so the multiplier is noisy. A large <code>lagrangian_lr</code> makes it
+swing and the policy overshoots; a small one leaves the constraint violated
+for a long time. The demo uses 64 episodes per iteration and reports the
+median of the last 100 multipliers because the final value is a sample, not
+the price.</p>
+</li>
+<li>
+<p><strong>The constraint must match the accounting.</strong> The code sums the step costs
+and compares the episode mean to the limit. A limit per step, per token or
+per trajectory needs a different estimator and a different multiplier. Mixing
+the units makes the constraint meaningless even when the optimiser converges.</p>
+</li>
+<li>
+<p><strong>Truncation is not termination.</strong> A time-limit cut must bootstrap from the
+last state; a true terminal state must not. Treating the two the same biases
+the critic near the cap, and the bias propagates into every advantage that
+crosses the boundary.</p>
+</li>
+<li>
+<p><strong>Memory needs a reset.</strong> The previous observation must be reset at every
+episode boundary. Carrying it across episodes leaks information and makes
+the policy's state depend on the evaluation order, so the run is neither
+Markov nor reproducible in the intended sense.</p>
+</li>
+<li>
+<p><strong>One-step memory is not recurrence.</strong> The recurrent variant solves tasks
+whose relevant history is one observation long. Longer credit assignment
+needs a learned hidden state and backpropagation through time; stacking more
+frames only pushes the horizon by a fixed amount.</p>
+</li>
+</ol>
+<h2 id="applications">Applications <a class="header-anchor" href="#applications">#</a></h2>
+<p>PPO is the workhorse of preference-based language-model training. In RLHF the
+policy is a language model, the action is the next token, the reward comes from
+a reward model, and the KL penalty keeps the model close to the supervised
+checkpoint. The ratio is computed per token, the advantage is a per-token
+return, and the clip stops the update from over-fitting a single batch of
+comparisons. InstructGPT and most of its successors use this structure.</p>
+<p>In games and robotics, PPO with GAE and many parallel environments is a standard
+baseline. OpenAI Five and the hide-and-seek agents used it, and it is the default
+optimiser in many continuous-control benchmarks because it is robust to reward
+scaling and easy to distribute. The clipped objective tolerates workers whose
+data arrives slightly out of date, which matters when the environments are the
+bottleneck.</p>
+<p>The constrained variant belongs to the safe-RL toolbox. Budgeted bidding,
+energy management, navigation with a collision budget and recommender systems
+with a cost per impression all have a reward and a constraint. The Lagrangian
+formulation is the oldest and simplest way to handle them; CPO and RCPO refine
+the same idea with a trust region or a recurrent critic. The multiplier is the
+interpretable part: it is the price the system is willing to pay for one more
+unit of the constrained quantity.</p>
+<p>The recurrent variant is the cheap end of partially observed control. Frame
+stacking is enough for many games; a GRU or LSTM policy with backpropagation
+through time is the general tool. The tabular version here makes the boundary
+between the two visible: one step of history is exact for the cue task and
+useless for a task whose cue is ten steps back.</p>
+<h2 id="references">References <a class="header-anchor" href="#references">#</a></h2>
+<ul>
+<li>Williams (1992), <em>Simple Statistical Gradient-Following Algorithms for
+Connectionist Reinforcement Learning</em>. The score-function estimator and the
+ratio.</li>
+<li>Sutton, McAllester, Singh and Mansour (2000), <em>Policy Gradient Methods for
+Reinforcement Learning with Function Approximation</em>. The policy gradient
+theorem.</li>
+<li>Schulman, Levine, Abbeel, Jordan and Moritz (2015), <em>Trust Region Policy
+Optimization</em>. The constrained step that PPO approximates.</li>
+<li>Schulman, Moritz, Levine, Jordan and Abbeel (2016), <em>High-Dimensional
+Continuous Control Using Generalized Advantage Estimation</em>. GAE.</li>
+<li>Schulman, Wolski, Dhariwal, Radford and Klimov (2017), <em>Proximal Policy
+Optimization Algorithms</em>. The clipped and penalised objectives.</li>
+<li>Mnih, Badia, Mirza et al. (2016), <em>Asynchronous Methods for Deep
+Reinforcement Learning</em>. Parallel workers and the A3C baseline.</li>
+<li>Altman (1999), <em>Constrained Markov Decision Processes</em>. The Lagrangian
+formulation and the dual update.</li>
+<li>Achiam, Held, Tamar and Abbeel (2017), <em>Constrained Policy Optimization</em>. A
+trust-region treatment of the same constraint.</li>
+<li>Tessler, Mankowitz and Mannor (2019), <em>Reward Constrained Policy
+Optimization</em>. The Lagrangian actor-critic with a cost critic.</li>
+<li>Ouyang, Wu, Jiang et al. (2022), <em>Training Language Models to Follow
+Instructions with Human Feedback</em>. PPO with a KL penalty in RLHF.</li>
+<li>Huang, Dossa, Ye and Braga (2022), <em>The 37 Implementation Details of Proximal
+Policy Optimization</em>. The details that decide whether a PPO run works.</li>
+<li>Sutton and Barto (2018), <em>Reinforcement Learning: An Introduction</em>, chapters
+13 and 17. Actor-critic, eligibility traces and the policy gradient theorem.</li>
+</ul>
+</div><nav class="pager" aria-label="Pagination"><a class="prev" href="actor_critic.html"><small>Previous</small><span>Actor-critic</span></a><a class="next" href="../19-tabular/index.html"><small>Next</small><span>19 · Tabular frontier</span></a></nav></div><aside class="layout__rail" aria-label="Section"><div class="rail-inner"><p class="rail-title">18 · Reinforcement learning</p><ul class="rail-list"><li><a href="mdp.html"><span class="tick">✓</span><span>MDP solvers</span></a></li><li><a href="td_learning.html"><span class="tick">✓</span><span>Temporal-difference learning</span></a></li><li><a href="dqn.html"><span class="tick">✓</span><span>DQN</span></a></li><li><a href="reinforce.html"><span class="tick">✓</span><span>REINFORCE</span></a></li><li><a href="actor_critic.html"><span class="tick">✓</span><span>Actor-critic</span></a></li><li><a href="ppo.html" aria-current="page"><span class="tick">✓</span><span>PPO</span></a></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>SAC</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Bandits</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>TRPO</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>DDPG</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>TD3</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Model-based RL</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>AlphaZero</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Imitation learning</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Reward modelling &amp; DPO</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Offline RL</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Exploration bonuses</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Multi-agent RL</span></span></li></ul><div class="rail-sub"><p class="rail-title">Chapters</p><ul class="rail-list"><li><a href="../17-recommender/index.html"><span class="jump">← 17 · Recommenders &amp; ranking</span></a></li><li><a href="../19-tabular/index.html"><span class="jump">19 · Tabular frontier&nbsp;→</span></a></li></ul></div><div class="rail-sub rail-toc"><p class="rail-title">On this page</p><ul class="rail-list"><li class="lvl2"><a href="#intuition">Intuition</a></li><li class="lvl3"><a href="#the-ratio-measures-the-step">The ratio measures the step</a></li><li class="lvl3"><a href="#clipping-removes-the-incentive-to-extrapolate">Clipping removes the incentive to extrapolate</a></li><li class="lvl3"><a href="#kl-penalties-are-a-soft-trust-region">KL penalties are a soft trust region</a></li><li class="lvl3"><a href="#the-critic-and-the-memory">The critic and the memory</a></li><li class="lvl3"><a href="#constraints-have-a-price">Constraints have a price</a></li><li class="lvl2"><a href="#variants">Variants</a></li><li class="lvl2"><a href="#derivation">Derivation</a></li><li class="lvl3"><a href="#the-surrogate-objective">The surrogate objective</a></li><li class="lvl3"><a href="#the-clipped-objective">The clipped objective</a></li><li class="lvl3"><a href="#the-gradient">The gradient</a></li><li class="lvl3"><a href="#kl-penalties">KL penalties</a></li><li class="lvl3"><a href="#advantages-and-the-critic">Advantages and the critic</a></li><li class="lvl3"><a href="#memory-as-part-of-the-state">Memory as part of the state</a></li><li class="lvl3"><a href="#the-lagrangian">The Lagrangian</a></li><li class="lvl3"><a href="#exact-evaluation">Exact evaluation</a></li><li class="lvl2"><a href="#code-walkthrough">Code walkthrough</a></li><li class="lvl3"><a href="#the-clipped-surrogate">The clipped surrogate</a></li><li class="lvl3"><a href="#collection-and-the-terminal-mask">Collection and the terminal mask</a></li><li class="lvl3"><a href="#the-memory-index">The memory index</a></li><li class="lvl3"><a href="#the-critic-and-the-multiplier">The critic and the multiplier</a></li><li class="lvl3"><a href="#exact-evaluation-1">Exact evaluation</a></li><li class="lvl2"><a href="#complexity">Complexity</a></li><li class="lvl2"><a href="#failure-modes">Failure modes</a></li></ul></div></div></aside></div>
+</main>
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <span>MLAtoms · MIT · built from Markdown</span>
+    <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/18-reinforcement-learning/ppo.md">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../index.html">Home</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js?v=c30b083d" defer></script>
+</body>
+</html>
