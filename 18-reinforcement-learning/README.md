@@ -5,7 +5,7 @@
 RL is the study of sequential decisions under delayed reward. This folder builds the Bellman machinery first, then the deep algorithms, then the alignment-flavoured ones (offline RL, reward models, DPO) that dominate current practice.
 
 <!-- catalog:begin -->
-**18 atoms · 87 variants · 5 implemented**
+**18 atoms · 87 variants · 6 implemented**
 
 | Atom | File | Tier | Variants | What it does |
 |:--|:--|:--:|--:|:--|
@@ -14,7 +14,7 @@ RL is the study of sequential decisions under delayed reward. This folder builds
 | ✓ DQN | [`dqn.py`](dqn.py) | 1 | 7 | Replay, target networks and the improvements that mattered. |
 | ✓ REINFORCE | [`reinforce.py`](reinforce.py) | 1 | 4 | The policy gradient theorem, baselines and variance reduction. |
 | ✓ Actor-critic | [`actor_critic.py`](actor_critic.py) | 1 | 5 | A2C and generalised advantage estimation. |
-| · PPO | [`ppo.py`](ppo.py) | 1 | 5 | Clipped surrogate objective and the trust-region intuition. |
+| ✓ PPO | [`ppo.py`](ppo.py) | 1 | 5 | Clipped surrogate objective and the trust-region intuition. |
 | · SAC | [`sac.py`](sac.py) | 1 | 4 | Maximum-entropy RL with automatic temperature tuning. |
 | · Bandits | [`bandits.py`](bandits.py) | 1 | 7 | Exploration versus exploitation, from UCB to LinUCB. |
 | · TRPO | [`trpo.py`](trpo.py) | 2 | 3 | Natural gradient, conjugate gradient and line search. |
