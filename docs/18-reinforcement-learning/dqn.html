@@ -1,0 +1,763 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DQN · MLAtoms</title>
+<meta name="description" content="Replay, target networks and the improvements that mattered. Deep Q-learning replaces a table with a neural network. That one change makes the update…">
+<meta name="author" content="Abhinav Prabhakar">
+<meta name="generator" content="tools/site.py">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d0e10" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="https://abhinav-prabhakar.github.io/MLAtoms/18-reinforcement-learning/dqn.html">
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../assets/favicon.ico" sizes="48x48">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<link rel="manifest" href="../site.webmanifest">
+<link rel="sitemap" href="../sitemap.xml" type="application/xml">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="MLAtoms">
+<meta property="og:title" content="DQN">
+<meta property="og:description" content="Replay, target networks and the improvements that mattered. Deep Q-learning replaces a table with a neural network. That one change makes the update…">
+<meta property="og:url" content="https://abhinav-prabhakar.github.io/MLAtoms/18-reinforcement-learning/dqn.html">
+<meta property="og:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MLAtoms — the periodic table of machine learning">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="DQN">
+<meta name="twitter:description" content="Replay, target networks and the improvements that mattered. Deep Q-learning replaces a table with a neural network. That one change makes the update…">
+<meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og.png">
+<meta name="twitter:image:alt" content="The MLAtoms wordmark and tagline">
+<script type="application/ld+json">{"@type": "TechArticle", "headline": "DQN", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/18-reinforcement-learning/dqn.html", "description": "Replay, target networks and the improvements that mattered. Deep Q-learning replaces a table with a neural network. That one change makes the update\u2026", "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
+<link rel="stylesheet" href="../assets/style.css?v=c30b083d">
+<script>
+  try {
+    var t = localStorage.getItem("mlatoms-theme");
+    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+  } catch (e) {}
+</script>
+<script>window.MathJax={tex:{inlineMath:[["\\(","\\)"]],displayMath:[["\\[","\\]"]] ,tags:"none",processEscapes:true},options:{skipHtmlTags:["script","noscript","style","textarea","pre","code"]},svg:{fontCache:"global"}};</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+</head>
+<body data-root="../">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="site-header__inner">
+    <a class="brand" href="../index.html">
+      <img src="../assets/favicon.svg" alt="" width="22" height="22">
+      <span>MLAtoms</span>
+    </a>
+    <nav class="site-nav" aria-label="Primary"><a href="../index.html#contents" aria-current="page">Chapters</a><a href="../docs/index.html">Docs</a><a href="https://github.com/Abhinav-Prabhakar/MLAtoms">GitHub</a></nav>
+    <button class="icon-btn" type="button" data-search-open aria-label="Search">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg></span>
+      <span class="icon-btn__label">Search</span>
+      <kbd class="search-key">/</kbd>
+    </button>
+    <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
+      <span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg></span>
+    </button>
+  </div>
+</header>
+<dialog class="search" aria-label="Search MLAtoms">
+  <form class="search__form" method="dialog" role="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/><path d="m16 16 4.2 4.2"/></svg>
+    <input type="search" name="q" placeholder="Search atoms, variants, chapters…" autocomplete="off" spellcheck="false" aria-label="Search query">
+    <kbd class="search-key">esc</kbd>
+  </form>
+  <ul class="search__results"></ul>
+  <p class="search__status search__hint">Type to search atoms, variants, chapters and docs.</p>
+</dialog>
+<main id="main" class="shell">
+<div class="layout"><div><div class="prose"><p class="page-meta"><a href="index.html">18 · Reinforcement learning</a><span class="page-meta__sep">/</span><span class="pill pill--t1">tier 1</span><span class="page-meta__sep">/</span><span>7 variants</span><span class="page-meta__sep">/</span><a href="dqn.py.html">source</a></p><h1>Deep Q-networks — replay, targets, duelling, prioritised, C51, Rainbow-lite</h1>
+<p>Deep Q-learning replaces a table with a neural network. That one change makes
+the update unstable: consecutive samples are correlated, the regression target
+moves with the parameters being fitted, and a small change in the weights can
+change the value of many states at once. DQN's contribution is a set of
+stabilisers around the same Bellman target, not a new objective. This atom
+implements seven configurations on one interface: <code>dqn</code>, <code>double_dqn</code>,
+<code>dueling</code>, <code>prioritized</code>, <code>n_step_dqn</code>, <code>c51</code> and <code>rainbow_lite</code>.</p>
+<p>The demo is a six-state corridor. States 1 to 4 are non-terminal; state 0 is a
+pit worth -1, state 5 is a goal worth +1, and every other move costs 0.01.
+Action 0 moves left, action 1 moves right, and an episode begins uniformly in
+states 1 to 4. The optimal values are 0.7019, 0.7910, 0.8900 and 1.0000, with a
+mean of 0.8457 over the start states. A one-hidden-layer network with 32 ReLU
+units is trained for 8,000 transitions and 7,801 gradient steps. The maximum
+error against the exact values is 0.00000 for <code>dqn</code>, <code>double_dqn</code> and <code>dueling</code>,
+0.00551 for <code>prioritized</code>, 0.01624 for <code>n_step_dqn</code>, 0.00010 for <code>c51</code> and
+0.02811 for <code>rainbow_lite</code>. The n-step variants carry a small off-policy bias,
+explained below; the others are at round-off level.</p>
+<h2 id="intuition">Intuition <a class="header-anchor" href="#intuition">#</a></h2>
+<p>Tabular Q-learning stores one number per state-action pair. It cannot
+generalise: a state never visited has no value, and a state space with a million
+entries needs a million updates before anything is known. A neural network
+shares parameters across states and interpolates between them, so experience in
+one part of the space can improve estimates elsewhere. The cost is that the
+update is no longer local. Changing a weight changes the value of many states,
+including states whose targets have not been computed yet.</p>
+<p>The naive combination of Q-learning and a network is unstable for three reasons,
+often called the deadly triad: off-policy data, bootstrapping and function
+approximation. Replay makes the data closer to independent samples and lets one
+transition be reused; a target network freezes the bootstrap value for a while,
+so the regression target does not chase the parameters; and the loss is written
+as a supervised regression, so the machinery of stochastic gradient descent
+applies. None of these is a proof of convergence. They are engineering devices
+that make the fixed point reachable in practice.</p>
+<p>The variants each attack a different failure of the baseline. Double DQN
+reduces the upward bias of the max. Dueling separates the value of a state from
+the advantage of each action, so the network can learn that a state is good
+without relearning the same fact for every action. Prioritised replay spends
+gradient steps on transitions whose error is still large. N-step returns
+propagate reward faster through a long episode. C51 predicts a distribution
+over returns rather than a single mean, which gives the network more signal and
+makes risk-sensitive decisions possible. Rainbow-lite combines five of these
+ideas and leaves out noisy networks, the sixth Rainbow component.</p>
+<h2 id="variants">Variants <a class="header-anchor" href="#variants">#</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Variant</th>
+<th style="text-align:left">Target</th>
+<th style="text-align:left">Network</th>
+<th style="text-align:left">Replay</th>
+<th style="text-align:right">Error</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>dqn</code></td>
+<td style="text-align:left"><span class="math inline">\(r+\gamma\max_{a'}Q^-(s',a')\)</span></td>
+<td style="text-align:left">MLP</td>
+<td style="text-align:left">uniform</td>
+<td style="text-align:right">0.00000</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>double_dqn</code></td>
+<td style="text-align:left"><span class="math inline">\(r+\gamma Q^-(s',\arg\max_{a'}Q(s',a'))\)</span></td>
+<td style="text-align:left">MLP</td>
+<td style="text-align:left">uniform</td>
+<td style="text-align:right">0.00000</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>dueling</code></td>
+<td style="text-align:left"><span class="math inline">\(r+\gamma\max_{a'}Q^-(s',a')\)</span></td>
+<td style="text-align:left">duelling MLP</td>
+<td style="text-align:left">uniform</td>
+<td style="text-align:right">0.00000</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>prioritized</code></td>
+<td style="text-align:left"><span class="math inline">\(r+\gamma\max_{a'}Q^-(s',a')\)</span></td>
+<td style="text-align:left">MLP</td>
+<td style="text-align:left">proportional</td>
+<td style="text-align:right">0.00551</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>n_step_dqn</code></td>
+<td style="text-align:left"><span class="math inline">\(n\)</span>-step return</td>
+<td style="text-align:left">MLP</td>
+<td style="text-align:left">uniform</td>
+<td style="text-align:right">0.01624</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>c51</code></td>
+<td style="text-align:left">projected atom distribution</td>
+<td style="text-align:left">categorical MLP</td>
+<td style="text-align:left">uniform</td>
+<td style="text-align:right">0.00010</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>rainbow_lite</code></td>
+<td style="text-align:left">projected <span class="math inline">\(n\)</span>-step</td>
+<td style="text-align:left">duelling categorical</td>
+<td style="text-align:left">proportional</td>
+<td style="text-align:right">0.02811</td>
+</tr>
+</tbody>
+</table>
+<p>The error column is the maximum absolute difference from the exact action
+values after the demo run, rounded to five decimal places. <code>Q^-</code> is the target
+network. The baseline loss is the Huber loss between <span class="math inline">\(Q(s,a)\)</span> and the target;
+the distributional variants use a cross-entropy between atom distributions.</p>
+<p>All variants share <code>gamma</code>, <code>lr</code>, <code>hidden</code>, <code>batch_size</code>, <code>buffer_size</code>,
+<code>warmup</code>, <code>steps</code>, <code>target_sync</code>, <code>epsilon</code> and <code>seed</code>. <code>n_step_dqn</code> and
+<code>rainbow_lite</code> read <code>n_step</code>; the other variants always use one-step returns.
+<code>c51</code> and <code>rainbow_lite</code> read <code>atoms</code>, <code>v_min</code> and <code>v_max</code>. <code>prioritized</code> and
+<code>rainbow_lite</code> read <code>priority_alpha</code> and <code>priority_beta</code>. The demo uses
+<span class="math inline">\(\gamma=0.9\)</span>, 32 hidden units, batch 64, a replay buffer of 2,000 transitions,
+200 warm-up steps, 8,000 environment steps, a target copy every 100 steps,
+<span class="math inline">\(\epsilon=0.05\)</span> and a learning rate of 0.003.</p>
+<p>The demo's transitions are deterministic and the rewards are exact, so the
+one-step variants converge to machine precision. That is deliberate: it makes
+the exact values a clean answer key. The n-step variants cannot reach the same
+precision because their target uses the rewards of the behaviour trajectory,
+not the rewards of the greedy trajectory. With random starts and a small
+exploration rate the gap is under 0.03; with a larger epsilon it grows, which is
+the subject of the derivation and the failure modes.</p>
+<h2 id="derivation">Derivation <a class="header-anchor" href="#derivation">#</a></h2>
+<h3 id="the-bellman-target">The Bellman target <a class="header-anchor" href="#the-bellman-target">#</a></h3>
+<p>For a policy <span class="math inline">\(\pi\)</span>, the action value satisfies the Bellman expectation equation</p>
+<div class="math block">
+\[Q^\pi(s,a)=\mathbb{E}\left[r(s,a)+\gamma Q^\pi(s',a')\right],
+\qquad a'\sim\pi(\cdot\mid s').
+\qquad (1)\]
+</div>
+<p>The optimal action value replaces the expectation over <span class="math inline">\(a'\)</span> with a maximum:</p>
+<div class="math block">
+\[Q^*(s,a)=\mathbb{E}\left[r(s,a)+\gamma\max_{a'}Q^*(s',a')\right].
+\qquad (2)\]
+</div>
+<p>Tabular Q-learning samples the expectation and moves one entry towards the
+right-hand side. With a function approximator <span class="math inline">\(Q_\theta\)</span>, the same move is a
+regression:</p>
+<div class="math block">
+\[L(\theta)=\mathbb{E}\left[\left(r+\gamma\max_{a'}Q_{\theta^-}(s',a')
+-Q_\theta(s,a)\right)^2\right],
+\qquad (3)\]
+</div>
+<p>where <span class="math inline">\(\theta^-\)</span> is a target network. The gradient is</p>
+<div class="math block">
+\[\nabla_\theta L=-2\,\delta\,\nabla_\theta Q_\theta(s,a),
+\qquad
+\delta=r+\gamma\max_{a'}Q_{\theta^-}(s',a')-Q_\theta(s,a).
+\qquad (4)\]
+</div>
+<p>The implementation uses the Huber loss, which is quadratic for <span class="math inline">\(|\delta|\le1\)</span>
+and linear beyond it, so the gradient is <span class="math inline">\(\mathrm{clip}(\delta,-1,1)\)</span>.</p>
+<h3 id="why-a-target-network-is-needed">Why a target network is needed <a class="header-anchor" href="#why-a-target-network-is-needed">#</a></h3>
+<p>If the same parameters appear on both sides of (3), the regression target moves
+whenever the prediction moves. The update is chasing a point that runs away
+from it. The target network breaks the feedback by holding <span class="math inline">\(\theta^-\)</span> fixed for
+<span class="math inline">\(C\)</span> steps and then copying <span class="math inline">\(\theta\)</span>. The cost is a lag: the target is stale by
+at most <span class="math inline">\(C\)</span> updates. A small <span class="math inline">\(C\)</span> tracks the online network but brings back the
+chase; a large <span class="math inline">\(C\)</span> gives a stable target that may be far from the current
+estimate. The demo copies every 100 steps, a common compromise.</p>
+<p>Replay addresses a different problem. Consecutive transitions from one episode
+are highly correlated: if the agent is in the top-left corner, the next sample
+is probably also near the top-left corner. A gradient step on a correlated
+batch overfits that region. The buffer stores transitions and samples a batch
+uniformly, which decorrelates the samples and lets rare transitions be replayed.
+The buffer also makes off-policy learning possible, because old transitions
+remain available after the policy has changed.</p>
+<h3 id="double-q-learning">Double Q-learning <a class="header-anchor" href="#double-q-learning">#</a></h3>
+<p>The max in (3) is applied to noisy estimates. If each action value is perturbed
+by independent noise <span class="math inline">\(\epsilon_a\)</span> with mean zero, then</p>
+<div class="math block">
+\[\mathbb{E}\left[\max_a\left(Q(s,a)+\epsilon_a\right)\right]\ge\max_a Q(s,a),
+\qquad (5)\]
+</div>
+<p>with strict inequality whenever at least two actions are close. The max selects
+the largest upward perturbation, so the target is optimistic. The bias is
+compounded by bootstrapping: an overestimated value becomes part of the next
+target.</p>
+<p>Double Q-learning decouples selection from evaluation. The online network
+chooses the action,</p>
+<div class="math block">
+\[a^*=\arg\max_{a'}Q_\theta(s',a'),
+\qquad (6)\]
+</div>
+<p>and the target network evaluates it:</p>
+<div class="math block">
+\[y=r+\gamma Q_{\theta^-}(s',a^*).
+\qquad (7)\]
+</div>
+<p>If the two networks have independent errors, the selection is no longer
+correlated with the evaluation noise, and the bias shrinks. Double DQN is a
+one-line change to the target, but it changes the fixed point of the update and
+usually improves stability.</p>
+<h3 id="dueling-architecture">Dueling architecture <a class="header-anchor" href="#dueling-architecture">#</a></h3>
+<p>A duelling network splits the output into a state value <span class="math inline">\(V(s)\)</span> and an advantage
+<span class="math inline">\(A(s,a)\)</span> for each action, then combines them:</p>
+<div class="math block">
+\[Q(s,a)=V(s)+A(s,a)-\frac{1}{|\mathcal{A}|}\sum_{a'}A(s,a').
+\qquad (8)\]
+</div>
+<p>The subtraction resolves an identifiability problem. Adding a constant <span class="math inline">\(c\)</span> to
+<span class="math inline">\(V\)</span> and subtracting <span class="math inline">\(c\)</span> from every advantage leaves <span class="math inline">\(Q\)</span> unchanged; without the
+mean, the decomposition is not unique and the two streams can drift. The mean
+forces the advantages to sum to zero, which pins down <span class="math inline">\(V\)</span> as the average value
+of the state.</p>
+<p>The gradient of (8) is simple. For a gradient <span class="math inline">\(g_a=\partial L/\partial Q(s,a)\)</span>,</p>
+<div class="math block">
+\[\frac{\partial L}{\partial V}=\sum_a g_a,
+\qquad
+\frac{\partial L}{\partial A_a}=g_a-\frac{1}{|\mathcal{A}|}\sum_{a'}g_{a'}.
+\qquad (9)\]
+</div>
+<p>The value stream receives the sum of the action gradients; the advantage stream
+receives the centred gradients. The shared trunk therefore learns a state value
+that is useful for every action, while the advantage head only has to represent
+differences between actions.</p>
+<h3 id="prioritised-replay">Prioritised replay <a class="header-anchor" href="#prioritised-replay">#</a></h3>
+<p>Uniform replay treats every transition as equally informative. In practice, a
+transition whose TD error is still large has more to teach. Prioritised replay
+samples transition <span class="math inline">\(i\)</span> with probability</p>
+<div class="math block">
+\[P(i)=\frac{p_i^\alpha}{\sum_j p_j^\alpha},
+\qquad p_i=|\delta_i|+\epsilon,
+\qquad (10)\]
+</div>
+<p>and corrects the resulting bias with an importance weight</p>
+<div class="math block">
+\[w_i=\left(NP(i)\right)^{-\beta},
+\qquad (11)\]
+</div>
+<p>normalised by the largest weight in the batch. With <span class="math inline">\(\beta=0\)</span> the update is
+biased but has low variance; with <span class="math inline">\(\beta=1\)</span> the expectation is unbiased but the
+variance can be large. The demo uses <span class="math inline">\(\alpha=0.4\)</span> and <span class="math inline">\(\beta=0.4\)</span>. New
+transitions receive the current maximum priority so that they are seen at least
+once.</p>
+<h3 id="n-step-returns">N-step returns <a class="header-anchor" href="#n-step-returns">#</a></h3>
+<p>A one-step target bootstraps after one reward. An <span class="math inline">\(n\)</span>-step target waits for <span class="math inline">\(n\)</span>
+rewards:</p>
+<div class="math block">
+\[G_{t:t+n}=\sum_{k=0}^{n-1}\gamma^k R_{t+k+1}
++\gamma^n\max_{a'}Q_{\theta^-}(S_{t+n},a'),
+\qquad (12)\]
+</div>
+<p>with the bootstrap dropped when the episode ends before <span class="math inline">\(t+n\)</span>. The target
+propagates reward faster and usually has lower bias, because it relies on the
+network for fewer steps. It also has higher variance, and its intermediate
+rewards are the rewards of the behaviour trajectory.</p>
+<p>That last point is subtle. The actions <span class="math inline">\(A_{t+1},\ldots,A_{t+n-1}\)</span> are sampled
+from the behaviour policy, while only the final bootstrap is greedy. The
+expectation of (12) is therefore not the <span class="math inline">\(n\)</span>-step Bellman optimality operator.
+The fixed point is a hybrid that depends on the behaviour policy. With a greedy
+behaviour policy the hybrid is <span class="math inline">\(Q^*\)</span>; with an exploratory policy it is biased.
+The demo keeps <span class="math inline">\(\epsilon=0.05\)</span> and randomises the start state, so the bias is
+small but visible. The failure-modes section returns to this point.</p>
+<h3 id="c51-a-distribution-over-returns">C51: a distribution over returns <a class="header-anchor" href="#c51-a-distribution-over-returns">#</a></h3>
+<p>The value is an expectation, but the return is a random variable. C51 models
+its distribution over a fixed support</p>
+<div class="math block">
+\[z_i=v_{\min}+i\,\Delta,
+\qquad
+\Delta=\frac{v_{\max}-v_{\min}}{K-1},
+\qquad i=0,\ldots,K-1,
+\qquad (13)\]
+</div>
+<p>with a categorical distribution <span class="math inline">\(p_\theta(z_i\mid s,a)\)</span>. The distributional
+Bellman target is</p>
+<div class="math block">
+\[\mathcal{T}Z(s,a)=R(s,a)+\gamma Z(s',a^*),
+\qquad (14)\]
+</div>
+<p>which generally falls between the atoms. The projection <span class="math inline">\(\Phi\)</span> moves each atom's
+probability to the two nearest atoms:</p>
+<div class="math block">
+\[\Phi(\hat{\mathcal{T}}Z)_i
+=\sum_j p_j\left[(1-f_j)\mathbf{1}\{i=l_j\}+f_j\mathbf{1}\{i=u_j\}\right],
+\qquad (15)\]
+</div>
+<p>where <span class="math inline">\(l_j\)</span> and <span class="math inline">\(u_j\)</span> are the atoms below and above <span class="math inline">\(r+\gamma z_j\)</span>, clipped to
+the support, and <span class="math inline">\(f_j\)</span> is the fractional position between them. The network is
+trained with the cross-entropy</p>
+<div class="math block">
+\[L(\theta)=-\sum_i \Phi(\hat{\mathcal{T}}Z)_i\log p_\theta(z_i\mid s,a).
+\qquad (16)\]
+</div>
+<p>The expected action value is recovered as <span class="math inline">\(\sum_i z_i p_\theta(z_i\mid s,a)\)</span>.
+For a terminal transition the target is a point mass at the reward, projected
+onto the same support.</p>
+<h3 id="rainbow-lite">Rainbow-lite <a class="header-anchor" href="#rainbow-lite">#</a></h3>
+<p>Rainbow combines six components: double Q-learning, prioritised replay,
+duelling, multi-step returns, distributional values and noisy networks.
+<code>rainbow_lite</code> implements the first five. Its network has a shared trunk and two
+distributional heads, one for <span class="math inline">\(V\)</span> and one for <span class="math inline">\(A\)</span>. The heads produce logits over
+the atoms, which are combined before the softmax:</p>
+<div class="math block">
+\[\ell_i(s,a)=\ell_i^V(s)+\ell_i^A(s,a)-\frac{1}{|\mathcal{A}|}\sum_{a'}\ell_i^A(s,a').
+\qquad (17)\]
+</div>
+<p>The softmax is applied to <span class="math inline">\(\ell_i\)</span> over <span class="math inline">\(i\)</span>, then the categorical loss (16) is
+used. The target is the projected <span class="math inline">\(n\)</span>-step distribution, with the action chosen
+by the online head and evaluated by the target head. Prioritised replay samples
+the transitions by their cross-entropy error.</p>
+<h2 id="code-walkthrough">Code walkthrough <a class="header-anchor" href="#code-walkthrough">#</a></h2>
+<p>The file contains the corridor, the replay buffer, the network and the demo.
+The network is a small MLP written with explicit forward and backward passes;
+there is no autograd.</p>
+<h3 id="the-environment">The environment <a class="header-anchor" href="#the-environment">#</a></h3>
+<p>The corridor is deliberately small enough that its optimal values can be
+computed by value iteration.</p>
+<pre class="highlight"><code>    <span class="k">def</span><span class="w"> </span><span class="nf">step</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">action</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">bool</span><span class="p">]:</span>
+        <span class="k">if</span> <span class="n">action</span> <span class="ow">not</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">1</span><span class="p">):</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"action must be 0 or 1"</span><span class="p">)</span>
+        <span class="n">state</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">state</span>
+        <span class="n">nxt</span> <span class="o">=</span> <span class="n">state</span> <span class="o">-</span> <span class="mi">1</span> <span class="k">if</span> <span class="n">action</span> <span class="o">==</span> <span class="mi">0</span> <span class="k">else</span> <span class="n">state</span> <span class="o">+</span> <span class="mi">1</span>
+        <span class="k">if</span> <span class="n">nxt</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">return</span> <span class="mi">0</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">,</span> <span class="kc">True</span>
+        <span class="k">if</span> <span class="n">nxt</span> <span class="o">&gt;=</span> <span class="mi">5</span><span class="p">:</span>
+            <span class="k">return</span> <span class="mi">5</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">,</span> <span class="kc">True</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">state</span> <span class="o">=</span> <span class="n">nxt</span>
+        <span class="k">return</span> <span class="n">nxt</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.01</span><span class="p">,</span> <span class="kc">False</span>
+</code></pre>
+<p>The reward is paid on entering the next state, and the episode ends on entering
+0 or 5. Entering the goal gives +1; entering the pit gives -1. The random start
+in <code>reset</code> is what gives every state enough visits at a small exploration rate.</p>
+<h3 id="prioritised-sampling">Prioritised sampling <a class="header-anchor" href="#prioritised-sampling">#</a></h3>
+<p>The buffer stores one priority per transition. Sampling builds a cumulative
+distribution and draws indices; the importance weight corrects the
+over-sampling of high-priority transitions.</p>
+<pre class="highlight"><code>        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">prioritised</span><span class="p">:</span>
+            <span class="n">probabilities</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">priorities</span><span class="p">[:</span> <span class="bp">self</span><span class="o">.</span><span class="n">size</span><span class="p">]</span> <span class="o">**</span> <span class="bp">self</span><span class="o">.</span><span class="n">alpha</span>
+            <span class="n">probabilities</span> <span class="o">/=</span> <span class="n">probabilities</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+            <span class="n">indices</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">rng</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">batch</span><span class="p">,</span> <span class="n">p</span><span class="o">=</span><span class="n">probabilities</span><span class="p">)</span>
+            <span class="n">weights</span> <span class="o">=</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">size</span> <span class="o">*</span> <span class="n">probabilities</span><span class="p">[</span><span class="n">indices</span><span class="p">])</span> <span class="o">**</span> <span class="p">(</span><span class="o">-</span><span class="bp">self</span><span class="o">.</span><span class="n">beta</span><span class="p">)</span>
+            <span class="n">weights</span> <span class="o">/=</span> <span class="n">weights</span><span class="o">.</span><span class="n">max</span><span class="p">()</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">indices</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">rng</span><span class="o">.</span><span class="n">integers</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="n">size</span><span class="o">=</span><span class="n">batch</span><span class="p">)</span>
+            <span class="n">weights</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">batch</span><span class="p">)</span>
+</code></pre>
+<p><code>self.size</code> is the number of valid entries, not the capacity. The normalisation
+of the weights by their maximum keeps the largest weight at one, which makes the
+effective step size independent of the batch.</p>
+<h3 id="the-duelling-head">The duelling head <a class="header-anchor" href="#the-duelling-head">#</a></h3>
+<p>The forward pass computes the shared hidden layer once and then branches into
+the value and advantage heads.</p>
+<pre class="highlight"><code>        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">duelling</span><span class="p">:</span>
+            <span class="n">v</span> <span class="o">=</span> <span class="n">h</span> <span class="o">@</span> <span class="n">params</span><span class="p">[</span><span class="s2">"Wv"</span><span class="p">]</span> <span class="o">+</span> <span class="n">params</span><span class="p">[</span><span class="s2">"bv"</span><span class="p">]</span>
+            <span class="n">a</span> <span class="o">=</span> <span class="n">h</span> <span class="o">@</span> <span class="n">params</span><span class="p">[</span><span class="s2">"Wa"</span><span class="p">]</span> <span class="o">+</span> <span class="n">params</span><span class="p">[</span><span class="s2">"ba"</span><span class="p">]</span>
+            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">distributional</span><span class="p">:</span>
+                <span class="n">v</span> <span class="o">=</span> <span class="n">v</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">batch</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">atoms</span><span class="p">)</span>
+                <span class="n">a</span> <span class="o">=</span> <span class="n">a</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">batch</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_actions_</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">atoms</span><span class="p">)</span>
+                <span class="n">logits</span> <span class="o">=</span> <span class="n">v</span> <span class="o">+</span> <span class="n">a</span> <span class="o">-</span> <span class="n">a</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+                <span class="k">return</span> <span class="n">_softmax</span><span class="p">(</span><span class="n">logits</span><span class="p">),</span> <span class="n">cache</span>
+            <span class="n">a</span> <span class="o">=</span> <span class="n">a</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">batch</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_actions_</span><span class="p">)</span>
+            <span class="k">return</span> <span class="n">v</span> <span class="o">+</span> <span class="n">a</span> <span class="o">-</span> <span class="n">a</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span> <span class="n">cache</span>
+</code></pre>
+<p>For the distributional case, the combination happens in logit space and the
+softmax is applied afterwards. That is a design choice: combining probabilities
+directly can produce negative entries, while combining logits is always a valid
+categorical distribution. The two heads share the same support.</p>
+<p>The backward pass is the chain rule through (8) and the shared trunk.</p>
+<pre class="highlight"><code>            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">distributional</span><span class="p">:</span>
+                <span class="n">dv</span> <span class="o">=</span> <span class="n">dout</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+                <span class="n">da</span> <span class="o">=</span> <span class="n">dout</span> <span class="o">-</span> <span class="n">dout</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+                <span class="n">grads</span><span class="p">[</span><span class="s2">"Wv"</span><span class="p">]</span> <span class="o">=</span> <span class="n">h</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">dv</span>
+                <span class="n">grads</span><span class="p">[</span><span class="s2">"bv"</span><span class="p">]</span> <span class="o">=</span> <span class="n">dv</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+                <span class="n">flat</span> <span class="o">=</span> <span class="n">da</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">batch</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+                <span class="n">grads</span><span class="p">[</span><span class="s2">"Wa"</span><span class="p">]</span> <span class="o">=</span> <span class="n">h</span><span class="o">.</span><span class="n">T</span> <span class="o">@</span> <span class="n">flat</span>
+                <span class="n">grads</span><span class="p">[</span><span class="s2">"ba"</span><span class="p">]</span> <span class="o">=</span> <span class="n">flat</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+                <span class="n">dh</span> <span class="o">=</span> <span class="n">dv</span> <span class="o">@</span> <span class="bp">self</span><span class="o">.</span><span class="n">params_</span><span class="p">[</span><span class="s2">"Wv"</span><span class="p">]</span><span class="o">.</span><span class="n">T</span> <span class="o">+</span> <span class="n">flat</span> <span class="o">@</span> <span class="bp">self</span><span class="o">.</span><span class="n">params_</span><span class="p">[</span><span class="s2">"Wa"</span><span class="p">]</span><span class="o">.</span><span class="n">T</span>
+</code></pre>
+<p><code>dv</code> is the sum of the action gradients, and <code>da</code> is the centred gradient. The
+same code handles the scalar case with a different reshape; the only difference
+is whether the atom dimension is present.</p>
+<h3 id="the-c51-projection">The C51 projection <a class="header-anchor" href="#the-c51-projection">#</a></h3>
+<p>The projection is the most delicate part of the distributional variant. Each
+target atom is clipped to the support, located between two grid points, and its
+probability is split between them.</p>
+<pre class="highlight"><code>        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">live</span><span class="p">):</span>
+            <span class="n">atoms</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span>
+                <span class="n">rewards</span><span class="p">[</span><span class="n">live</span><span class="p">,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">gamma</span><span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">n_step</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">support</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">v_min</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">v_max</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="n">lower</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span>
+                <span class="n">np</span><span class="o">.</span><span class="n">floor</span><span class="p">((</span><span class="n">atoms</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">v_min</span><span class="p">)</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">delta</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">),</span>
+                <span class="mi">0</span><span class="p">,</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">atoms</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="n">upper</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">lower</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">atoms</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+            <span class="n">fraction</span> <span class="o">=</span> <span class="p">(</span><span class="n">atoms</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">v_min</span><span class="p">)</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">delta</span> <span class="o">-</span> <span class="n">lower</span>
+            <span class="n">rows</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">live</span><span class="p">)[</span><span class="mi">0</span><span class="p">][:,</span> <span class="kc">None</span><span class="p">]</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">add</span><span class="o">.</span><span class="n">at</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">lower</span><span class="p">),</span> <span class="n">next_probs</span><span class="p">[</span><span class="n">live</span><span class="p">]</span> <span class="o">*</span> <span class="p">(</span><span class="mf">1.0</span> <span class="o">-</span> <span class="n">fraction</span><span class="p">))</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">add</span><span class="o">.</span><span class="n">at</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">upper</span><span class="p">),</span> <span class="n">next_probs</span><span class="p">[</span><span class="n">live</span><span class="p">]</span> <span class="o">*</span> <span class="n">fraction</span><span class="p">)</span>
+</code></pre>
+<p><code>rows</code> must be the indices of the non-terminal entries, not a fresh range. A
+fresh range writes the projections of later entries into the rows of earlier
+terminal entries, silently losing probability mass. The demo asserts that the
+returned probabilities sum to one, which catches that class of bug.</p>
+<p>The terminal branch is a separate point mass:</p>
+<pre class="highlight"><code>        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">dones</span><span class="p">):</span>
+            <span class="n">position</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">rewards</span><span class="p">[</span><span class="n">dones</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">v_min</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">v_max</span><span class="p">)</span>
+            <span class="n">position</span> <span class="o">=</span> <span class="p">(</span><span class="n">position</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">v_min</span><span class="p">)</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">delta</span>
+            <span class="n">lower</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">position</span><span class="p">)</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">int</span><span class="p">),</span> <span class="mi">0</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">atoms</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+            <span class="n">upper</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">lower</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">atoms</span> <span class="o">-</span> <span class="mi">1</span><span class="p">)</span>
+            <span class="n">fraction</span> <span class="o">=</span> <span class="n">position</span> <span class="o">-</span> <span class="n">lower</span>
+            <span class="n">rows</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">dones</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">add</span><span class="o">.</span><span class="n">at</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">lower</span><span class="p">),</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="n">fraction</span><span class="p">)</span>
+            <span class="n">np</span><span class="o">.</span><span class="n">add</span><span class="o">.</span><span class="n">at</span><span class="p">(</span><span class="n">target</span><span class="p">,</span> <span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="n">upper</span><span class="p">),</span> <span class="n">fraction</span><span class="p">)</span>
+</code></pre>
+<p>A terminal transition has no future distribution to project. Its target is a
+delta at the reward, spread over the two neighbouring atoms. Using the next
+state's distribution here would inject the value of a state the agent has
+already left.</p>
+<h3 id="double-targets">Double targets <a class="header-anchor" href="#double-targets">#</a></h3>
+<p>The target function is shared by all variants. The double branch differs only
+in where the action comes from.</p>
+<pre class="highlight"><code>        <span class="n">next_values</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_forward</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">target_</span><span class="p">,</span> <span class="n">next_states</span><span class="p">)</span>
+        <span class="n">rows</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">next_states</span><span class="p">))</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">double</span><span class="p">:</span>
+            <span class="n">online</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_forward</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">params_</span><span class="p">,</span> <span class="n">next_states</span><span class="p">)</span>
+            <span class="n">best</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="p">(</span><span class="n">online</span> <span class="o">@</span> <span class="bp">self</span><span class="o">.</span><span class="n">support</span><span class="p">)</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">distributional</span>
+                <span class="k">else</span> <span class="n">online</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+            <span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">best</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="p">(</span><span class="n">next_values</span> <span class="o">@</span> <span class="bp">self</span><span class="o">.</span><span class="n">support</span><span class="p">)</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+                <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">distributional</span>
+                <span class="k">else</span> <span class="n">next_values</span><span class="o">.</span><span class="n">argmax</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">distributional</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_project</span><span class="p">(</span><span class="n">rewards</span><span class="p">,</span> <span class="n">next_values</span><span class="p">[</span><span class="n">rows</span><span class="p">,</span> <span class="n">best</span><span class="p">],</span> <span class="n">dones</span><span class="p">)</span>
+        <span class="n">bootstrap</span> <span class="o">=</span> <span class="n">next_values</span><span class="p">[</span><span class="n">rows</span><span class="p">,</span> <span class="n">best</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">rewards</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">gamma</span><span class="o">**</span><span class="bp">self</span><span class="o">.</span><span class="n">n_step</span> <span class="o">*</span> <span class="n">bootstrap</span> <span class="o">*</span> <span class="p">(</span><span class="o">~</span><span class="n">dones</span><span class="p">)</span>
+</code></pre>
+<p>The distributional branch selects the action by the expected value of the
+distribution, then projects the distribution at that action. The scalar branch
+returns the usual one-step or <span class="math inline">\(n\)</span>-step target. The discount is
+<span class="math inline">\(\gamma^{n_{\text{step}}}\)</span>, which is <span class="math inline">\(\gamma\)</span> for the one-step variants.</p>
+<h3 id="n-step-storage">N-step storage <a class="header-anchor" href="#n-step-storage">#</a></h3>
+<p>The buffer stores one transition per environment step for the one-step
+variants. The n-step variants keep a short queue and emit a transition only
+when the return is complete.</p>
+<pre class="highlight"><code>        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_step</span> <span class="o">==</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">replay_</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">action</span><span class="p">,</span> <span class="n">reward</span><span class="p">,</span> <span class="n">next_state</span><span class="p">,</span> <span class="n">done</span><span class="p">)</span>
+            <span class="k">return</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_pending</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">state</span><span class="p">,</span> <span class="n">action</span><span class="p">,</span> <span class="n">reward</span><span class="p">,</span> <span class="n">next_state</span><span class="p">,</span> <span class="n">done</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">done</span><span class="p">:</span>
+            <span class="k">while</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pending</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_emit</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_pending</span><span class="p">),</span> <span class="kc">True</span><span class="p">)</span>
+        <span class="k">elif</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_pending</span><span class="p">)</span> <span class="o">==</span> <span class="bp">self</span><span class="o">.</span><span class="n">n_step</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_emit</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">n_step</span><span class="p">,</span> <span class="kc">False</span><span class="p">)</span>
+</code></pre>
+<p>The emission sums the queued rewards with the discount and uses the state after
+the horizon as the bootstrap state.</p>
+<pre class="highlight"><code>        <span class="n">state</span><span class="p">,</span> <span class="n">action</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pending</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">0</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pending</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="mi">1</span><span class="p">]</span>
+        <span class="n">total</span> <span class="o">=</span> <span class="mf">0.0</span>
+        <span class="n">power</span> <span class="o">=</span> <span class="mf">1.0</span>
+        <span class="k">for</span> <span class="n">index</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">horizon</span><span class="p">):</span>
+            <span class="n">total</span> <span class="o">+=</span> <span class="n">power</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pending</span><span class="p">[</span><span class="n">index</span><span class="p">][</span><span class="mi">2</span><span class="p">]</span>
+            <span class="n">power</span> <span class="o">*=</span> <span class="bp">self</span><span class="o">.</span><span class="n">gamma</span>
+        <span class="n">next_state</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pending</span><span class="p">[</span><span class="n">horizon</span> <span class="o">-</span> <span class="mi">1</span><span class="p">][</span><span class="mi">3</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">replay_</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">state</span><span class="p">,</span> <span class="n">action</span><span class="p">,</span> <span class="n">total</span><span class="p">,</span> <span class="n">next_state</span><span class="p">,</span> <span class="n">terminal</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_pending</span><span class="o">.</span><span class="n">popleft</span><span class="p">()</span>
+</code></pre>
+<p>At the end of an episode the queue is flushed from the front, so the first
+emitted transition gets the full remaining horizon and later ones get shorter
+horizons. Every flushed transition is marked terminal, because none of them has
+a future state to bootstrap from.</p>
+<h3 id="the-update">The update <a class="header-anchor" href="#the-update">#</a></h3>
+<p>The update samples a batch, computes the target, evaluates the chosen actions
+and backpropagates only through those actions.</p>
+<pre class="highlight"><code>        <span class="n">target</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_targets</span><span class="p">(</span><span class="n">next_states</span><span class="p">,</span> <span class="n">rewards</span><span class="p">,</span> <span class="n">dones</span><span class="p">)</span>
+        <span class="n">output</span><span class="p">,</span> <span class="n">cache</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_forward</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">params_</span><span class="p">,</span> <span class="n">states</span><span class="p">)</span>
+        <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">distributional</span><span class="p">:</span>
+            <span class="n">chosen</span> <span class="o">=</span> <span class="n">output</span><span class="p">[</span><span class="n">rows</span><span class="p">,</span> <span class="n">actions</span><span class="p">]</span>
+            <span class="n">errors</span> <span class="o">=</span> <span class="o">-</span><span class="n">np</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">target</span> <span class="o">*</span> <span class="n">np</span><span class="o">.</span><span class="n">log</span><span class="p">(</span><span class="n">chosen</span> <span class="o">+</span> <span class="mf">1e-8</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+            <span class="n">dout</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">output</span><span class="p">)</span>
+            <span class="n">dout</span><span class="p">[</span><span class="n">rows</span><span class="p">,</span> <span class="n">actions</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
+                <span class="p">(</span><span class="n">chosen</span> <span class="o">-</span> <span class="n">target</span><span class="p">)</span> <span class="o">*</span> <span class="n">weights</span><span class="p">[:,</span> <span class="kc">None</span><span class="p">]</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">states</span><span class="p">)</span>
+            <span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">delta</span> <span class="o">=</span> <span class="n">output</span><span class="p">[</span><span class="n">rows</span><span class="p">,</span> <span class="n">actions</span><span class="p">]</span> <span class="o">-</span> <span class="n">target</span>
+            <span class="n">errors</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">abs</span><span class="p">(</span><span class="n">delta</span><span class="p">)</span>
+            <span class="n">dout</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">output</span><span class="p">)</span>
+            <span class="n">dout</span><span class="p">[</span><span class="n">rows</span><span class="p">,</span> <span class="n">actions</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">delta</span><span class="p">,</span> <span class="o">-</span><span class="mf">1.0</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span> <span class="o">*</span> <span class="n">weights</span> <span class="o">/</span> <span class="nb">len</span><span class="p">(</span><span class="n">states</span><span class="p">)</span>
+</code></pre>
+<p>For the scalar variants, <code>dout</code> is zero for every action except the one that was
+taken; the Huber gradient is the clipped delta. For the distributional variants,
+the gradient of the cross-entropy with respect to the logits is the predicted
+distribution minus the target distribution, again only for the chosen action.
+The <code>errors</code> are the priorities for the next replay update.</p>
+<h3 id="target-synchronisation">Target synchronisation <a class="header-anchor" href="#target-synchronisation">#</a></h3>
+<p>The training loop alternates environment steps and gradient steps, and copies
+the online parameters into the target every <code>target_sync</code> steps.</p>
+<pre class="highlight"><code>            <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">replay_</span><span class="o">.</span><span class="n">size</span> <span class="o">&gt;=</span> <span class="bp">self</span><span class="o">.</span><span class="n">warmup</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_update</span><span class="p">()</span>
+            <span class="k">if</span> <span class="p">(</span><span class="n">step</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">%</span> <span class="bp">self</span><span class="o">.</span><span class="n">target_sync</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">target_</span> <span class="o">=</span> <span class="p">{</span>
+                    <span class="n">key</span><span class="p">:</span> <span class="n">value</span><span class="o">.</span><span class="n">copy</span><span class="p">()</span> <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">value</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">params_</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+                <span class="p">}</span>
+</code></pre>
+<p>The warm-up matters: updating before the buffer has enough transitions would
+train the same few samples repeatedly. The target copy is a full dictionary
+copy, so the two networks never share arrays.</p>
+<h2 id="complexity">Complexity <a class="header-anchor" href="#complexity">#</a></h2>
+<p>Let <span class="math inline">\(n\)</span> be the number of states, <span class="math inline">\(m\)</span> the number of actions, <span class="math inline">\(d\)</span> the hidden
+width, <span class="math inline">\(K\)</span> the number of atoms, <span class="math inline">\(B\)</span> the batch size and <span class="math inline">\(N\)</span> the replay capacity.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Operation</th>
+<th style="text-align:left">Time</th>
+<th style="text-align:left">Memory</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">Forward, scalar</td>
+<td style="text-align:left"><span class="math inline">\(O(d(n+m))\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(d(n+m))\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">Forward, distributional</td>
+<td style="text-align:left"><span class="math inline">\(O(d(n+mK))\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(d(n+mK))\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">Backward</td>
+<td style="text-align:left">same as forward</td>
+<td style="text-align:left">same as forward</td>
+</tr>
+<tr>
+<td style="text-align:left">Uniform sample</td>
+<td style="text-align:left"><span class="math inline">\(O(B)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(N)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">Prioritised sample</td>
+<td style="text-align:left"><span class="math inline">\(O(N+B\log N)\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(N)\)</span></td>
+</tr>
+<tr>
+<td style="text-align:left">One gradient step</td>
+<td style="text-align:left"><span class="math inline">\(O(Bd(n+mK))\)</span></td>
+<td style="text-align:left"><span class="math inline">\(O(Bd(n+mK))\)</span></td>
+</tr>
+</tbody>
+</table>
+<p>The network is tiny in this atom: <span class="math inline">\(n=6\)</span>, <span class="math inline">\(m=2\)</span>, <span class="math inline">\(d=32\)</span> and <span class="math inline">\(K=51\)</span>. The parameter
+count is dominated by the output layer, which is <span class="math inline">\(32\cdot102=3{,}264\)</span> numbers
+for the categorical head. The replay buffer stores 2,000 transitions; each
+transition is six integers and two floats, so the buffer is negligible next to
+the network.</p>
+<p>The demo performs 7,801 gradient steps for most variants and 7,799 for
+<code>rainbow_lite</code>, because the n-step queue delays the first stored transition by
+two environment steps. Each step uses a batch of 64. The exact reference costs
+a few thousand value-iteration sweeps over six states, which is far cheaper than
+one gradient step.</p>
+<h2 id="failure-modes">Failure modes <a class="header-anchor" href="#failure-modes">#</a></h2>
+<ol>
+<li>
+<p><strong>The deadly triad.</strong> Off-policy data, bootstrapping and function
+approximation can diverge together, even when each is stable alone. Baird's
+counterexample is the standard demonstration. Replay, target networks and
+small step sizes reduce the risk; they do not remove it. A diverging loss is
+a signal to lower the learning rate, shrink the network or increase the
+target-sync interval.</p>
+</li>
+<li>
+<p><strong>Correlated replay.</strong> A buffer that is too small, or sampling that follows
+the episode order, reintroduces the correlation the buffer was meant to
+remove. The network overfits the recent past and forgets old states. A
+capacity of at least a few thousand transitions and uniform sampling are the
+baseline; prioritised sampling changes the distribution but not the need for
+coverage.</p>
+</li>
+<li>
+<p><strong>A target network that is too fast or too slow.</strong> Copying every step
+removes the stabilising lag; copying too rarely leaves the target far from
+the online values and slows learning. The right interval depends on the
+learning rate and the environment. The demo uses 100 steps, roughly the
+length of several corridor episodes.</p>
+</li>
+<li>
+<p><strong>Maximisation bias.</strong> The max in the target picks the largest noisy action
+value, so Q-learning overestimates. Double DQN reduces the bias by choosing
+the action with the online network and evaluating it with the target
+network. The fix is not free: if the online network is badly wrong, it can
+choose a bad action, and the target will evaluate that bad action.</p>
+</li>
+<li>
+<p><strong>C51 support mismatch.</strong> Rewards outside <span class="math inline">\([v_{\min},v_{\max}]\)</span> are clipped,
+so the distribution cannot represent them. Too few atoms make the projection
+coarse; too many atoms make the output layer large and the cross-entropy
+noisy. The support should cover the returns the agent can actually see, with
+a little margin. The demo uses <span class="math inline">\([-1.2,1.2]\)</span> for rewards in <span class="math inline">\([-1,1]\)</span>.</p>
+</li>
+<li>
+<p><strong>Prioritisation bias.</strong> Sampling by TD error over-represents transitions
+that are hard, which can be exactly the transitions whose targets are wrong.
+Importance weights correct the bias in expectation, but the variance can be
+large. A high exponent <span class="math inline">\(\alpha\)</span> concentrates the buffer on a few samples; a
+low exponent approaches uniform replay. The demo uses 0.4 for stability.</p>
+</li>
+<li>
+<p><strong>Off-policy n-step bias.</strong> The intermediate rewards in an <span class="math inline">\(n\)</span>-step return
+come from the behaviour policy, while the bootstrap is greedy. The fixed
+point is not <span class="math inline">\(Q^*\)</span> unless the behaviour is greedy. Importance sampling can
+correct the return, at the cost of variance. The practical alternatives are
+a small exploration rate, a behaviour policy close to greedy, or one-step
+targets. The demo's error of 0.016 to 0.028 is this bias, not an optimisation
+failure.</p>
+</li>
+<li>
+<p><strong>Duelling identifiability.</strong> Without the mean subtraction, the value and
+advantage streams can drift by a constant. The subtraction fixes the gauge,
+but it also means the value stream is the average over actions, not the
+value of the greedy action. Reading <span class="math inline">\(V\)</span> as the state value without accounting
+for the advantages is a common mistake.</p>
+</li>
+<li>
+<p><strong>Reward scale and learning rate.</strong> The Huber threshold and the learning
+rate are not scale-free. Multiplying the rewards by ten multiplies the TD
+errors by ten and can make Adam's fixed step size too large. Normalise the
+rewards, or tune the learning rate after changing their scale.</p>
+</li>
+<li>
+<p><strong>Exploration that never covers the state space.</strong> A greedy behaviour
+policy on a corridor with a pit may never visit the pit, so its value stays
+at the initial guess. The demo randomises the start state and keeps
+<span class="math inline">\(\epsilon=0.05\)</span>, which is enough to see every state without making the
+n-step bias large.</p>
+</li>
+</ol>
+<h2 id="applications">Applications <a class="header-anchor" href="#applications">#</a></h2>
+<p>DQN made deep reinforcement learning practical on Atari, where the state is a
+stack of pixels and the action set is small. The original system learned seven
+games from the same architecture and outperformed prior methods on several of
+them. Double DQN, duelling, prioritised replay and C51 each improved the
+benchmark, and Rainbow combined them into a single agent that was stronger than
+any of its parts.</p>
+<p>Outside games, DQN-style agents are used for discrete control and allocation:
+data-centre cooling, inventory replenishment, energy storage, traffic signal
+control and recommendation policies that optimise long-term engagement. The
+distributional variants are attractive when the risk matters, because the
+predicted distribution separates the mean from the tail. C51 is the simplest
+distributional method; QR-DQN and IQN replace the fixed support with quantiles
+or a continuous quantile function.</p>
+<p>The limitations are equally important. DQN handles discrete actions; continuous
+control needs actor-critic methods such as DDPG, TD3 or SAC. It is sample
+hungry, sensitive to reward scale and prone to overestimation. The tabular
+corridor in this atom is a testbed for the machinery, not a benchmark: it makes
+the failure modes visible and the exact answer cheap to compute.</p>
+<h2 id="references">References <a class="header-anchor" href="#references">#</a></h2>
+<ul>
+<li>Mnih, Kavukcuoglu, Silver et al. (2015), <em>Human-level Control through Deep
+Reinforcement Learning</em>. The original DQN with replay and target networks.</li>
+<li>van Hasselt, Guez and Silver (2016), <em>Deep Reinforcement Learning with Double
+Q-Learning</em>. The decoupled selection and evaluation target.</li>
+<li>Wang, Schaul, Hessel et al. (2016), <em>Dueling Network Architectures for Deep
+Reinforcement Learning</em>. The value and advantage decomposition.</li>
+<li>Schaul, Quan, Antonoglou and Silver (2016), <em>Prioritized Experience Replay</em>.
+Proportional prioritisation and importance weights.</li>
+<li>Bellemare, Dabney and Munos (2017), <em>A Distributional Perspective on
+Reinforcement Learning</em>. C51 and the projected Bellman operator.</li>
+<li>Hessel, Modayil, van Hasselt et al. (2018), <em>Rainbow: Combining Improvements
+in Deep Reinforcement Learning</em>. The six-component agent.</li>
+<li>Baird (1995), <em>Residual Algorithms: Reinforcement Learning with Function
+Approximation</em>. The divergence example behind the deadly triad.</li>
+<li>Sutton and Barto (2018), <em>Reinforcement Learning: An Introduction</em>. The
+Bellman equations, n-step returns and the control setting.</li>
+<li>Dabney, Rowland, Bellemare and Munos (2018), <em>Distributional Reinforcement
+Learning with Quantile Regression</em>. The quantile successor to C51.</li>
+</ul>
+</div><nav class="pager" aria-label="Pagination"><a class="prev" href="td_learning.html"><small>Previous</small><span>Temporal-difference learning</span></a><a class="next" href="../19-tabular/index.html"><small>Next</small><span>19 · Tabular frontier</span></a></nav></div><aside class="layout__rail" aria-label="Section"><div class="rail-inner"><p class="rail-title">18 · Reinforcement learning</p><ul class="rail-list"><li><a href="mdp.html"><span class="tick">✓</span><span>MDP solvers</span></a></li><li><a href="td_learning.html"><span class="tick">✓</span><span>Temporal-difference learning</span></a></li><li><a href="dqn.html" aria-current="page"><span class="tick">✓</span><span>DQN</span></a></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>REINFORCE</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Actor-critic</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>PPO</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>SAC</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Bandits</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>TRPO</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>DDPG</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>TD3</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Model-based RL</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>AlphaZero</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Imitation learning</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Reward modelling &amp; DPO</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Offline RL</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Exploration bonuses</span></span></li><li><span class="muted" style="display:flex;gap:.4rem;padding:.22rem 0;font-size:.875rem;opacity:.72"><span class="dot">·</span><span>Multi-agent RL</span></span></li></ul><div class="rail-sub"><p class="rail-title">Chapters</p><ul class="rail-list"><li><a href="../17-recommender/index.html"><span class="jump">← 17 · Recommenders &amp; ranking</span></a></li><li><a href="../19-tabular/index.html"><span class="jump">19 · Tabular frontier&nbsp;→</span></a></li></ul></div><div class="rail-sub rail-toc"><p class="rail-title">On this page</p><ul class="rail-list"><li class="lvl2"><a href="#intuition">Intuition</a></li><li class="lvl2"><a href="#variants">Variants</a></li><li class="lvl2"><a href="#derivation">Derivation</a></li><li class="lvl3"><a href="#the-bellman-target">The Bellman target</a></li><li class="lvl3"><a href="#why-a-target-network-is-needed">Why a target network is needed</a></li><li class="lvl3"><a href="#double-q-learning">Double Q-learning</a></li><li class="lvl3"><a href="#dueling-architecture">Dueling architecture</a></li><li class="lvl3"><a href="#prioritised-replay">Prioritised replay</a></li><li class="lvl3"><a href="#n-step-returns">N-step returns</a></li><li class="lvl3"><a href="#c51-a-distribution-over-returns">C51: a distribution over returns</a></li><li class="lvl3"><a href="#rainbow-lite">Rainbow-lite</a></li><li class="lvl2"><a href="#code-walkthrough">Code walkthrough</a></li><li class="lvl3"><a href="#the-environment">The environment</a></li><li class="lvl3"><a href="#prioritised-sampling">Prioritised sampling</a></li><li class="lvl3"><a href="#the-duelling-head">The duelling head</a></li><li class="lvl3"><a href="#the-c51-projection">The C51 projection</a></li><li class="lvl3"><a href="#double-targets">Double targets</a></li><li class="lvl3"><a href="#n-step-storage">N-step storage</a></li><li class="lvl3"><a href="#the-update">The update</a></li><li class="lvl3"><a href="#target-synchronisation">Target synchronisation</a></li><li class="lvl2"><a href="#complexity">Complexity</a></li><li class="lvl2"><a href="#failure-modes">Failure modes</a></li><li class="lvl2"><a href="#applications">Applications</a></li><li class="lvl2"><a href="#references">References</a></li></ul></div></div></aside></div>
+</main>
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <span>MLAtoms · MIT · built from Markdown</span>
+    <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/18-reinforcement-learning/dqn.md">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../index.html">Home</a></nav>
+  </div>
+</footer>
+<script src="../assets/site.js?v=c30b083d" defer></script>
+</body>
+</html>
