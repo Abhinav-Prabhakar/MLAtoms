@@ -84,12 +84,18 @@ def test_search_index_covers_every_page(built: Path) -> None:
     assert all(entry["t"] and entry["b"] for entry in index)
 
 
+def pretty(path: str) -> str:
+    """A page's canonical URL path: directory indexes lose `index.html`."""
+    return path[: -len("index.html")] if path.endswith("index.html") else path
+
+
 def test_sitemap_lists_every_page(built: Path) -> None:
     sitemap = (built / "sitemap.xml").read_text()
     locs = {
-        url.replace(site.SITE["url"], "") for url in re.findall(r"<loc>([^<]+)</loc>", sitemap)
+        pretty(url.replace(site.SITE["url"], ""))
+        for url in re.findall(r"<loc>([^<]+)</loc>", sitemap)
     }
-    assert locs == published(built)
+    assert locs == {pretty(path) for path in published(built)}
 
 
 def test_implemented_atoms_get_a_companion_and_a_listing(built: Path) -> None:

@@ -191,7 +191,10 @@ class Page:
 
     @property
     def url(self) -> str:
-        return SITE["url"] + self.out
+        out = self.out
+        if out.endswith("index.html"):
+            out = out[: -len("index.html")]
+        return SITE["url"] + out
 
     @property
     def root(self) -> str:
@@ -361,6 +364,22 @@ ICON_SUN = (
     '<path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6'
     'M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg>'
 )
+ICON_MOON = (
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" '
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    '<path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.6 8.6 0 1 0 10.7 10.7Z"/></svg>'
+)
+ICON_SYSTEM = (
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" '
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    '<rect x="3" y="4.5" width="18" height="12" rx="2"/>'
+    '<path d="M9 20.5h6M12 16.5v4"/></svg>'
+)
+ICON_CHECK = (
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" '
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+    '<path d="m5 12.5 4.2 4.2L19 7"/></svg>'
+)
 ICON_SEARCH = (
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" '
     'stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.4"/>'
@@ -383,6 +402,7 @@ def head(page: Page, og_type: str, extra: str = "") -> str:
     canonical = esc(page.url)
     title = esc(page.title if page.kind == "home" else f"{page.title} · MLAtoms")
     og_image = esc(SITE["url"] + "assets/og.png")
+    robots = "noindex, follow" if page.kind == "404" else "index, follow, max-image-preview:large"
     jsonld = {
         "home": {"@type": "WebSite", "name": SITE["name"], "url": SITE["url"]},
         "chapter": {"@type": "CollectionPage", "name": page.title},
@@ -392,9 +412,22 @@ def head(page: Page, og_type: str, extra: str = "") -> str:
         "source": {"@type": "SoftwareSourceCode", "name": page.title, "programmingLanguage": "Python"},
         "404": {"@type": "WebPage", "name": page.title},
     }.get(page.kind, {"@type": "WebPage", "name": page.title})
-    jsonld.update({"@context": "https://schema.org", "url": page.url, "description": page.description})
+    jsonld.update(
+        {
+            "@context": "https://schema.org",
+            "url": page.url,
+            "description": page.description,
+            "inLanguage": "en",
+        }
+    )
+    if page.kind != "home":
+        jsonld["isPartOf"] = {"@type": "WebSite", "name": SITE["name"], "url": SITE["url"]}
+    if page.kind in ("atom", "doc", "source"):
+        jsonld["author"] = {"@type": "Person", "name": "Abhinav Prabhakar"}
     if page.src is not None:
         jsonld["license"] = f"{SITE['repo']}/blob/main/LICENSE"
+    if page.kind == "source":
+        jsonld["codeRepository"] = SITE["repo"]
     return f"""<!doctype html>
 <html lang="en">
 <head>
@@ -404,26 +437,33 @@ def head(page: Page, og_type: str, extra: str = "") -> str:
 <meta name="description" content="{desc}">
 <meta name="author" content="Abhinav Prabhakar">
 <meta name="generator" content="tools/site.py">
+<meta name="application-name" content="MLAtoms">
+<meta name="apple-mobile-web-app-title" content="MLAtoms">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="format-detection" content="telephone=no">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0d0e10" media="(prefers-color-scheme: dark)">
-<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#fbfaf7" data-theme-color>
+<meta name="robots" content="{robots}">
 <link rel="canonical" href="{canonical}">
 <link rel="icon" href="{root}assets/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="{root}assets/favicon.ico" sizes="48x48">
 <link rel="apple-touch-icon" href="{root}assets/apple-touch-icon.png">
 <link rel="manifest" href="{root}site.webmanifest">
 <link rel="sitemap" href="{root}sitemap.xml" type="application/xml">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
 <meta property="og:type" content="{og_type}">
 <meta property="og:site_name" content="MLAtoms">
 <meta property="og:title" content="{esc(page.title)}">
 <meta property="og:description" content="{desc}">
 <meta property="og:url" content="{canonical}">
 <meta property="og:image" content="{og_image}">
+<meta property="og:image:secure_url" content="{og_image}">
+<meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="MLAtoms — the periodic table of machine learning">
-<meta property="og:locale" content="en_US">
+<meta property="og:locale" content="en_GB">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{esc(page.title)}">
 <meta name="twitter:description" content="{desc}">
@@ -432,10 +472,19 @@ def head(page: Page, og_type: str, extra: str = "") -> str:
 <script type="application/ld+json">{json.dumps(jsonld)}</script>
 <link rel="stylesheet" href="{root}assets/style.css?v={ASSET_V}">
 <script>
-  try {{
-    var t = localStorage.getItem("mlatoms-theme");
-    if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
-  }} catch (e) {{}}
+  (function () {{
+    var d = document.documentElement, c = "system";
+    try {{
+      var s = localStorage.getItem("mlatoms-theme");
+      if (s === "light" || s === "dark") c = s;
+    }} catch (e) {{}}
+    if (c !== "system") d.dataset.theme = c;
+    d.dataset.themeChoice = c;
+    var dark = c === "dark" || (c === "system" && window.matchMedia &&
+      window.matchMedia("(prefers-color-scheme: dark)").matches);
+    var m = document.querySelector("meta[data-theme-color]");
+    if (m) m.setAttribute("content", dark ? "#0d0e10" : "#fbfaf7");
+  }})();
 </script>
 {extra}</head>"""
 
@@ -464,9 +513,33 @@ def header(page: Page) -> str:
       <span class="icon-btn__label">Search</span>
       <kbd class="search-key">/</kbd>
     </button>
-    <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch theme">
-      <span aria-hidden="true">{ICON_SUN}</span>
-    </button>
+    <div class="theme-control">
+      <button class="icon-btn" type="button" data-theme-toggle aria-haspopup="menu"
+        aria-expanded="false" aria-controls="theme-menu" aria-label="Change theme">
+        <span aria-hidden="true" data-theme-icon>{ICON_SUN}</span>
+      </button>
+      <div class="theme-menu" id="theme-menu" data-theme-menu role="menu" hidden>
+        <p class="theme-menu__title" role="presentation">Appearance</p>
+        <button type="button" role="menuitemradio" data-theme-choice="system"
+          aria-checked="false">
+          <span class="theme-menu__icon">{ICON_SYSTEM}</span>
+          <span class="theme-menu__label">System <small>Device</small></span>
+          <span class="theme-menu__check">{ICON_CHECK}</span>
+        </button>
+        <button type="button" role="menuitemradio" data-theme-choice="light"
+          aria-checked="false">
+          <span class="theme-menu__icon">{ICON_SUN}</span>
+          <span class="theme-menu__label">Light</span>
+          <span class="theme-menu__check">{ICON_CHECK}</span>
+        </button>
+        <button type="button" role="menuitemradio" data-theme-choice="dark"
+          aria-checked="false">
+          <span class="theme-menu__icon">{ICON_MOON}</span>
+          <span class="theme-menu__label">Dark</span>
+          <span class="theme-menu__check">{ICON_CHECK}</span>
+        </button>
+      </div>
+    </div>
   </div>
 </header>
 <dialog class="search" aria-label="Search MLAtoms">
@@ -475,8 +548,8 @@ def header(page: Page) -> str:
     <input type="search" name="q" placeholder="Search atoms, variants, chapters…" autocomplete="off" spellcheck="false" aria-label="Search query">
     <kbd class="search-key">esc</kbd>
   </form>
-  <ul class="search__results"></ul>
-  <p class="search__status search__hint">Type to search atoms, variants, chapters and docs.</p>
+  <ul class="search__results" aria-label="Search results"></ul>
+  <p class="search__status search__hint" role="status" aria-live="polite" aria-atomic="true">Type to search atoms, variants, chapters and docs.</p>
 </dialog>"""
 
 
@@ -743,14 +816,20 @@ or <kbd class="search-key">⌘K</kbd>.</p>"""
 # --------------------------------------------------------------------------- #
 # Assets
 # --------------------------------------------------------------------------- #
-def _mark(size: int, bg: str = "#0d0e10", fg: str = "#ff8f63", dot: str = "#f6f4ef"):
+def _mark(
+    size: int,
+    bg: str | None = None,
+    fg: str = "#c2552a",
+    dot: str = "#77756e",
+):
     from PIL import Image, ImageDraw
 
     scale = 4
     s = size * scale
     img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    d.rounded_rectangle([0, 0, s - 1, s - 1], radius=s * 0.22, fill=bg)
+    if bg:
+        d.rounded_rectangle([0, 0, s - 1, s - 1], radius=s * 0.22, fill=bg)
     pad = s * 0.20
     d.ellipse([pad, pad, s - pad, s - pad], outline=fg, width=max(2, int(s * 0.069)))
     radius = s * 0.097
@@ -807,7 +886,7 @@ def write_assets(out: Path) -> list[str]:
     _mark(64).save(dest / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48)])
     made.append("assets/favicon.ico")
     for size, name in ((180, "apple-touch-icon.png"), (512, "icon-512.png")):
-        _mark(size).save(dest / name)
+        _mark(size, bg="#fbfaf7").save(dest / name)
         made.append(f"assets/{name}")
 
     W, H = 1200, 630
@@ -816,7 +895,7 @@ def write_assets(out: Path) -> list[str]:
     for y in range(H):
         t = y / (H - 1)
         d.line([(0, y), (W, y)], fill=(13 + int(6 * t), 14 + int(6 * t), 16 + int(8 * t)))
-    mark = _mark(96)
+    mark = _mark(96, fg="#ff8f63", dot="#f6f4ef")
     card.paste(mark, (72, 64), mark)
     big = _font(88, serif=True)
     mid = _font(33)
@@ -871,11 +950,14 @@ def build(out: Path = OUT) -> tuple[list[Page], list[Page]]:
         "name": "MLAtoms",
         "short_name": "MLAtoms",
         "description": SITE["description"],
+        "lang": "en",
+        "dir": "ltr",
+        "categories": ["education", "reference"],
         "start_url": "./",
         "scope": "./",
         "display": "standalone",
-        "background_color": "#0d0e10",
-        "theme_color": "#0d0e10",
+        "background_color": "#fbfaf7",
+        "theme_color": "#fbfaf7",
         "icons": [
             {"src": "assets/favicon.svg", "sizes": "any", "type": "image/svg+xml"},
             {"src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png"},

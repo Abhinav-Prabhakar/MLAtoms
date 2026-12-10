@@ -1,6 +1,6 @@
 # Conventions
 
-The rules below exist so that 250 atoms written over months still read like one
+The rules below exist so that 310 atoms written over months still read like one
 person wrote them. They are enforced by review, and partly by
 `uv run python tools/catalog.py check`.
 

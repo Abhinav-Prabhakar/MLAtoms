@@ -23,7 +23,7 @@ says where the thing is actually the right tool.
   `BaseEstimator`, no pipelines, no hidden preprocessing.
 - **Every variant.** `attention` ships multi-head, MQA, GQA, sliding-window,
   linear and a tiled flash-style kernel in the same file, behind `variant=`.
-  The catalog lists 1,300+ named variants across ~250 atoms.
+  The catalog lists 1,700+ named variants across 310 atoms.
 - **Honest documentation.** The `.md` is not a paper summary. It is what you
   needed the first time you implemented it, including the part that breaks.
 
