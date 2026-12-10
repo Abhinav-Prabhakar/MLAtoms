@@ -6,9 +6,10 @@ page, each chapter index, each atom companion and each document under `docs/`.
 Every atom also gets a highlighted source listing.
 
 Nothing here is a framework. `build` writes a self-contained `docs/` tree with
-per-page metadata, Open Graph cards, a favicon, a search index, a sitemap and a
-404 page; `check` builds and then proves every internal link resolves. That tree
-is committed, and GitHub Pages serves it from `main` / `docs`.
+per-page metadata, an Open Graph card for every atom, a favicon, a search index,
+`llms.txt`, a service worker, a sitemap and a 404 page; `check` builds and then
+proves every internal link resolves. That tree is committed, and GitHub Pages
+serves it from `main` / `docs`.
 
 Usage:
     uv run python tools/site.py build
@@ -43,6 +44,15 @@ ASSETS = ROOT / "tools" / "site_assets"
 OUT = ROOT / "docs"
 CATALOG = ROOT / "catalog.json"
 
+# Helper modules live next to this file; running it as a script puts `tools/`
+# on the path automatically, but importing it from a test does not.
+if str(ASSETS.parent) not in sys.path:
+    sys.path.insert(0, str(ASSETS.parent))
+
+import llms  # noqa: E402
+import og  # noqa: E402
+from search_data import anchor_variants, source_entry, variant_entries  # noqa: E402
+
 SITE = {
     "name": "MLAtoms",
     "url": "https://abhinav-prabhakar.github.io/MLAtoms/",
@@ -66,8 +76,10 @@ def asset_version() -> str:
     URL unknown to the cache and leaves the old one harmless.
     """
     digest = hashlib.sha1()
-    for name in ("style.css", "site.js"):
-        digest.update((ASSETS / name).read_bytes())
+    for name in ("style.css", "site.js", "search.js", "nav.js", "reading.js", "sw.js"):
+        path = ASSETS / name
+        if path.is_file():
+            digest.update(path.read_bytes())
     return digest.hexdigest()[:8]
 
 
@@ -188,6 +200,8 @@ class Page:
     search: str = ""
     summary: str = ""
     base: str | None = None
+    og: str = ""
+    anchors: list[str] = field(default_factory=list)
 
     @property
     def url(self) -> str:
@@ -286,6 +300,7 @@ def collect() -> tuple[list[Page], list[Page]]:
             doc = cdir / f"{stem}.md"
             text = doc.read_text()
             body, heads = render(text)
+            body, anchors = anchor_variants(body, entry["variants"])
             # the doc's own subtitle line duplicates the page meta bar
             body = re.sub(
                 rf"<p><code>{re.escape(stem)}\.py</code>.*?</p>\s*", "", body, count=1, flags=re.S
@@ -305,6 +320,8 @@ def collect() -> tuple[list[Page], list[Page]]:
                     entry=entry,
                     series="main",
                     search=" ".join(entry["variants"]),
+                    og=f"assets/og/{chapter['dir']}/{stem}.png",
+                    anchors=anchors,
                 )
             )
             sources.append(
@@ -401,7 +418,10 @@ def head(page: Page, og_type: str, extra: str = "") -> str:
     desc = esc(page.description)
     canonical = esc(page.url)
     title = esc(page.title if page.kind == "home" else f"{page.title} · MLAtoms")
-    og_image = esc(SITE["url"] + "assets/og.png")
+    og_image = esc(SITE["url"] + (page.og or "assets/og.png"))
+    og_alt = esc(
+        f"{page.title} · MLAtoms" if page.kind == "atom" else "MLAtoms — the periodic table of machine learning"
+    )
     robots = "noindex, follow" if page.kind == "404" else "index, follow, max-image-preview:large"
     jsonld = {
         "home": {"@type": "WebSite", "name": SITE["name"], "url": SITE["url"]},
@@ -462,13 +482,13 @@ def head(page: Page, og_type: str, extra: str = "") -> str:
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="MLAtoms — the periodic table of machine learning">
+<meta property="og:image:alt" content="{og_alt}">
 <meta property="og:locale" content="en_GB">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{esc(page.title)}">
 <meta name="twitter:description" content="{desc}">
 <meta name="twitter:image" content="{og_image}">
-<meta name="twitter:image:alt" content="The MLAtoms wordmark and tagline">
+<meta name="twitter:image:alt" content="{og_alt}">
 <script type="application/ld+json">{json.dumps(jsonld)}</script>
 <link rel="stylesheet" href="{root}assets/style.css?v={ASSET_V}">
 <script>
@@ -491,6 +511,12 @@ def head(page: Page, og_type: str, extra: str = "") -> str:
 
 def header(page: Page) -> str:
     root = page.root
+    cat = load_catalog()
+    atoms = sum(len(c["entries"]) for c in cat["chapters"])
+    variants = sum(len(e["variants"]) for c in cat["chapters"] for e in c["entries"])
+    totals = (
+        f"{atoms} atoms · {variants:,} variants · {len(cat['chapters'])} chapters"
+    )
     at_chapters = ' aria-current="page"' if page.kind in ("chapter", "atom", "source", "home") else ""
     at_docs = ' aria-current="page"' if page.kind in ("doc", "docs-index") else ""
     nav = "".join(
@@ -542,7 +568,7 @@ def header(page: Page) -> str:
     </div>
   </div>
 </header>
-<dialog class="search" aria-label="Search MLAtoms">
+<dialog class="search" data-search aria-label="Search MLAtoms" data-totals="{totals}">
   <form class="search__form" method="dialog" role="search">
     {ICON_SEARCH}
     <input type="search" name="q" placeholder="Search atoms, variants, chapters…" autocomplete="off" spellcheck="false" aria-label="Search query">
@@ -637,6 +663,11 @@ def page_meta(page: Page) -> str:
             f'<span>{len(entry["variants"])} variants</span>'
             '<span class="page-meta__sep">/</span>'
             f'<a href="{esc(entry["file"])}.html">source</a>'
+            '<span class="page-meta__sep">/</span>'
+            f'<button class="page-meta__action" type="button" '
+            f'data-copy-markdown="{esc(Path(entry["file"]).stem)}.md" '
+            'aria-label="Copy Markdown" title="Copy this atom as Markdown">'
+            "Copy Markdown</button>"
             "</p>"
         )
     if page.kind == "chapter" and page.chapter:
@@ -673,8 +704,8 @@ def hero() -> str:
   </div>
   <ul class="stats">
     <li><b>{len(cat["chapters"])}</b><span>chapters</span></li>
-    <li><b>{atoms}</b><span>atoms</span></li>
-    <li><b>{variants}</b><span>variants</span></li>
+    <li><b>{atoms:,}</b><span>atoms</span></li>
+    <li><b>{variants:,}</b><span>variants</span></li>
   </ul>
 </div>"""
 
@@ -702,7 +733,7 @@ def footer(page: Page) -> str:
     return f"""<footer class="site-footer">
   <div class="site-footer__inner">
     <span>MLAtoms · {SITE["license"]} · built from Markdown</span>
-    <nav aria-label="Footer">{edit}<a href="{page.root}docs/index.html">Docs</a><a href="{page.root}index.html">Home</a></nav>
+    <nav aria-label="Footer">{edit}<a href="{page.root}docs/index.html">Docs</a><a href="{page.root}llms.txt">llms.txt</a><a href="{page.root}index.html">Home</a></nav>
   </div>
 </footer>"""
 
@@ -724,7 +755,7 @@ def pager(page: Page, pages: list[Page]) -> str:
         if target is None:
             return ""
         return (
-            f'<a class="{css}" href="{esc(page.href(target))}"><small>{label}</small>'
+            f'<a class="{css}" rel="{css}" href="{esc(page.href(target))}"><small>{label}</small>'
             f"<span>{esc(target.title)}</span></a>"
         )
 
@@ -760,15 +791,25 @@ def render_page(page: Page, pages: list[Page]) -> str:
         f"{rail(page, pages)}</div>"
     )
     og_type = "website" if page.kind in ("home", "chapter") else "article"
+    context = (
+        f"{page.chapter['id']} · {page.chapter['title']}"
+        if page.chapter
+        else "Documents"
+        if page.kind in ("doc", "docs-index")
+        else "MLAtoms"
+    )
 
     return f"""{head(page, og_type, extra)}
-<body data-root="{root}">
+<body data-root="{root}" data-kind="{page.kind}" data-page-title="{esc(page.title)}" data-page-context="{esc(context)}">
 {header(page)}
 <main id="main" class="shell">
 {content}
 </main>
 {footer(page)}
 <script src="{root}assets/site.js?v={ASSET_V}" defer></script>
+<script src="{root}assets/search.js?v={ASSET_V}" defer></script>
+<script src="{root}assets/nav.js?v={ASSET_V}" defer></script>
+<script src="{root}assets/reading.js?v={ASSET_V}" defer></script>
 </body>
 </html>
 """
@@ -873,15 +914,17 @@ def _font(size: int, *, serif: bool = False):
 
 
 def write_assets(out: Path) -> list[str]:
-    """Copy the stylesheet and script, draw the raster icons and the OG card."""
-    from PIL import Image, ImageDraw
-
+    """Copy the stylesheet and scripts, draw the raster icons and the OG cards."""
     dest = out / "assets"
     dest.mkdir(parents=True, exist_ok=True)
     made = []
-    for name in ("style.css", "site.js", "favicon.svg"):
+    for name in ("style.css", "site.js", "search.js", "nav.js", "reading.js", "favicon.svg"):
         shutil.copy2(ASSETS / name, dest / name)
         made.append(f"assets/{name}")
+
+    worker = (ASSETS / "sw.js").read_text().replace("__ASSET_V__", ASSET_V)
+    (out / "sw.js").write_text(worker)
+    made.append("sw.js")
 
     _mark(64).save(dest / "favicon.ico", sizes=[(16, 16), (32, 32), (48, 48)])
     made.append("assets/favicon.ico")
@@ -889,33 +932,28 @@ def write_assets(out: Path) -> list[str]:
         _mark(size, bg="#fbfaf7").save(dest / name)
         made.append(f"assets/{name}")
 
-    W, H = 1200, 630
-    card = Image.new("RGB", (W, H), "#0d0e10")
-    d = ImageDraw.Draw(card)
-    for y in range(H):
-        t = y / (H - 1)
-        d.line([(0, y), (W, y)], fill=(13 + int(6 * t), 14 + int(6 * t), 16 + int(8 * t)))
-    mark = _mark(96, fg="#ff8f63", dot="#f6f4ef")
-    card.paste(mark, (72, 64), mark)
-    big = _font(88, serif=True)
-    mid = _font(33)
-    small = _font(22)
-    d.text((72, 198), "MLAtoms", font=big, fill="#ffffff")
-    d.line([(72, 322), (W - 72, 322)], fill="#2a2e34", width=2)
-    d.text((72, 356), "One algorithm per file. Every variant of it.", font=mid, fill="#b9bcc4")
-    d.text((72, 404), "A derivation that fits on a page.", font=mid, fill="#b9bcc4")
     cat = load_catalog()
-    atoms = sum(len(c["entries"]) for c in cat["chapters"])
-    variants = sum(len(e["variants"]) for c in cat["chapters"] for e in c["entries"])
-    d.text(
-        (72, 494),
-        f"{len(cat['chapters'])} CHAPTERS  ·  {atoms} ATOMS  ·  {variants} VARIANTS",
-        font=small,
-        fill="#ff8f63",
-    )
-    d.text((72, 566), "github.com/Abhinav-Prabhakar/MLAtoms", font=small, fill="#7b7f88")
-    card.save(dest / "og.png", optimize=True)
-    made.append("assets/og.png")
+    cards = []
+    for chapter in cat["chapters"]:
+        for entry in chapter["entries"]:
+            if not implemented(chapter, entry):
+                continue
+            cards.append(
+                {
+                    "slug": f"{chapter['dir']}/{Path(entry['file']).stem}",
+                    "title": entry["name"],
+                    "chapter_id": chapter["id"],
+                    "chapter_title": chapter["title"],
+                    "variants": len(entry["variants"]),
+                    "tier": entry["tier"],
+                }
+            )
+    totals = {
+        "chapters": len(cat["chapters"]),
+        "atoms": sum(len(c["entries"]) for c in cat["chapters"]),
+        "variants": sum(len(e["variants"]) for c in cat["chapters"] for e in c["entries"]),
+    }
+    made.extend(og.write_cards(out, cards, totals))
     return made
 
 
@@ -942,6 +980,7 @@ def clean(out: Path) -> None:
 def build(out: Path = OUT) -> tuple[list[Page], list[Page]]:
     clean(out)
     pages, sources = collect()
+    cat = load_catalog()
 
     write_assets(out)
     (out / ".nojekyll").write_text("")
@@ -974,6 +1013,7 @@ def build(out: Path = OUT) -> tuple[list[Page], list[Page]]:
         if page.kind == "atom":
             src_file = ROOT / page.chapter["dir"] / page.entry["file"]
             shutil.copy2(src_file, target.with_name(page.entry["file"]))
+            shutil.copy2(page.src, target.with_name(page.src.name))
         text = strip_tags(page.body) or page.description
         index.append(
             {
@@ -988,6 +1028,7 @@ def build(out: Path = OUT) -> tuple[list[Page], list[Page]]:
                     if page.kind in ("doc", "docs-index")
                     else "MLAtoms"
                 ),
+                "c": page.kind,
                 "d": page.description,
                 "b": text[:1400],
                 "v": page.search,
@@ -1000,14 +1041,36 @@ def build(out: Path = OUT) -> tuple[list[Page], list[Page]]:
                 }.get(page.kind, 0.6),
             }
         )
+        if page.kind == "atom" and page.chapter and page.entry:
+            context = f"{page.chapter['id']} · {page.chapter['title']}"
+            index.extend(
+                variant_entries(
+                    page.out,
+                    page.entry["name"],
+                    context,
+                    page.summary,
+                    page.anchors,
+                )
+            )
 
     for page in sources:
         target = out / page.out
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(source_page(page))
+        context = f"{page.chapter['id']} · {page.chapter['title']}"
+        index.append(
+            source_entry(
+                page.out,
+                page.entry["file"],
+                context,
+                page.description,
+                page.src.read_text(),
+            )
+        )
 
     (out / "search-index.json").write_text(json.dumps(index, separators=(",", ":")))
     (out / "404.html").write_text(render_404(pages))
+    llms.write_llms(out, ROOT, SITE, cat)
 
     sitemap = [
         '<?xml version="1.0" encoding="UTF-8"?>',
@@ -1078,21 +1141,52 @@ def check(out: Path = OUT) -> int:
                 problems.append(f"{rel}: broken link → {url}")
 
     # The documentation sources live in the published tree, so a `.md` file
-    # that collect() read is input, not escaped output.
+    # that collect() read is input, not escaped output. Atom companions are
+    # also copied beside their HTML on purpose: "Copy as Markdown" fetches them.
     doc_sources = {page.src.resolve() for page in pages if page.src is not None}
+    atom_markdown = {
+        (out / page.out).with_name(page.src.name).resolve()
+        for page in pages
+        if page.kind == "atom" and page.src is not None
+    }
     for stray in out.rglob("*.md"):
-        if stray.resolve() in doc_sources:
+        if stray.resolve() in doc_sources or stray.resolve() in atom_markdown:
             continue
         problems.append(f"{stray.relative_to(out)}: raw Markdown in the output")
 
     sitemap = (out / "sitemap.xml").read_text()
     if sitemap.count("<loc>") != len(pages):
         problems.append("sitemap.xml: entry count does not match the page count")
+
     index = json.loads((out / "search-index.json").read_text())
-    if len(index) != len(pages):
-        problems.append("search-index.json: entry count does not match the page count")
-    if not (out / "assets/og.png").is_file():
-        problems.append("assets/og.png: missing social card")
+    indexed = {entry.get("u", "").partition("#")[0] for entry in index}
+    expected = {page.out for page in pages} | {page.out for page in sources}
+    if not expected <= indexed:
+        problems.append("search-index.json: a page is missing from the index")
+    kinds = {entry.get("c") for entry in index}
+    if not {"atom", "variant", "chapter", "doc", "source"} <= kinds:
+        problems.append("search-index.json: a result kind is missing")
+
+    atom_html = {
+        page.out: (out / page.out).read_text() for page in pages if page.kind == "atom"
+    }
+    variants = [entry for entry in index if entry.get("c") == "variant"]
+    for entry in variants:
+        path, _, frag = entry["u"].partition("#")
+        if not frag or f'id="{frag}"' not in atom_html.get(path, ""):
+            problems.append(f"search-index.json: missing variant target → {entry['u']}")
+            break
+
+    for page in pages:
+        if page.kind == "atom" and not (out / page.og).is_file():
+            problems.append(f"{page.og}: missing atom social card")
+            break
+    for name in ("assets/og.png", "sw.js", "llms.txt", "llms-full.txt"):
+        if not (out / name).is_file():
+            problems.append(f"{name}: missing generated file")
+    worker = (out / "sw.js").read_text()
+    if "__ASSET_V__" in worker:
+        problems.append("sw.js: asset version placeholder was not replaced")
 
     if problems:
         for problem in problems[:40]:
@@ -1118,7 +1212,7 @@ def main(argv: list[str]) -> int:
     if command == "assets":
         out.mkdir(parents=True, exist_ok=True)
         made = write_assets(out)
-        print("wrote " + ", ".join(made))
+        print(f"wrote {len(made)} assets")
         return 0
     print(__doc__)
     return 2

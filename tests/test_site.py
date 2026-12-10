@@ -61,7 +61,14 @@ def test_every_page_has_metadata(built: Path) -> None:
 
 
 def test_no_markdown_leaks_into_the_output(built: Path) -> None:
-    assert not list(built.rglob("*.md"))
+    cat = json.loads((ROOT / "catalog.json").read_text())
+    expected = set()
+    for chapter in cat["chapters"]:
+        for entry in chapter["entries"]:
+            if (ROOT / chapter["dir"] / entry["file"]).is_file():
+                expected.add(f"{chapter['dir']}/{Path(entry['file']).stem}.md")
+    found = {p.relative_to(built).as_posix() for p in built.rglob("*.md")}
+    assert found == expected
     for page in built.rglob("*.html"):
         for url in re.findall(r'(?:href|src)="([^"]+)"', page.read_text()):
             if not EXTERNAL.match(url):
@@ -80,8 +87,62 @@ def test_internal_links_resolve(built: Path) -> None:
 
 def test_search_index_covers_every_page(built: Path) -> None:
     index = json.loads((built / "search-index.json").read_text())
-    assert {entry["u"] for entry in index} == published(built)
+    urls = {entry["u"].partition("#")[0] for entry in index}
+    pages = {
+        p.relative_to(built).as_posix() for p in built.rglob("*.html") if p.name != "404.html"
+    }
+    assert pages <= urls
+    assert {"atom", "variant", "chapter", "doc", "source"} <= {
+        entry["c"] for entry in index
+    }
     assert all(entry["t"] and entry["b"] for entry in index)
+    cat = json.loads((ROOT / "catalog.json").read_text())
+    expected = sum(
+        len(entry["variants"])
+        for chapter in cat["chapters"]
+        for entry in chapter["entries"]
+        if (ROOT / chapter["dir"] / entry["file"]).is_file()
+    )
+    assert len([entry for entry in index if entry["c"] == "variant"]) == expected
+    for entry in index:
+        if entry["c"] == "variant":
+            path, _, anchor = entry["u"].partition("#")
+            assert anchor
+            assert f'id="{anchor}"' in (built / path).read_text()
+
+
+def test_atom_pages_have_social_cards_and_markdown(built: Path) -> None:
+    cat = json.loads((ROOT / "catalog.json").read_text())
+    for chapter in cat["chapters"]:
+        for entry in chapter["entries"]:
+            if not (ROOT / chapter["dir"] / entry["file"]).is_file():
+                continue
+            stem = Path(entry["file"]).stem
+            page = built / chapter["dir"] / f"{stem}.html"
+            text = page.read_text()
+            assert f"assets/og/{chapter['dir']}/{stem}.png" in text
+            assert (built / "assets" / "og" / chapter["dir"] / f"{stem}.png").is_file()
+            assert (built / chapter["dir"] / f"{stem}.md").is_file()
+            assert f'data-copy-markdown="{stem}.md"' in text
+
+
+def test_pager_links_are_rel_linked(built: Path) -> None:
+    page = built / "00-primitives" / "activations.html"
+    text = page.read_text()
+    assert 'class="prev" rel="prev"' in text
+    assert 'class="next" rel="next"' in text
+
+
+def test_pages_expose_script_data(built: Path) -> None:
+    for page in built.rglob("*.html"):
+        text = page.read_text()
+        assert "<body data-root=" in text, page
+        assert ' data-kind="' in text, page
+        assert ' data-page-title="' in text, page
+        assert ' data-page-context="' in text, page
+        if 'data-kind="atom"' in text:
+            assert 'aria-label="Copy Markdown"' in text
+            assert 'title="Copy this atom as Markdown"' in text
 
 
 def pretty(path: str) -> str:
@@ -118,6 +179,10 @@ def test_server_assets_exist(built: Path) -> None:
     for name in (
         "assets/style.css",
         "assets/site.js",
+        "assets/search.js",
+        "assets/nav.js",
+        "assets/reading.js",
+        "sw.js",
         "assets/favicon.svg",
         "assets/favicon.ico",
         "assets/apple-touch-icon.png",
@@ -125,6 +190,8 @@ def test_server_assets_exist(built: Path) -> None:
         "site.webmanifest",
         "sitemap.xml",
         "robots.txt",
+        "llms.txt",
+        "llms-full.txt",
         ".nojekyll",
     ):
         assert (built / name).is_file(), name

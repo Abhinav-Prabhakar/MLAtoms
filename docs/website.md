@@ -16,35 +16,42 @@ README.md                      →  index.html
 ```
 
 The atom's own `.py` is also copied beside its listing, so the "Raw file" link
-serves the exact thing that is in the repository.
+serves the exact thing that is in the repository; its `.md` companion is copied
+too, so "Copy Markdown" can fetch the source without a separate API.
 
 ## Why not a docs framework
 
 MkDocs, Docusaurus and VitePress all solve a different problem: a hand-written
 site with a navigation tree. Here the navigation *is* `catalog.json`, the pages
 *are* the Markdown, and the only templating needed is a page shell. A generator
-under 700 lines has no plugin churn, no Node toolchain, and `check` can prove
-the whole site in one pass.
+with no plugin churn, no Node toolchain, and one `check` pass for the whole site
+stays maintainable.
 
 ## Commands
 
 ```bash
 uv run python tools/site.py build    # write docs/
 uv run python tools/site.py check    # build, then fail on any broken link
-uv run python tools/site.py assets   # re-render only the icons and the OG card
+uv run python tools/site.py assets   # re-render only the icons and social cards
 python3 -m http.server 8765 -d docs  # preview at localhost:8765
 ```
 
 `build` empties the output tree first, keeping the top-level `docs/*.md`
 sources, which are the input as well as part of the published tree.
 
-`check` is the contract, and CI runs it on every push:
+`check` is the contract, and it is run before every commit:
 
 - every page has a title, description, canonical URL, Open Graph and Twitter
   card, structured data and the stylesheet;
-- no link points at a `.md` file, and no Markdown reaches the output;
+- no link points at a `.md` file, and no Markdown leaks into rendered HTML; the
+  only Markdown files in the output are the documentation sources and the atom
+  companions copied beside their pages for “Copy as Markdown”;
 - every local `href` and `src` resolves on disk;
-- the search index and the sitemap list exactly the pages that exist;
+- every page and source listing is in the search index, and every indexed
+  variant fragment has a matching anchor on its atom page;
+- every atom has a generated 1200×630 social card and a Markdown download;
+- the sitemap lists exactly the pages that exist, and `llms.txt` /
+  `llms-full.txt` are present;
 - every implemented atom has both a companion page and a source listing.
 
 An atom that is in the catalog but not yet implemented is *not* a broken link:
@@ -60,7 +67,8 @@ why the chapter indexes can list the whole plan while the site stays green.
 | Atom | `<stem>.md` | its own subtitle line is folded into the page meta bar |
 | Source | `<stem>.py` | Pygments listing, line count, raw copy button |
 | Documents | `docs/*.md` | index generated from the files |
-| Search | all of the above | `search-index.json`, titles weighted over body |
+| Search | all of the above | `search-index.json`: pages, 1,700+ variants and source listings; a variant result deep-links to its table row. Scopes filter All / Atoms / Docs, and `c:` `v:` `a:` `d:` `s:` prefix a query; the empty dialog remembers five atoms and five searches |
+| Markdown | atom companions | the original `.md` is served beside the page, and `Copy Markdown` fetches it |
 
 Math is rendered by MathJax from the same `$…$` and `$$…$$` the repository uses,
 so a formula that renders on GitHub renders here. The `mdmath` check in
@@ -70,17 +78,30 @@ sanitizer will not render.
 ## Assets
 
 Everything in `docs/assets/` comes from `tools/site_assets/` (stylesheet,
-script, favicon) or is drawn at build time by Pillow: the ICO, the Apple touch
-icon and the 1200×630 social card, whose figures are read from the catalog so it
-can never disagree with the site.
+scripts, favicon) or is drawn at build time by Pillow: the ICO, the Apple touch
+icon, a 1200×630 card for every atom, and the generic social card, whose figures
+are read from the catalog so it can never disagree with the site.
+
+`llms.txt` is a compact index for language models; `llms-full.txt` carries the
+whole Markdown corpus. Both are generated from the same catalog and sources.
+
+A small service worker caches visited pages and the search index, so previously
+read atoms survive a lost connection. It is copied to the site root (`docs/sw.js`)
+rather than `docs/assets/`, because a worker's scope is limited to its directory
+and it has to see page navigations. It is registered from `site.js`, and its
+cache names are tied to the asset hash, so a deploy never serves yesterday's
+stylesheet.
 
 ## Design
 
 Warm paper in light mode, near-black in dark, one copper accent
 (`#a8481f` / `#ff8f63`), serif headings against a system sans body, and no
-gradients. Dark is the default when the operating system asks for it. The theme
-toggle writes `localStorage`, and a tiny inline script applies it before first
-paint so the page never flashes.
+gradients. The appearance menu offers System, Light and Dark; System follows the
+device, an explicit choice writes `localStorage`, and a tiny inline script
+applies it before first paint so the page never flashes. `/` or `⌘K` opens
+search, `[` and `]` walk the pager, `t` opens the theme menu, and `?` shows the
+shortcut sheet. Every control is reachable with the keyboard and visible on
+focus.
 
 ## Deployment
 

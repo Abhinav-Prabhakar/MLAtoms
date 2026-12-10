@@ -69,48 +69,6 @@ uv run python 07-clustering/hdbscan.py
 uv run python 21-causality/doubly_robust.py
 ```
 
-## Map
-
-```mermaid
-flowchart LR
-  subgraph F["Foundations"]
-    A00[00 · Primitives]
-    A01[01 · Optimization]
-    A12[12 · Neural blocks]
-    A20[20 · Evaluation]
-  end
-  subgraph C["Classical learning"]
-    A02[02 · Linear]
-    A03[03 · Kernels]
-    A04[04 · Trees]
-    A05[05 · Probabilistic]
-    A06[06 · Latent]
-    A07[07 · Clustering]
-    A08[08 · Manifolds]
-    A09[09 · Density]
-  end
-  subgraph S["Ordered data"]
-    A10[10 · Sequences]
-    A11[11 · Time series]
-    A22[22 · Signals]
-  end
-  subgraph M["Modern"]
-    A13[13 · Training]
-    A14[14 · Generative]
-    A15[15 · Graphs]
-    A16[16 · Representation]
-    A17[17 · Recommenders]
-    A18[18 · RL]
-    A19[19 · Tabular]
-  end
-  subgraph D["Decisions"]
-    A21[21 · Causality]
-  end
-  F --> C --> S --> M
-  C --> D
-  M --> D
-```
-
 ## Contents
 
 <!-- catalog:begin -->
