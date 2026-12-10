@@ -5,45 +5,179 @@
   const root = document.body.dataset.root || "./";
   const docEl = document.documentElement;
   const THEME_KEY = "mlatoms-theme";
+  const THEME_CHOICES = ["system", "light", "dark"];
 
   const ICON_SUN =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"/></svg>';
   const ICON_MOON =
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.6 8.6 0 0 1 9.8 3.5a8.6 8.6 0 1 0 10.7 10.7Z"/></svg>';
 
-  const prefersDark = () =>
-    window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  const systemDark = () =>
+    !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
 
-  const currentTheme = () => docEl.dataset.theme || (prefersDark() ? "dark" : "light");
+  function readThemeChoice() {
+    try {
+      const stored = localStorage.getItem(THEME_KEY);
+      if (stored === "light" || stored === "dark") return stored;
+    } catch (err) {
+      /* private mode: fall back to the device setting */
+    }
+    return "system";
+  }
+
+  let themeChoice = readThemeChoice();
+
+  const effectiveTheme = (choice = themeChoice) =>
+    choice === "light" || choice === "dark" ? choice : systemDark() ? "dark" : "light";
 
   /* -------------------------------------------------------------- theme -- */
 
   const themeBtn = document.querySelector("[data-theme-toggle]");
+  const themeMenu = document.querySelector("[data-theme-menu]");
+  const themeItems = themeMenu
+    ? Array.from(themeMenu.querySelectorAll("[data-theme-choice]"))
+    : [];
+  let themeAnimTimer = 0;
 
-  function paintThemeButton() {
-    if (!themeBtn) return;
-    const dark = currentTheme() === "dark";
-    const icon = themeBtn.querySelector("span[aria-hidden]");
-    if (icon) icon.innerHTML = dark ? ICON_MOON : ICON_SUN;
-    themeBtn.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
-    themeBtn.setAttribute("aria-pressed", String(dark));
+  function startThemeAnim() {
+    docEl.classList.add("theme-anim");
+    // Flush the class before the colours change, so the transition catches them.
+    void docEl.offsetWidth;
+    window.clearTimeout(themeAnimTimer);
+    themeAnimTimer = window.setTimeout(() => docEl.classList.remove("theme-anim"), 300);
   }
 
-  function setTheme(theme) {
-    docEl.dataset.theme = theme;
-    try {
-      localStorage.setItem(THEME_KEY, theme);
-    } catch (err) {
-      /* private mode: stay in-session only */
+  function updateThemeColor() {
+    const meta = document.querySelector("meta[data-theme-color]");
+    if (meta) meta.setAttribute("content", effectiveTheme() === "dark" ? "#0d0e10" : "#fbfaf7");
+  }
+
+  function paintTheme() {
+    const dark = effectiveTheme() === "dark";
+    if (themeBtn) {
+      const icon = themeBtn.querySelector("[data-theme-icon]");
+      if (icon) icon.innerHTML = dark ? ICON_MOON : ICON_SUN;
+      const state =
+        themeChoice === "system"
+          ? `Theme: system (${dark ? "dark" : "light"}).`
+          : `Theme: ${themeChoice}.`;
+      themeBtn.setAttribute("aria-label", `${state} Change appearance.`);
+      themeBtn.setAttribute("title", state);
     }
-    paintThemeButton();
-    paintMermaid();
+    themeItems.forEach((item) => {
+      item.setAttribute("aria-checked", String(item.dataset.themeChoice === themeChoice));
+    });
   }
 
-  paintThemeButton();
-  if (themeBtn) {
-    themeBtn.addEventListener("click", () => {
-      setTheme(currentTheme() === "dark" ? "light" : "dark");
+  function setTheme(choice, options = {}) {
+    if (!THEME_CHOICES.includes(choice)) return;
+    const before = effectiveTheme();
+    const after = effectiveTheme(choice);
+    if (before !== after) startThemeAnim();
+    if (choice === "system") delete docEl.dataset.theme;
+    else docEl.dataset.theme = choice;
+    docEl.dataset.themeChoice = choice;
+    themeChoice = choice;
+    if (options.persist !== false) {
+      try {
+        if (choice === "system") localStorage.removeItem(THEME_KEY);
+        else localStorage.setItem(THEME_KEY, choice);
+      } catch (err) {
+        /* private mode: the choice lasts for this page only */
+      }
+    }
+    paintTheme();
+    updateThemeColor();
+    if (before !== after) paintMermaid();
+  }
+
+  function openThemeMenu(focusIt) {
+    if (!themeMenu || !themeBtn || !themeItems.length) return;
+    themeMenu.hidden = false;
+    themeBtn.setAttribute("aria-expanded", "true");
+    if (focusIt) {
+      const checked = themeItems.find((item) => item.getAttribute("aria-checked") === "true");
+      (checked || themeItems[0]).focus();
+    }
+  }
+
+  function closeThemeMenu(refocus) {
+    if (!themeMenu || !themeBtn) return;
+    themeMenu.hidden = true;
+    themeBtn.setAttribute("aria-expanded", "false");
+    if (refocus) themeBtn.focus();
+  }
+
+  function initTheme() {
+    paintTheme();
+    updateThemeColor();
+    if (!themeBtn) return;
+
+    themeBtn.addEventListener("click", (event) => {
+      event.stopPropagation();
+      if (themeMenu && themeMenu.hidden) openThemeMenu(false);
+      else closeThemeMenu(false);
+    });
+
+    themeBtn.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        openThemeMenu(true);
+      }
+    });
+
+    themeItems.forEach((item) => {
+      item.addEventListener("click", () => {
+        setTheme(item.dataset.themeChoice);
+        closeThemeMenu(true);
+      });
+    });
+
+    if (themeMenu) {
+      themeMenu.addEventListener("keydown", (event) => {
+        const found = themeItems.indexOf(document.activeElement);
+        const at = found === -1 ? 0 : found;
+        if (event.key === "Escape") {
+          event.preventDefault();
+          closeThemeMenu(true);
+        } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+          event.preventDefault();
+          const step = event.key === "ArrowDown" ? 1 : -1;
+          const next = (at + step + themeItems.length) % themeItems.length;
+          themeItems[next].focus();
+        } else if (event.key === "Home" || event.key === "End") {
+          event.preventDefault();
+          themeItems[event.key === "Home" ? 0 : themeItems.length - 1].focus();
+        }
+      });
+    }
+
+    document.addEventListener("click", (event) => {
+      const inside = event.target instanceof Element && event.target.closest(".theme-control");
+      if (themeMenu && !themeMenu.hidden && !inside) closeThemeMenu(false);
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && themeMenu && !themeMenu.hidden) closeThemeMenu(true);
+    });
+
+    const media = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+    if (media) {
+      const onSystemChange = () => {
+        if (themeChoice !== "system") return;
+        startThemeAnim();
+        paintTheme();
+        updateThemeColor();
+        paintMermaid();
+      };
+      if (media.addEventListener) media.addEventListener("change", onSystemChange);
+      else if (media.addListener) media.addListener(onSystemChange);
+    }
+
+    window.addEventListener("storage", (event) => {
+      if (event.key !== null && event.key !== THEME_KEY) return;
+      const next = readThemeChoice();
+      if (next !== themeChoice) setTheme(next, { persist: false });
     });
   }
 
@@ -112,7 +246,7 @@
   let mermaidFailed = false;
 
   async function paintMermaid() {
-    const dark = currentTheme() === "dark";
+    const dark = effectiveTheme() === "dark";
     if (mermaidApi) {
       mermaidApi.initialize(mermaidConfig(mermaidApi, dark));
     }
@@ -187,7 +321,7 @@
     try {
       const module = await import("https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs");
       mermaidApi = module.default || module;
-      mermaidApi.initialize(mermaidConfig(mermaidApi, currentTheme() === "dark"));
+      mermaidApi.initialize(mermaidConfig(mermaidApi, effectiveTheme() === "dark"));
       await paintMermaid();
     } catch (err) {
       mermaidFailed = true;
@@ -408,6 +542,13 @@
       if (event.target === dialog) dialog.close();
     });
 
+    dialog.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        dialog.close();
+      }
+    });
+
     dialog.addEventListener("close", () => {
       if (list) list.textContent = "";
       entries = [];
@@ -471,5 +612,6 @@
 
   addCopyButtons();
   initToc();
+  initTheme();
   initMermaid();
 })();
