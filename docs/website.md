@@ -63,7 +63,7 @@ why the chapter indexes can list the whole plan while the site stays green.
 | Piece | Source | Notes |
 |:--|:--|:--|
 | Home | `README.md` | the centred title block is replaced by the hero |
-| Chapter | `<chapter>/README.md` | the generated atom table links only what exists |
+| Chapter | `<chapter>/README.md` | the generated atom table links every title to its atom page and every variant to its row |
 | Atom | `<stem>.md` | its own subtitle line is folded into the page meta bar |
 | Source | `<stem>.py` | Pygments listing, line count, raw copy button |
 | Documents | `docs/*.md` | index generated from the files |

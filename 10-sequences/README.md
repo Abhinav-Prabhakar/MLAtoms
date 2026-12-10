@@ -7,35 +7,24 @@ Everything that reads left to right lives here: the classical probabilistic mach
 <!-- catalog:begin -->
 **12 atoms · 78 variants**
 
-| Atom | File | Tier | Variants | What it does |
-|:--|:--|:--:|--:|:--|
-| Markov chains | [`markov_chain.py`](markov_chain.py) | 1 | 5 | Transition estimation, stationary distributions and mixing. |
-| Hidden Markov models | [`hmm.py`](hmm.py) | 1 | 7 | Forward-backward, Viterbi and Baum-Welch in one file. |
-| Dynamic time warping | [`dtw.py`](dtw.py) | 1 | 7 | Aligning sequences that move at different speeds. |
-| Recurrent networks | [`rnn.py`](rnn.py) | 1 | 7 | Vanilla recurrence, backprop through time and clipping. |
-| LSTM & GRU | [`lstm_gru.py`](lstm_gru.py) | 1 | 6 | Gated memory cells and why they fix vanishing gradients. |
-| Attention | [`attention.py`](attention.py) | 1 | 10 | The one operation that replaced recurrence. |
-| Conditional random fields | [`crf.py`](crf.py) | 2 | 6 | Linear-chain CRFs with forward-backward inference and training. |
-| Connectionist temporal classification | [`ctc.py`](ctc.py) | 2 | 4 | Marginalising over alignments for unsegmented labels. |
-| Temporal convnets | [`tcn.py`](tcn.py) | 2 | 4 | Dilated causal convolutions and receptive-field arithmetic. |
-| Beam search | [`beam_search.py`](beam_search.py) | 2 | 7 | Beam, greedy, top-k and nucleus decoding. |
-| N-gram language models | [`ngram_lm.py`](ngram_lm.py) | 2 | 8 | Counting, smoothing and the curse of dimensionality. |
-| State-space models | [`ssm.py`](ssm.py) | 3 | 7 | Linear recurrences that parallelise like convolutions. |
+<div class="atom-table">
 
-**Variant map** — every variant below is implemented in its atom's file and derived in its companion `.md`.
+| Atom | Tier | Variants |
+|:--|:--:|:--|
+| **[Markov chains](markov_chain.md)**<br>[`markov_chain.py`](markov_chain.py) · 5 variants<br><span class="atom-table__blurb">Transition estimation, stationary distributions and mixing.</span> | 1 | [`first_order`](markov_chain.md#first_order) [`higher_order`](markov_chain.md#higher_order) [`absorbing`](markov_chain.md#absorbing) [`stationary`](markov_chain.md#stationary) [`mcmc_chain`](markov_chain.md#mcmc_chain) |
+| **[Hidden Markov models](hmm.md)**<br>[`hmm.py`](hmm.py) · 7 variants<br><span class="atom-table__blurb">Forward-backward, Viterbi and Baum-Welch in one file.</span> | 1 | [`discrete`](hmm.md#discrete) [`gaussian`](hmm.md#gaussian) [`gmm_hmm`](hmm.md#gmm_hmm) [`forward_backward`](hmm.md#forward_backward) [`viterbi`](hmm.md#viterbi) [`baum_welch`](hmm.md#baum_welch) [`scaling`](hmm.md#scaling) |
+| **[Dynamic time warping](dtw.md)**<br>[`dtw.py`](dtw.py) · 7 variants<br><span class="atom-table__blurb">Aligning sequences that move at different speeds.</span> | 1 | [`standard`](dtw.md#standard) [`sakoe_chiba`](dtw.md#sakoe_chiba) [`itakura`](dtw.md#itakura) [`subsequence`](dtw.md#subsequence) [`soft_dtw`](dtw.md#soft_dtw) [`dtw_barycenter`](dtw.md#dtw_barycenter) [`fast_dtw`](dtw.md#fast_dtw) |
+| **[Recurrent networks](rnn.md)**<br>[`rnn.py`](rnn.py) · 7 variants<br><span class="atom-table__blurb">Vanilla recurrence, backprop through time and clipping.</span> | 1 | [`vanilla`](rnn.md#vanilla) [`elman`](rnn.md#elman) [`jordan`](rnn.md#jordan) [`bptt`](rnn.md#bptt) [`truncated_bptt`](rnn.md#truncated_bptt) [`layer_norm_rnn`](rnn.md#layer_norm_rnn) [`bidirectional`](rnn.md#bidirectional) |
+| **[LSTM & GRU](lstm_gru.md)**<br>[`lstm_gru.py`](lstm_gru.py) · 6 variants<br><span class="atom-table__blurb">Gated memory cells and why they fix vanishing gradients.</span> | 1 | [`lstm`](lstm_gru.md#lstm) [`gru`](lstm_gru.md#gru) [`peephole`](lstm_gru.md#peephole) [`lstm_projection`](lstm_gru.md#lstm_projection) [`cifg`](lstm_gru.md#cifg) [`bidirectional`](lstm_gru.md#bidirectional) |
+| **[Attention](attention.md)**<br>[`attention.py`](attention.py) · 10 variants<br><span class="atom-table__blurb">The one operation that replaced recurrence.</span> | 1 | [`dot_product`](attention.md#dot_product) [`scaled`](attention.md#scaled) [`multi_head`](attention.md#multi_head) [`mqa`](attention.md#mqa) [`gqa`](attention.md#gqa) [`sliding_window`](attention.md#sliding_window) [`linear`](attention.md#linear) [`sparse`](attention.md#sparse) [`flash_tiled`](attention.md#flash_tiled) [`cross_attention`](attention.md#cross_attention) |
+| **[Conditional random fields](crf.md)**<br>[`crf.py`](crf.py) · 6 variants<br><span class="atom-table__blurb">Linear-chain CRFs with forward-backward inference and training.</span> | 2 | [`linear_chain`](crf.md#linear_chain) [`forward_backward`](crf.md#forward_backward) [`viterbi`](crf.md#viterbi) [`crf_sgd`](crf.md#crf_sgd) [`crf_lbfgs`](crf.md#crf_lbfgs) [`higher_order`](crf.md#higher_order) |
+| **[Connectionist temporal classification](ctc.md)**<br>[`ctc.py`](ctc.py) · 4 variants<br><span class="atom-table__blurb">Marginalising over alignments for unsegmented labels.</span> | 2 | [`ctc_loss`](ctc.md#ctc_loss) [`greedy_decode`](ctc.md#greedy_decode) [`beam_decode`](ctc.md#beam_decode) [`prefix_beam`](ctc.md#prefix_beam) |
+| **[Temporal convnets](tcn.md)**<br>[`tcn.py`](tcn.py) · 4 variants<br><span class="atom-table__blurb">Dilated causal convolutions and receptive-field arithmetic.</span> | 2 | [`dilated`](tcn.md#dilated) [`causal`](tcn.md#causal) [`residual_tcn`](tcn.md#residual_tcn) [`noncausal`](tcn.md#noncausal) |
+| **[Beam search](beam_search.md)**<br>[`beam_search.py`](beam_search.py) · 7 variants<br><span class="atom-table__blurb">Beam, greedy, top-k and nucleus decoding.</span> | 2 | [`greedy`](beam_search.md#greedy) [`beam`](beam_search.md#beam) [`top_k`](beam_search.md#top_k) [`top_p`](beam_search.md#top_p) [`temperature`](beam_search.md#temperature) [`repetition_penalty`](beam_search.md#repetition_penalty) [`contrastive`](beam_search.md#contrastive) |
+| **[N-gram language models](ngram_lm.md)**<br>[`ngram_lm.py`](ngram_lm.py) · 8 variants<br><span class="atom-table__blurb">Counting, smoothing and the curse of dimensionality.</span> | 2 | [`unigram`](ngram_lm.md#unigram) [`bigram`](ngram_lm.md#bigram) [`trigram`](ngram_lm.md#trigram) [`laplace`](ngram_lm.md#laplace) [`add_k`](ngram_lm.md#add_k) [`kneser_ney`](ngram_lm.md#kneser_ney) [`stupid_backoff`](ngram_lm.md#stupid_backoff) [`interpolated`](ngram_lm.md#interpolated) |
+| **[State-space models](ssm.md)**<br>[`ssm.py`](ssm.py) · 7 variants<br><span class="atom-table__blurb">Linear recurrences that parallelise like convolutions.</span> | 3 | [`s4`](ssm.md#s4) [`s4d`](ssm.md#s4d) [`hippo`](ssm.md#hippo) [`mamba_selective`](ssm.md#mamba_selective) [`s5`](ssm.md#s5) [`diagonal_ssm`](ssm.md#diagonal_ssm) [`parallel_scan`](ssm.md#parallel_scan) |
 
-- **Markov chains** ([`markov_chain.py`](markov_chain.py) · [markov_chain.md](markov_chain.md)) — `first_order` · `higher_order` · `absorbing` · `stationary` · `mcmc_chain`
-- **Hidden Markov models** ([`hmm.py`](hmm.py) · [hmm.md](hmm.md)) — `discrete` · `gaussian` · `gmm_hmm` · `forward_backward` · `viterbi` · `baum_welch` · `scaling`
-- **Dynamic time warping** ([`dtw.py`](dtw.py) · [dtw.md](dtw.md)) — `standard` · `sakoe_chiba` · `itakura` · `subsequence` · `soft_dtw` · `dtw_barycenter` · `fast_dtw`
-- **Recurrent networks** ([`rnn.py`](rnn.py) · [rnn.md](rnn.md)) — `vanilla` · `elman` · `jordan` · `bptt` · `truncated_bptt` · `layer_norm_rnn` · `bidirectional`
-- **LSTM & GRU** ([`lstm_gru.py`](lstm_gru.py) · [lstm_gru.md](lstm_gru.md)) — `lstm` · `gru` · `peephole` · `lstm_projection` · `cifg` · `bidirectional`
-- **Attention** ([`attention.py`](attention.py) · [attention.md](attention.md)) — `dot_product` · `scaled` · `multi_head` · `mqa` · `gqa` · `sliding_window` · `linear` · `sparse` · `flash_tiled` · `cross_attention`
-- **Conditional random fields** ([`crf.py`](crf.py) · [crf.md](crf.md)) — `linear_chain` · `forward_backward` · `viterbi` · `crf_sgd` · `crf_lbfgs` · `higher_order`
-- **Connectionist temporal classification** ([`ctc.py`](ctc.py) · [ctc.md](ctc.md)) — `ctc_loss` · `greedy_decode` · `beam_decode` · `prefix_beam`
-- **Temporal convnets** ([`tcn.py`](tcn.py) · [tcn.md](tcn.md)) — `dilated` · `causal` · `residual_tcn` · `noncausal`
-- **Beam search** ([`beam_search.py`](beam_search.py) · [beam_search.md](beam_search.md)) — `greedy` · `beam` · `top_k` · `top_p` · `temperature` · `repetition_penalty` · `contrastive`
-- **N-gram language models** ([`ngram_lm.py`](ngram_lm.py) · [ngram_lm.md](ngram_lm.md)) — `unigram` · `bigram` · `trigram` · `laplace` · `add_k` · `kneser_ney` · `stupid_backoff` · `interpolated`
-- **State-space models** ([`ssm.py`](ssm.py) · [ssm.md](ssm.md)) — `s4` · `s4d` · `hippo` · `mamba_selective` · `s5` · `diagonal_ssm` · `parallel_scan`
+</div>
 <!-- catalog:end -->
 
 ---

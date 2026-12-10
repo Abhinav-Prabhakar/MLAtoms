@@ -7,6 +7,7 @@ here before it reaches Pages.
 
 from __future__ import annotations
 
+import html
 import importlib.util
 import json
 import re
@@ -83,6 +84,26 @@ def test_internal_links_resolve(built: Path) -> None:
             target = url.partition("#")[0].split("?")[0]
             if target:
                 assert (page.parent / target).exists(), f"{page}: {url}"
+
+
+def test_chapter_tables_fold_variants_and_link_atoms(built: Path) -> None:
+    cat = json.loads((ROOT / "catalog.json").read_text())
+    for chapter in cat["chapters"]:
+        text = (built / chapter["dir"] / "index.html").read_text()
+        assert '<div class="atom-table">' in text, chapter["dir"]
+        assert "Variant map" not in text, chapter["dir"]
+        for entry in chapter["entries"]:
+            stem = Path(entry["file"]).stem
+            if not (ROOT / chapter["dir"] / entry["file"]).is_file():
+                continue
+            name = html.escape(entry["name"], quote=False)
+            assert f'<strong><a href="{stem}.html">{name}</a></strong>' in text
+            for variant in entry["variants"]:
+                assert f'href="{stem}.html#{variant}"' in text, (
+                    chapter["dir"],
+                    entry["name"],
+                    variant,
+                )
 
 
 def test_search_index_covers_every_page(built: Path) -> None:

@@ -73,21 +73,21 @@ def chapter_block(ch: dict) -> str:
     out = [
         f"**{len(atoms)} atoms · {variants} variants**",
         "",
-        "| Atom | File | Tier | Variants | What it does |",
-        "|:--|:--|:--:|--:|:--|",
+        '<div class="atom-table">',
+        "",
+        "| Atom | Tier | Variants |",
+        "|:--|:--:|:--|",
     ]
     for e in atoms:
-        out.append(
-            f"| {e['name']} | [`{e['file']}`]({e['file']}) "
-            f"| {TIER_LABEL[e['tier']]} | {len(e['variants'])} | {e['blurb']} |"
-        )
-
-    out += ["", "**Variant map** — every variant below is implemented in its atom's file "
-            "and derived in its companion `.md`.", ""]
-    for e in atoms:
         doc = e["file"][:-3] + ".md"
-        vs = " · ".join(f"`{v}`" for v in e["variants"])
-        out.append(f"- **{e['name']}** ([`{e['file']}`]({e['file']}) · [{doc}]({doc})) — {vs}")
+        links = " ".join(f"[`{v}`]({doc}#{v})" for v in e["variants"])
+        out.append(
+            f"| **[{e['name']}]({doc})**<br>[`{e['file']}`]({e['file']})"
+            f" · {len(e['variants'])} variants<br>"
+            f'<span class="atom-table__blurb">{e["blurb"]}</span> '
+            f"| {TIER_LABEL[e['tier']]} | {links} |"
+        )
+    out += ["", "</div>"]
     return "\n".join(out)
 
 

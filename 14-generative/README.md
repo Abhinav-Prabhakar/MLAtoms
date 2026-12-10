@@ -7,37 +7,25 @@ Four families, one question: how do you represent and sample a distribution? Lat
 <!-- catalog:begin -->
 **13 atoms · 64 variants**
 
-| Atom | File | Tier | Variants | What it does |
-|:--|:--|:--:|--:|:--|
-| Variational autoencoder | [`vae.py`](vae.py) | 1 | 5 | ELBO, reparameterisation and posterior collapse. |
-| GAN | [`gan.py`](gan.py) | 1 | 7 | Minimax training, loss variants and mode collapse. |
-| Diffusion (DDPM) | [`diffusion.py`](diffusion.py) | 1 | 6 | Forward/reverse processes, noise schedules and the ELBO. |
-| Wasserstein GAN | [`wgan.py`](wgan.py) | 2 | 4 | Wasserstein distance, Lipschitz constraints and gradient penalty. |
-| DDIM | [`ddim.py`](ddim.py) | 2 | 4 | Deterministic, fast sampling and the eta knob. |
-| Guidance | [`guidance.py`](guidance.py) | 2 | 4 | Trading diversity for fidelity at sampling time. |
-| Normalising flows | [`flows.py`](flows.py) | 2 | 6 | Exact likelihoods through invertible transformations. |
-| VQ-VAE | [`vq_vae.py`](vq_vae.py) | 2 | 6 | Discrete codebooks, straight-through gradients, codebook collapse. |
-| Beta-VAE | [`beta_vae.py`](beta_vae.py) | 3 | 4 | Disentanglement pressure and its decomposition. |
-| Score-based models | [`score_sde.py`](score_sde.py) | 3 | 5 | Score matching, probability-flow ODEs, predictors and correctors. |
-| Autoregressive generation | [`autoregressive_gen.py`](autoregressive_gen.py) | 3 | 4 | PixelCNN-style masked likelihoods. |
-| Energy-based models | [`energy_based.py`](energy_based.py) | 3 | 5 | Energy functions, contrastive divergence and Langevin sampling. |
-| Flow matching | [`flow_matching.py`](flow_matching.py) | 3 | 4 | Optimal-transport paths and rectified flow. |
+<div class="atom-table">
 
-**Variant map** — every variant below is implemented in its atom's file and derived in its companion `.md`.
+| Atom | Tier | Variants |
+|:--|:--:|:--|
+| **[Variational autoencoder](vae.md)**<br>[`vae.py`](vae.py) · 5 variants<br><span class="atom-table__blurb">ELBO, reparameterisation and posterior collapse.</span> | 1 | [`standard`](vae.md#standard) [`conditional`](vae.md#conditional) [`iwae`](vae.md#iwae) [`beta`](vae.md#beta) [`collapse_fix`](vae.md#collapse_fix) |
+| **[GAN](gan.md)**<br>[`gan.py`](gan.py) · 7 variants<br><span class="atom-table__blurb">Minimax training, loss variants and mode collapse.</span> | 1 | [`vanilla`](gan.md#vanilla) [`dcgan`](gan.md#dcgan) [`lsgan`](gan.md#lsgan) [`hinge`](gan.md#hinge) [`non_saturating`](gan.md#non_saturating) [`conditional`](gan.md#conditional) [`infogan`](gan.md#infogan) |
+| **[Diffusion (DDPM)](diffusion.md)**<br>[`diffusion.py`](diffusion.py) · 6 variants<br><span class="atom-table__blurb">Forward/reverse processes, noise schedules and the ELBO.</span> | 1 | [`ddpm`](diffusion.md#ddpm) [`linear_schedule`](diffusion.md#linear_schedule) [`cosine_schedule`](diffusion.md#cosine_schedule) [`v_prediction`](diffusion.md#v_prediction) [`epsilon_prediction`](diffusion.md#epsilon_prediction) [`latent_diffusion`](diffusion.md#latent_diffusion) |
+| **[Wasserstein GAN](wgan.md)**<br>[`wgan.py`](wgan.py) · 4 variants<br><span class="atom-table__blurb">Wasserstein distance, Lipschitz constraints and gradient penalty.</span> | 2 | [`wgan`](wgan.md#wgan) [`wgan_gp`](wgan.md#wgan_gp) [`wgan_lp`](wgan.md#wgan_lp) [`spectral_norm`](wgan.md#spectral_norm) |
+| **[DDIM](ddim.md)**<br>[`ddim.py`](ddim.py) · 4 variants<br><span class="atom-table__blurb">Deterministic, fast sampling and the eta knob.</span> | 2 | [`ddim`](ddim.md#ddim) [`eta_sampling`](ddim.md#eta_sampling) [`ddim_inversion`](ddim.md#ddim_inversion) [`few_step`](ddim.md#few_step) |
+| **[Guidance](guidance.md)**<br>[`guidance.py`](guidance.py) · 4 variants<br><span class="atom-table__blurb">Trading diversity for fidelity at sampling time.</span> | 2 | [`classifier`](guidance.md#classifier) [`classifier_free`](guidance.md#classifier_free) [`negative_prompt`](guidance.md#negative_prompt) [`rescale_cfg`](guidance.md#rescale_cfg) |
+| **[Normalising flows](flows.md)**<br>[`flows.py`](flows.py) · 6 variants<br><span class="atom-table__blurb">Exact likelihoods through invertible transformations.</span> | 2 | [`realnvp`](flows.md#realnvp) [`glow`](flows.md#glow) [`coupling`](flows.md#coupling) [`autoregressive_flow`](flows.md#autoregressive_flow) [`spline_flow`](flows.md#spline_flow) [`continuous_flow`](flows.md#continuous_flow) |
+| **[VQ-VAE](vq_vae.md)**<br>[`vq_vae.py`](vq_vae.py) · 6 variants<br><span class="atom-table__blurb">Discrete codebooks, straight-through gradients, codebook collapse.</span> | 2 | [`vq_vae`](vq_vae.md#vq_vae) [`vq_vae2`](vq_vae.md#vq_vae2) [`ema_codebook`](vq_vae.md#ema_codebook) [`commitment_loss`](vq_vae.md#commitment_loss) [`straight_through`](vq_vae.md#straight_through) [`residual_vq`](vq_vae.md#residual_vq) |
+| **[Beta-VAE](beta_vae.md)**<br>[`beta_vae.py`](beta_vae.py) · 4 variants<br><span class="atom-table__blurb">Disentanglement pressure and its decomposition.</span> | 3 | [`beta`](beta_vae.md#beta) [`beta_tc`](beta_vae.md#beta_tc) [`factor_vae`](beta_vae.md#factor_vae) [`dip_vae`](beta_vae.md#dip_vae) |
+| **[Score-based models](score_sde.md)**<br>[`score_sde.py`](score_sde.py) · 5 variants<br><span class="atom-table__blurb">Score matching, probability-flow ODEs, predictors and correctors.</span> | 3 | [`score_matching`](score_sde.md#score_matching) [`denoising_score`](score_sde.md#denoising_score) [`predictor_corrector`](score_sde.md#predictor_corrector) [`ode_solver`](score_sde.md#ode_solver) [`annealed_langevin`](score_sde.md#annealed_langevin) |
+| **[Autoregressive generation](autoregressive_gen.md)**<br>[`autoregressive_gen.py`](autoregressive_gen.py) · 4 variants<br><span class="atom-table__blurb">PixelCNN-style masked likelihoods.</span> | 3 | [`pixelcnn`](autoregressive_gen.md#pixelcnn) [`gated_pixelcnn`](autoregressive_gen.md#gated_pixelcnn) [`pixelcnn_pp`](autoregressive_gen.md#pixelcnn_pp) [`masked_attention`](autoregressive_gen.md#masked_attention) |
+| **[Energy-based models](energy_based.md)**<br>[`energy_based.py`](energy_based.py) · 5 variants<br><span class="atom-table__blurb">Energy functions, contrastive divergence and Langevin sampling.</span> | 3 | [`ebm`](energy_based.md#ebm) [`contrastive_divergence`](energy_based.md#contrastive_divergence) [`langevin`](energy_based.md#langevin) [`jem`](energy_based.md#jem) [`noise_contrastive`](energy_based.md#noise_contrastive) |
+| **[Flow matching](flow_matching.md)**<br>[`flow_matching.py`](flow_matching.py) · 4 variants<br><span class="atom-table__blurb">Optimal-transport paths and rectified flow.</span> | 3 | [`flow_matching`](flow_matching.md#flow_matching) [`rectified_flow`](flow_matching.md#rectified_flow) [`stochastic_interpolant`](flow_matching.md#stochastic_interpolant) [`optimal_transport`](flow_matching.md#optimal_transport) |
 
-- **Variational autoencoder** ([`vae.py`](vae.py) · [vae.md](vae.md)) — `standard` · `conditional` · `iwae` · `beta` · `collapse_fix`
-- **GAN** ([`gan.py`](gan.py) · [gan.md](gan.md)) — `vanilla` · `dcgan` · `lsgan` · `hinge` · `non_saturating` · `conditional` · `infogan`
-- **Diffusion (DDPM)** ([`diffusion.py`](diffusion.py) · [diffusion.md](diffusion.md)) — `ddpm` · `linear_schedule` · `cosine_schedule` · `v_prediction` · `epsilon_prediction` · `latent_diffusion`
-- **Wasserstein GAN** ([`wgan.py`](wgan.py) · [wgan.md](wgan.md)) — `wgan` · `wgan_gp` · `wgan_lp` · `spectral_norm`
-- **DDIM** ([`ddim.py`](ddim.py) · [ddim.md](ddim.md)) — `ddim` · `eta_sampling` · `ddim_inversion` · `few_step`
-- **Guidance** ([`guidance.py`](guidance.py) · [guidance.md](guidance.md)) — `classifier` · `classifier_free` · `negative_prompt` · `rescale_cfg`
-- **Normalising flows** ([`flows.py`](flows.py) · [flows.md](flows.md)) — `realnvp` · `glow` · `coupling` · `autoregressive_flow` · `spline_flow` · `continuous_flow`
-- **VQ-VAE** ([`vq_vae.py`](vq_vae.py) · [vq_vae.md](vq_vae.md)) — `vq_vae` · `vq_vae2` · `ema_codebook` · `commitment_loss` · `straight_through` · `residual_vq`
-- **Beta-VAE** ([`beta_vae.py`](beta_vae.py) · [beta_vae.md](beta_vae.md)) — `beta` · `beta_tc` · `factor_vae` · `dip_vae`
-- **Score-based models** ([`score_sde.py`](score_sde.py) · [score_sde.md](score_sde.md)) — `score_matching` · `denoising_score` · `predictor_corrector` · `ode_solver` · `annealed_langevin`
-- **Autoregressive generation** ([`autoregressive_gen.py`](autoregressive_gen.py) · [autoregressive_gen.md](autoregressive_gen.md)) — `pixelcnn` · `gated_pixelcnn` · `pixelcnn_pp` · `masked_attention`
-- **Energy-based models** ([`energy_based.py`](energy_based.py) · [energy_based.md](energy_based.md)) — `ebm` · `contrastive_divergence` · `langevin` · `jem` · `noise_contrastive`
-- **Flow matching** ([`flow_matching.py`](flow_matching.py) · [flow_matching.md](flow_matching.md)) — `flow_matching` · `rectified_flow` · `stochastic_interpolant` · `optimal_transport`
+</div>
 <!-- catalog:end -->
 
 ---
