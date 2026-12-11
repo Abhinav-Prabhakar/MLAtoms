@@ -166,6 +166,21 @@ def test_pages_expose_script_data(built: Path) -> None:
             assert 'title="Copy this atom as Markdown"' in text
 
 
+def test_math_wrappers_keep_the_tex_source() -> None:
+    body, _ = site.render("Inline $a^2$ and a block:\n\n$$\nb = \\frac{1}{2}\n$$\n")
+    assert '<span class="math inline" data-tex="a^2">\\(a^2\\)</span>' in body
+    assert '<div class="math block" data-tex="b = \\frac{1}{2}">' in body
+    assert "\\[b = \\frac{1}{2}\\]" in body
+
+
+def test_math_copy_handler_ships(built: Path) -> None:
+    script = (built / "assets" / "site.js").read_text()
+    assert 'document.addEventListener("copy"' in script
+    assert '".math[data-tex]"' in script
+    page = (built / "00-primitives" / "linalg.html").read_text()
+    assert 'class="math block" data-tex="X = QR' in page
+
+
 def pretty(path: str) -> str:
     """A page's canonical URL path: directory indexes lose `index.html`."""
     return path[: -len("index.html")] if path.endswith("index.html") else path

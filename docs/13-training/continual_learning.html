@@ -40,7 +40,7 @@
 <meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og/13-training/continual_learning.png">
 <meta name="twitter:image:alt" content="Continual learning · MLAtoms">
 <script type="application/ld+json">{"@type": "TechArticle", "headline": "Continual learning", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/13-training/continual_learning.html", "description": "New tasks without forgetting the old ones. A model that learns five tasks in sequence has one obvious failure: it gets good at the last one and bad at the\u2026", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "MLAtoms", "url": "https://abhinav-prabhakar.github.io/MLAtoms/"}, "author": {"@type": "Person", "name": "Abhinav Prabhakar"}, "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
-<link rel="stylesheet" href="../assets/style.css?v=7400b86a">
+<link rel="stylesheet" href="../assets/style.css?v=36f2390e">
 <script>
   (function () {
     var d = document.documentElement, c = "system";
@@ -262,30 +262,37 @@ thirty-two units per layer.</p>
 <p><strong><code>lora_merge</code></strong> — Low-rank adaptation. The trunk is frozen after pretraining.
 Each task first trains its two head rows for 300 steps, then trains a rank-two
 adapter on both trunk matrices plus the head for 400 steps. At inference the
-adapter is merged into the weight, <span class="math inline">\(W + AB\)</span>, so the forward pass is unchanged.
+adapter is merged into the weight, <span class="math inline" data-tex="W + AB">\(W + AB\)</span>, so the forward pass is unchanged.
 It reaches 0.927: no forgetting by construction, and the adapter adds little
 because the pretrained features already separate the rings.</p>
 <h2 id="derivation">Derivation <a class="header-anchor" href="#derivation">#</a></h2>
 <h3 id="the-sequential-objective">The sequential objective <a class="header-anchor" href="#the-sequential-objective">#</a></h3>
-<p>Let <span class="math inline">\(\mathcal D_t\)</span> be the data of task <span class="math inline">\(t\)</span> and <span class="math inline">\(\theta_t\)</span> the parameters after
-finishing it. Sequential training solves, for each <span class="math inline">\(t\)</span>,</p>
-<div class="math block">
+<p>Let <span class="math inline" data-tex="\mathcal D_t">\(\mathcal D_t\)</span> be the data of task <span class="math inline" data-tex="t">\(t\)</span> and <span class="math inline" data-tex="\theta_t">\(\theta_t\)</span> the parameters after
+finishing it. Sequential training solves, for each <span class="math inline" data-tex="t">\(t\)</span>,</p>
+<div class="math block" data-tex="\theta_t=\arg\min_\theta\ \mathbb E_{(x,y)\sim\mathcal D_t}
+\left[-\log p_\theta(y\mid x)\right],
+\qquad (1)">
 \[\theta_t=\arg\min_\theta\ \mathbb E_{(x,y)\sim\mathcal D_t}
 \left[-\log p_\theta(y\mid x)\right],
 \qquad (1)\]
 </div>
-<p>with no term mentioning <span class="math inline">\(\mathcal D_1,\dots,\mathcal D_{t-1}\)</span>. The joint
+<p>with no term mentioning <span class="math inline" data-tex="\mathcal D_1,\dots,\mathcal D_{t-1}">\(\mathcal D_1,\dots,\mathcal D_{t-1}\)</span>. The joint
 solution, which the demo computes as a reference, minimises the sum of all five
 losses at once. Forgetting is the gap between the two.</p>
 <h3 id="regularisation-ewc-si-and-mas">Regularisation: EWC, SI and MAS <a class="header-anchor" href="#regularisation-ewc-si-and-mas">#</a></h3>
 <p>EWC adds a quadratic anchor to the previous parameters:</p>
-<div class="math block">
+<div class="math block" data-tex="L_t(\theta)=L_t^{\mathrm{CE}}(\theta)
++\frac{\lambda}{2}\sum_i F_i\left(\theta_i-\theta_{t-1,i}\right)^2,
+\qquad (2)">
 \[L_t(\theta)=L_t^{\mathrm{CE}}(\theta)
 +\frac{\lambda}{2}\sum_i F_i\left(\theta_i-\theta_{t-1,i}\right)^2,
 \qquad (2)\]
 </div>
-<p>where <span class="math inline">\(F_i\)</span> is the diagonal Fisher information of task <span class="math inline">\(t\)</span>,</p>
-<div class="math block">
+<p>where <span class="math inline" data-tex="F_i">\(F_i\)</span> is the diagonal Fisher information of task <span class="math inline" data-tex="t">\(t\)</span>,</p>
+<div class="math block" data-tex="F_i=\mathbb E_{x\sim\mathcal D_t}
+\left[\left(\frac{\partial}{\partial\theta_i}
+\log p_\theta(y\mid x)\right)^2\right].
+\qquad (3)">
 \[F_i=\mathbb E_{x\sim\mathcal D_t}
 \left[\left(\frac{\partial}{\partial\theta_i}
 \log p_\theta(y\mid x)\right)^2\right].
@@ -294,21 +301,26 @@ losses at once. Forgetting is the gap between the two.</p>
 <p>The code estimates (3) with one backward pass per training point and
 accumulates it across tasks. A parameter that mattered a lot to any earlier
 task becomes expensive to move. The penalty's gradient is
-<span class="math inline">\(\lambda F_i(\theta_i-\theta_{t-1,i})\)</span>, which is what <code>_fit_ewc</code> adds to the
+<span class="math inline" data-tex="\lambda F_i(\theta_i-\theta_{t-1,i})">\(\lambda F_i(\theta_i-\theta_{t-1,i})\)</span>, which is what <code>_fit_ewc</code> adds to the
 cross-entropy gradient.</p>
 <p>SI replaces the Fisher with a path integral along the optimisation trajectory:</p>
-<div class="math block">
+<div class="math block" data-tex="\Omega_i=\sum_t-\Delta\theta_i^{(t)}\,g_i^{(t)},
+\qquad \Delta\theta_i^{(t)}=\theta_i^{(t)}-\theta_i^{(t-1)},
+\qquad (4)">
 \[\Omega_i=\sum_t-\Delta\theta_i^{(t)}\,g_i^{(t)},
 \qquad \Delta\theta_i^{(t)}=\theta_i^{(t)}-\theta_i^{(t-1)},
 \qquad (4)\]
 </div>
-<p>where <span class="math inline">\(g_i^{(t)}\)</span> is the gradient at step <span class="math inline">\(t\)</span>. A parameter that moved a long
-way in a direction that reduced the loss accumulates a large <span class="math inline">\(\Omega_i\)</span>; a
+<p>where <span class="math inline" data-tex="g_i^{(t)}">\(g_i^{(t)}\)</span> is the gradient at step <span class="math inline" data-tex="t">\(t\)</span>. A parameter that moved a long
+way in a direction that reduced the loss accumulates a large <span class="math inline" data-tex="\Omega_i">\(\Omega_i\)</span>; a
 parameter that oscillated accumulates little. The penalty has the same
-quadratic form as (2) with <span class="math inline">\(\Omega_i\)</span> in place of <span class="math inline">\(F_i\)</span>, and the importance is
+quadratic form as (2) with <span class="math inline" data-tex="\Omega_i">\(\Omega_i\)</span> in place of <span class="math inline" data-tex="F_i">\(F_i\)</span>, and the importance is
 clamped at zero after each task so it cannot turn into a repulsive force.</p>
 <p>MAS needs no labels. It measures how sensitive the output is to each parameter:</p>
-<div class="math block">
+<div class="math block" data-tex="\Omega_i=\mathbb E_x\left|
+\frac{\partial}{\partial\theta_i}\frac12\|f_\theta(x)\|^2
+\right|,
+\qquad (5)">
 \[\Omega_i=\mathbb E_x\left|
 \frac{\partial}{\partial\theta_i}\frac12\|f_\theta(x)\|^2
 \right|,
@@ -319,56 +331,69 @@ sensitivities from cancelling, and dividing by the mean importance keeps the
 penalty comparable across layers.</p>
 <h3 id="rehearsal-replay-and-gem">Rehearsal: replay and GEM <a class="header-anchor" href="#rehearsal-replay-and-gem">#</a></h3>
 <p>Replay changes the objective rather than the penalty:</p>
-<div class="math block">
+<div class="math block" data-tex="\theta_t=\arg\min_\theta\ L_t^{\mathrm{CE}}(\theta)
++\sum_{s&lt;t}\mathbb E_{(x,y)\sim\mathcal M_s}
+\left[-\log p_\theta(y\mid x)\right],
+\qquad (6)">
 \[\theta_t=\arg\min_\theta\ L_t^{\mathrm{CE}}(\theta)
 +\sum_{s<t}\mathbb E_{(x,y)\sim\mathcal M_s}
 \left[-\log p_\theta(y\mid x)\right],
 \qquad (6)\]
 </div>
-<p>where <span class="math inline">\(\mathcal M_s\)</span> is a small stored subset of task <span class="math inline">\(s\)</span>'s data. The code
+<p>where <span class="math inline" data-tex="\mathcal M_s">\(\mathcal M_s\)</span> is a small stored subset of task <span class="math inline" data-tex="s">\(s\)</span>'s data. The code
 concatenates the buffer with the current batch and lets the ordinary
 cross-entropy do the work; the only subtlety is that the gradient mask must
 cover every class present in the batch, not just the current task's two.</p>
 <p>GEM keeps the same memory but constrains the update instead of replaying it.
-For the current gradient <span class="math inline">\(g\)</span> and the memory gradients <span class="math inline">\(g_k\)</span> of earlier tasks,
+For the current gradient <span class="math inline" data-tex="g">\(g\)</span> and the memory gradients <span class="math inline" data-tex="g_k">\(g_k\)</span> of earlier tasks,
 it solves</p>
-<div class="math block">
+<div class="math block" data-tex="\tilde g=\arg\min_{v}\ \frac12\|v-g\|^2
+\quad\mathrm{s.t.}\quad v^\top g_k\ge 0,\ k&lt;t.
+\qquad (7)">
 \[\tilde g=\arg\min_{v}\ \frac12\|v-g\|^2
 \quad\mathrm{s.t.}\quad v^\top g_k\ge 0,\ k<t.
 \qquad (7)\]
 </div>
-<p>The constraint says that a small step along <span class="math inline">\(\tilde g\)</span> cannot increase any
+<p>The constraint says that a small step along <span class="math inline" data-tex="\tilde g">\(\tilde g\)</span> cannot increase any
 stored task's loss to first order. The dual is a non-negative quadratic
 program,</p>
-<div class="math block">
+<div class="math block" data-tex="\tilde g=g+G^\top\lambda,\qquad
+\lambda=\arg\min_{\lambda\ge0}\ \frac12\lambda^\top GG^\top\lambda
++\lambda^\top Gg,
+\qquad (8)">
 \[\tilde g=g+G^\top\lambda,\qquad
 \lambda=\arg\min_{\lambda\ge0}\ \frac12\lambda^\top GG^\top\lambda
 +\lambda^\top Gg,
 \qquad (8)\]
 </div>
-<p>with <span class="math inline">\(G\)</span> the matrix whose rows are the <span class="math inline">\(g_k\)</span>. The code solves (8) by projected
+<p>with <span class="math inline" data-tex="G">\(G\)</span> the matrix whose rows are the <span class="math inline" data-tex="g_k">\(g_k\)</span>. The code solves (8) by projected
 gradient for 200 iterations. It uses plain SGD, not Adam: the guarantee in (7)
 is about the direction of the update, and Adam's per-parameter rescaling
 destroys that relationship.</p>
 <h3 id="distillation-lwf">Distillation: LwF <a class="header-anchor" href="#distillation-lwf">#</a></h3>
 <p>LwF keeps a copy of the previous model and adds a soft-target term on the new
 task's inputs:</p>
-<div class="math block">
+<div class="math block" data-tex="L_t(\theta)=L_t^{\mathrm{CE}}(\theta)
++\lambda T^2\,\mathrm{KL}\left(
+p_{\mathrm{old}}^{T}(x)\,\|\,p_{\mathrm{new}}^{T}(x)\right),
+\qquad (9)">
 \[L_t(\theta)=L_t^{\mathrm{CE}}(\theta)
 +\lambda T^2\,\mathrm{KL}\left(
 p_{\mathrm{old}}^{T}(x)\,\|\,p_{\mathrm{new}}^{T}(x)\right),
 \qquad (9)\]
 </div>
-<p>with <span class="math inline">\(p^{T}(x)=\mathrm{softmax}(f(x)/T)\)</span>. The gradient with respect to the new
-logits is <span class="math inline">\(\lambda T(p_{\mathrm{new}}^{T}-p_{\mathrm{old}}^{T})\)</span>, which is what
-<code>_fit_lwf</code> backpropagates. The <span class="math inline">\(T^2\)</span> factor compensates for the <span class="math inline">\(1/T\)</span> inside
+<p>with <span class="math inline" data-tex="p^{T}(x)=\mathrm{softmax}(f(x)/T)">\(p^{T}(x)=\mathrm{softmax}(f(x)/T)\)</span>. The gradient with respect to the new
+logits is <span class="math inline" data-tex="\lambda T(p_{\mathrm{new}}^{T}-p_{\mathrm{old}}^{T})">\(\lambda T(p_{\mathrm{new}}^{T}-p_{\mathrm{old}}^{T})\)</span>, which is what
+<code>_fit_lwf</code> backpropagates. The <span class="math inline" data-tex="T^2">\(T^2\)</span> factor compensates for the <span class="math inline" data-tex="1/T">\(1/T\)</span> inside
 the softmax gradient.</p>
-<p>Everything in (9) is evaluated on <span class="math inline">\(x\sim\mathcal D_t\)</span>. That is the assumption:
+<p>Everything in (9) is evaluated on <span class="math inline" data-tex="x\sim\mathcal D_t">\(x\sim\mathcal D_t\)</span>. That is the assumption:
 the new inputs must be representative of the old ones. In this sequence they
 are not, which is why the variant loses to naive.</p>
 <h3 id="isolation-packnet-and-lora">Isolation: packnet and LoRA <a class="header-anchor" href="#isolation-packnet-and-lora">#</a></h3>
 <p>Packnet assigns each task a binary mask over the trunk:</p>
-<div class="math block">
+<div class="math block" data-tex="f_t(x)=f\left(x;M_t\odot\theta\right),
+\qquad \sum_{t=1}^{T}M_t\le\mathbf 1,
+\qquad (10)">
 \[f_t(x)=f\left(x;M_t\odot\theta\right),
 \qquad \sum_{t=1}^{T}M_t\le\mathbf 1,
 \qquad (10)\]
@@ -378,29 +403,32 @@ task. The demo uses a unit-level budget of four units per layer per task,
 which is the structured version of the original weight-level pruning. The
 mask is applied both during training (so the task sees only its units) and at
 inference (so it is reproduced exactly).</p>
-<p>LoRA leaves the trunk <span class="math inline">\(W\)</span> alone and learns a low-rank correction per task:</p>
-<div class="math block">
+<p>LoRA leaves the trunk <span class="math inline" data-tex="W">\(W\)</span> alone and learns a low-rank correction per task:</p>
+<div class="math block" data-tex="W_t=W+AB,\qquad A\in\mathbb R^{d\times r},\ B\in\mathbb R^{r\times k},
+\qquad (11)">
 \[W_t=W+AB,\qquad A\in\mathbb R^{d\times r},\ B\in\mathbb R^{r\times k},
 \qquad (11)\]
 </div>
-<p>with <span class="math inline">\(r=2\)</span>. At inference the product is folded into the weight, so the merged
+<p>with <span class="math inline" data-tex="r=2">\(r=2\)</span>. At inference the product is folded into the weight, so the merged
 model has the same shape and the same forward cost as the base. The base never
 changes, which is why retention is exact; the rank is the capacity limit.</p>
 <h3 id="measuring-forgetting">Measuring forgetting <a class="header-anchor" href="#measuring-forgetting">#</a></h3>
 <p>The demo reports mean accuracy over the five tasks. A sharper statistic is
 backward transfer,</p>
-<div class="math block">
+<div class="math block" data-tex="\mathrm{BWT}=\frac{1}{T-1}\sum_{t=1}^{T-1}
+\left(a_{T,t}-a_{t,t}\right),
+\qquad (12)">
 \[\mathrm{BWT}=\frac{1}{T-1}\sum_{t=1}^{T-1}
 \left(a_{T,t}-a_{t,t}\right),
 \qquad (12)\]
 </div>
-<p>where <span class="math inline">\(a_{t,t}\)</span> is task <span class="math inline">\(t\)</span>'s accuracy right after learning it and <span class="math inline">\(a_{T,t}\)</span> is
+<p>where <span class="math inline" data-tex="a_{t,t}">\(a_{t,t}\)</span> is task <span class="math inline" data-tex="t">\(t\)</span>'s accuracy right after learning it and <span class="math inline" data-tex="a_{T,t}">\(a_{T,t}\)</span> is
 its accuracy at the end. A negative BWT is forgetting; zero is perfect
 retention. The per-task vectors printed by the demo are the rows of that
 matrix, so they show <em>which</em> tasks were lost, not just how much.</p>
 <h3 id="why-ewc-can-lose-to-naive">Why EWC can lose to naive <a class="header-anchor" href="#why-ewc-can-lose-to-naive">#</a></h3>
-<p>Equation (2) anchors to <span class="math inline">\(\theta_{t-1}\)</span>, but <span class="math inline">\(\theta_{t-1}\)</span> is itself the result
-of fine-tuning on task <span class="math inline">\(t-1\)</span>. With a pretrained trunk, task one moves the trunk
+<p>Equation (2) anchors to <span class="math inline" data-tex="\theta_{t-1}">\(\theta_{t-1}\)</span>, but <span class="math inline" data-tex="\theta_{t-1}">\(\theta_{t-1}\)</span> is itself the result
+of fine-tuning on task <span class="math inline" data-tex="t-1">\(t-1\)</span>. With a pretrained trunk, task one moves the trunk
 toward its own two classes; the Fisher then declares those moved parameters
 important, and the strong penalty blocks tasks two through five from reshaping
 the trunk back. Naive training has no such anchor, so later tasks can at least
@@ -482,7 +510,7 @@ gradient that produced it. The clamp at the end is part of the algorithm.</p>
                 <span class="n">importance</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">importance</span><span class="p">[</span><span class="n">key</span><span class="p">]</span> <span class="o">+</span> <span class="n">path</span><span class="p">[</span><span class="n">key</span><span class="p">],</span> <span class="mf">0.0</span><span class="p">)</span>
 </code></pre>
 <p>MAS reuses the backward pass with a different seed gradient: the logits
-themselves are the derivative of <span class="math inline">\(\frac12\|f\|^2\)</span>, so passing them as
+themselves are the derivative of <span class="math inline" data-tex="\frac12\|f\|^2">\(\frac12\|f\|^2\)</span>, so passing them as
 <code>dlogits</code> gives the output-norm sensitivity without labels.</p>
 <pre class="highlight"><code>            <span class="n">logits</span> <span class="o">=</span> <span class="n">_forward</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">params</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="p">[</span><span class="n">t</span><span class="p">][</span><span class="mi">0</span><span class="p">])[</span><span class="mi">0</span><span class="p">]</span>
             <span class="n">grads</span> <span class="o">=</span> <span class="n">_backward</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">params</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="p">[</span><span class="n">t</span><span class="p">][</span><span class="mi">0</span><span class="p">],</span> <span class="bp">self</span><span class="o">.</span><span class="n">data</span><span class="p">[</span><span class="n">t</span><span class="p">][</span><span class="mi">1</span><span class="p">],</span>
@@ -544,23 +572,23 @@ at zero, so the model begins at the pretrained function.</p>
                    <span class="n">np</span><span class="o">.</span><span class="n">zeros</span><span class="p">((</span><span class="n">LORA_RANK</span><span class="p">,</span> <span class="n">WIDTH</span><span class="p">)))</span>
 </code></pre>
 <h2 id="complexity">Complexity <a class="header-anchor" href="#complexity">#</a></h2>
-<p>Let <span class="math inline">\(T=5\)</span> be the number of tasks, <span class="math inline">\(N_t\approx280\)</span> the training points of a
-task, <span class="math inline">\(S=600\)</span> the steps, and <span class="math inline">\(P\approx1{,}500\)</span> the trunk parameters.</p>
+<p>Let <span class="math inline" data-tex="T=5">\(T=5\)</span> be the number of tasks, <span class="math inline" data-tex="N_t\approx280">\(N_t\approx280\)</span> the training points of a
+task, <span class="math inline" data-tex="S=600">\(S=600\)</span> the steps, and <span class="math inline" data-tex="P\approx1{,}500">\(P\approx1{,}500\)</span> the trunk parameters.</p>
 <ul>
-<li><strong>Naive, EWC, SI, MAS, LwF:</strong> <span class="math inline">\(O(SN_tP)\)</span> per task. EWC adds one backward per
+<li><strong>Naive, EWC, SI, MAS, LwF:</strong> <span class="math inline" data-tex="O(SN_tP)">\(O(SN_tP)\)</span> per task. EWC adds one backward per
 training point to build the Fisher, so it runs about 50% more backward
 passes than the others. SI and MAS need no extra passes beyond the one
 they already run.</li>
 <li><strong>Replay:</strong> the batch grows with the buffer, so the per-step cost is
-<span class="math inline">\(O((N_t+20t)P)\)</span>; the fifth task sees about twice the first task's data.</li>
-<li><strong>GEM:</strong> <span class="math inline">\(O(SN_tP)\)</span> for the current gradient plus <span class="math inline">\(O(StP)\)</span> for the <span class="math inline">\(t\)</span> memory
-gradients, and a 200-iteration solve of a <span class="math inline">\(t\times t\)</span> system. The method is
-<span class="math inline">\(O(T^2)\)</span> in backward passes over the sequence.</li>
+<span class="math inline" data-tex="O((N_t+20t)P)">\(O((N_t+20t)P)\)</span>; the fifth task sees about twice the first task's data.</li>
+<li><strong>GEM:</strong> <span class="math inline" data-tex="O(SN_tP)">\(O(SN_tP)\)</span> for the current gradient plus <span class="math inline" data-tex="O(StP)">\(O(StP)\)</span> for the <span class="math inline" data-tex="t">\(t\)</span> memory
+gradients, and a 200-iteration solve of a <span class="math inline" data-tex="t\times t">\(t\times t\)</span> system. The method is
+<span class="math inline" data-tex="O(T^2)">\(O(T^2)\)</span> in backward passes over the sequence.</li>
 <li><strong>Packnet:</strong> the same training cost plus a 200-step fine-tune; the mask is
 two bit-vectors per task. Its capacity is
-<span class="math inline">\(\sum_t M_t\le\mathbf 1\)</span>, which is the binding constraint.</li>
+<span class="math inline" data-tex="\sum_t M_t\le\mathbf 1">\(\sum_t M_t\le\mathbf 1\)</span>, which is the binding constraint.</li>
 <li><strong>LoRA:</strong> 300 head-only steps plus 400 adapter steps per task. The adapter
-has <span class="math inline">\(r(d+k)\)</span> parameters per matrix, 196 floats at <span class="math inline">\(r=2\)</span>, against <span class="math inline">\(P\)</span> for
+has <span class="math inline" data-tex="r(d+k)">\(r(d+k)\)</span> parameters per matrix, 196 floats at <span class="math inline" data-tex="r=2">\(r=2\)</span>, against <span class="math inline" data-tex="P">\(P\)</span> for
 full fine-tuning. Inference merges it, so there is no extra forward cost.</li>
 </ul>
 <p>The demo's pretraining is the fixed cost: 2,500 steps on 2,000 points, once,
@@ -667,9 +695,9 @@ families used here.</li>
     <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/13-training/continual_learning.md">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../llms.txt">llms.txt</a><a href="../index.html">Home</a></nav>
   </div>
 </footer>
-<script src="../assets/site.js?v=7400b86a" defer></script>
-<script src="../assets/search.js?v=7400b86a" defer></script>
-<script src="../assets/nav.js?v=7400b86a" defer></script>
-<script src="../assets/reading.js?v=7400b86a" defer></script>
+<script src="../assets/site.js?v=36f2390e" defer></script>
+<script src="../assets/search.js?v=36f2390e" defer></script>
+<script src="../assets/nav.js?v=36f2390e" defer></script>
+<script src="../assets/reading.js?v=36f2390e" defer></script>
 </body>
 </html>

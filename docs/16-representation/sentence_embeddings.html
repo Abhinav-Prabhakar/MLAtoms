@@ -40,7 +40,7 @@
 <meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og/16-representation/sentence_embeddings.png">
 <meta name="twitter:image:alt" content="Sentence embeddings · MLAtoms">
 <script type="application/ld+json">{"@type": "TechArticle", "headline": "Sentence embeddings", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/16-representation/sentence_embeddings.html", "description": "Pooling strategies, SBERT training and whitening. A sentence encoder turns a variable-length sequence of token vectors into one fixed-length vector. That\u2026", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "MLAtoms", "url": "https://abhinav-prabhakar.github.io/MLAtoms/"}, "author": {"@type": "Person", "name": "Abhinav Prabhakar"}, "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
-<link rel="stylesheet" href="../assets/style.css?v=7400b86a">
+<link rel="stylesheet" href="../assets/style.css?v=36f2390e">
 <script>
   (function () {
     var d = document.documentElement, c = "system";
@@ -280,7 +280,7 @@ representative corpus and a regularised covariance.</p>
 </li>
 <li>
 <p><strong><code>weighted_mean</code></strong> — the SIF weighting. Weight each token by
-<span class="math inline">\(a/(a+p(w))\)</span>, where <span class="math inline">\(p(w)\)</span> is its corpus frequency, and average. The
+<span class="math inline" data-tex="a/(a+p(w))">\(a/(a+p(w))\)</span>, where <span class="math inline" data-tex="p(w)">\(p(w)\)</span> is its corpus frequency, and average. The
 demo reaches 1.000, the best of the training-free variants. The optional
 <code>remove_component=True</code> switch also subtracts the first principal component;
 on this corpus that lowers accuracy to 0.940, because the first component
@@ -292,59 +292,66 @@ similarity. They differ in what they assume about the token vectors and in
 how much data they need before they are useful.</p>
 <h2 id="derivation">Derivation <a class="header-anchor" href="#derivation">#</a></h2>
 <h3 id="pooling-as-a-map-from-tokens-to-one-vector">Pooling as a map from tokens to one vector <a class="header-anchor" href="#pooling-as-a-map-from-tokens-to-one-vector">#</a></h3>
-<p>Let a sentence be a sequence of token ids <span class="math inline">\(x=(x_1,\dots,x_T)\)</span> and let
-<span class="math inline">\(E\in R^{V\times d}\)</span> be the embedding table. Mean pooling is</p>
-<div class="math block">
+<p>Let a sentence be a sequence of token ids <span class="math inline" data-tex="x=(x_1,\dots,x_T)">\(x=(x_1,\dots,x_T)\)</span> and let
+<span class="math inline" data-tex="E\in R^{V\times d}">\(E\in R^{V\times d}\)</span> be the embedding table. Mean pooling is</p>
+<div class="math block" data-tex="\bar{e}=\frac{1}{T}\sum_{t=1}^{T}E_{x_t}.
+\qquad (1)">
 \[\bar{e}=\frac{1}{T}\sum_{t=1}^{T}E_{x_t}.
 \qquad (1)\]
 </div>
-<p>The gradient with respect to each token vector is <span class="math inline">\(1/T\)</span> times the gradient
+<p>The gradient with respect to each token vector is <span class="math inline" data-tex="1/T">\(1/T\)</span> times the gradient
 with respect to the sentence vector. Every token receives the same share, and
 a token that appears twice receives two shares. That is why the backward pass
 has to scatter-add rather than assign: repeated tokens are common in text.</p>
 <p>Max pooling is</p>
-<div class="math block">
+<div class="math block" data-tex="s_j=\max_{1\le t\le T}E_{x_t,j},
+\qquad (2)">
 \[s_j=\max_{1\le t\le T}E_{x_t,j},
 \qquad (2)\]
 </div>
-<p>for each coordinate <span class="math inline">\(j\)</span>. The gradient routes only to the argmax:
-<span class="math inline">\(\partial s_j/\partial E_{x_t,j}=1\)</span> at the first token that attains the
+<p>for each coordinate <span class="math inline" data-tex="j">\(j\)</span>. The gradient routes only to the argmax:
+<span class="math inline" data-tex="\partial s_j/\partial E_{x_t,j}=1">\(\partial s_j/\partial E_{x_t,j}=1\)</span> at the first token that attains the
 maximum and zero elsewhere. NumPy's <code>max</code> returns the first maximum, so ties
-are broken deterministically to the left. Max pooling has no <span class="math inline">\(1/T\)</span> factor,
+are broken deterministically to the left. Max pooling has no <span class="math inline" data-tex="1/T">\(1/T\)</span> factor,
 which is the formal reason it is length-sensitive.</p>
 <p>CLS pooling is</p>
-<div class="math block">
+<div class="math block" data-tex="s=E_{x_0},
+\qquad (3)">
 \[s=E_{x_0},
 \qquad (3)\]
 </div>
-<p>where <span class="math inline">\(x_0\)</span> is a designated summary token. The gradient reaches only that
-token. In BERT, <span class="math inline">\(E_{x_0}\)</span> is not an input embedding but the output of a
+<p>where <span class="math inline" data-tex="x_0">\(x_0\)</span> is a designated summary token. The gradient reaches only that
+token. In BERT, <span class="math inline" data-tex="E_{x_0}">\(E_{x_0}\)</span> is not an input embedding but the output of a
 Transformer layer that attends to the whole sequence; in this file the token
 table is the only representation, so the summary has to be built into the
 token itself.</p>
 <h3 id="sif-weighting-and-the-common-component">SIF weighting and the common component <a class="header-anchor" href="#sif-weighting-and-the-common-component">#</a></h3>
-<p>Let <span class="math inline">\(c(w)\)</span> be the number of times token <span class="math inline">\(w\)</span> appears in the fitting corpus
-and <span class="math inline">\(N=\sum_w c(w)\)</span>. The unigram probability is <span class="math inline">\(p(w)=c(w)/N\)</span>. SIF assigns</p>
-<div class="math block">
+<p>Let <span class="math inline" data-tex="c(w)">\(c(w)\)</span> be the number of times token <span class="math inline" data-tex="w">\(w\)</span> appears in the fitting corpus
+and <span class="math inline" data-tex="N=\sum_w c(w)">\(N=\sum_w c(w)\)</span>. The unigram probability is <span class="math inline" data-tex="p(w)=c(w)/N">\(p(w)=c(w)/N\)</span>. SIF assigns</p>
+<div class="math block" data-tex="\mathrm{weight}(w)=\frac{a}{a+p(w)},
+\qquad (4)">
 \[\mathrm{weight}(w)=\frac{a}{a+p(w)},
 \qquad (4)\]
 </div>
-<p>with <span class="math inline">\(a\)</span> a small smoothing constant, <span class="math inline">\(10^{-3}\)</span> in the code. The weight is
-bounded by one and decreases with frequency; <span class="math inline">\(a\)</span> sets the frequency at which
+<p>with <span class="math inline" data-tex="a">\(a\)</span> a small smoothing constant, <span class="math inline" data-tex="10^{-3}">\(10^{-3}\)</span> in the code. The weight is
+bounded by one and decreases with frequency; <span class="math inline" data-tex="a">\(a\)</span> sets the frequency at which
 the weight is half of its maximum. The sentence vector is the weighted average</p>
-<div class="math block">
+<div class="math block" data-tex="s=\frac{\sum_{t=1}^{T}\mathrm{weight}(x_t)E_{x_t}}
+{\sum_{t=1}^{T}\mathrm{weight}(x_t)}.
+\qquad (5)">
 \[s=\frac{\sum_{t=1}^{T}\mathrm{weight}(x_t)E_{x_t}}
 {\sum_{t=1}^{T}\mathrm{weight}(x_t)}.
 \qquad (5)\]
 </div>
 <p>The denominator keeps the scale independent of sentence length. A token that
-never appeared in the fitting corpus has <span class="math inline">\(p(w)=0\)</span> and therefore weight one;
+never appeared in the fitting corpus has <span class="math inline" data-tex="p(w)=0">\(p(w)=0\)</span> and therefore weight one;
 that is the formula's behaviour, and it is why the fitting corpus should cover
 the vocabulary you intend to encode.</p>
 <p>The published SIF recipe also removes the first principal component. Stack the
-fitted sentence vectors into a matrix <span class="math inline">\(S\in R^{n\times d}\)</span>, take the first
-right singular vector <span class="math inline">\(u\)</span>, and project it out:</p>
-<div class="math block">
+fitted sentence vectors into a matrix <span class="math inline" data-tex="S\in R^{n\times d}">\(S\in R^{n\times d}\)</span>, take the first
+right singular vector <span class="math inline" data-tex="u">\(u\)</span>, and project it out:</p>
+<div class="math block" data-tex="s&#x27;=s-(s^\top u)u.
+\qquad (6)">
 \[s'=s-(s^\top u)u.
 \qquad (6)\]
 </div>
@@ -353,18 +360,21 @@ syntactic or frequency direction rather than a semantic one. On the demo
 corpus it is partly semantic, so removal lowers retrieval accuracy from 1.000
 to 0.940. The switch is exposed as <code>remove_component</code>, and the default is off.</p>
 <h3 id="whitening">Whitening <a class="header-anchor" href="#whitening">#</a></h3>
-<p>Let <span class="math inline">\(s_1,\dots,s_n\)</span> be the mean-pooled training vectors, with mean
-<span class="math inline">\(\mu\)</span> and covariance <span class="math inline">\(\Sigma\)</span>. Write the eigendecomposition
-<span class="math inline">\(\Sigma=V\Lambda V^\top\)</span>, where the columns of <span class="math inline">\(V\)</span> are orthonormal
-eigenvectors and <span class="math inline">\(\Lambda\)</span> is diagonal. The whitening transform is</p>
-<div class="math block">
+<p>Let <span class="math inline" data-tex="s_1,\dots,s_n">\(s_1,\dots,s_n\)</span> be the mean-pooled training vectors, with mean
+<span class="math inline" data-tex="\mu">\(\mu\)</span> and covariance <span class="math inline" data-tex="\Sigma">\(\Sigma\)</span>. Write the eigendecomposition
+<span class="math inline" data-tex="\Sigma=V\Lambda V^\top">\(\Sigma=V\Lambda V^\top\)</span>, where the columns of <span class="math inline" data-tex="V">\(V\)</span> are orthonormal
+eigenvectors and <span class="math inline" data-tex="\Lambda">\(\Lambda\)</span> is diagonal. The whitening transform is</p>
+<div class="math block" data-tex="W=V\Lambda^{-1/2}V^\top,
+\qquad
+s&#x27;_i=(s_i-\mu)W.
+\qquad (7)">
 \[W=V\Lambda^{-1/2}V^\top,
 \qquad
 s'_i=(s_i-\mu)W.
 \qquad (7)\]
 </div>
-<p>Because <span class="math inline">\(W\)</span> is symmetric and
-<span class="math inline">\(W\Sigma W=V\Lambda^{-1/2}\Lambda\Lambda^{-1/2}V^\top=I\)</span>, the transformed
+<p>Because <span class="math inline" data-tex="W">\(W\)</span> is symmetric and
+<span class="math inline" data-tex="W\Sigma W=V\Lambda^{-1/2}\Lambda\Lambda^{-1/2}V^\top=I">\(W\Sigma W=V\Lambda^{-1/2}\Lambda\Lambda^{-1/2}V^\top=I\)</span>, the transformed
 training vectors have identity covariance. The code clamps each eigenvalue
 at <code>eps</code> before taking the inverse square root, which keeps a nearly singular
 direction from producing an enormous weight. Whitening is fitted on the
@@ -372,8 +382,13 @@ training corpus and applied unchanged to test sentences; fitting it on the
 test corpus would leak the test distribution.</p>
 <h3 id="the-sbert-objective">The SBERT objective <a class="header-anchor" href="#the-sbert-objective">#</a></h3>
 <p>SBERT encodes both sides of a pair with the same network. For a sentence
-<span class="math inline">\(x_i\)</span>, let</p>
-<div class="math block">
+<span class="math inline" data-tex="x_i">\(x_i\)</span>, let</p>
+<div class="math block" data-tex="s_i=\frac{1}{T_i}\sum_{t=1}^{T_i}E_{x_{i,t}},
+\qquad
+z_i=s_iW+b,
+\qquad
+u_i=\frac{z_i}{\lVert z_i\rVert}.
+\qquad (8)">
 \[s_i=\frac{1}{T_i}\sum_{t=1}^{T_i}E_{x_{i,t}},
 \qquad
 z_i=s_iW+b,
@@ -381,31 +396,43 @@ z_i=s_iW+b,
 u_i=\frac{z_i}{\lVert z_i\rVert}.
 \qquad (8)\]
 </div>
-<p>The anchor and positive are encoded separately, <span class="math inline">\(u_i\)</span> for the anchor and
-<span class="math inline">\(v_i\)</span> for the positive, with the same <span class="math inline">\(E\)</span>, <span class="math inline">\(W\)</span> and <span class="math inline">\(b\)</span>. For a batch of
-<span class="math inline">\(B\)</span> pairs, the loss is a row-wise softmax over the positives:</p>
-<div class="math block">
+<p>The anchor and positive are encoded separately, <span class="math inline" data-tex="u_i">\(u_i\)</span> for the anchor and
+<span class="math inline" data-tex="v_i">\(v_i\)</span> for the positive, with the same <span class="math inline" data-tex="E">\(E\)</span>, <span class="math inline" data-tex="W">\(W\)</span> and <span class="math inline" data-tex="b">\(b\)</span>. For a batch of
+<span class="math inline" data-tex="B">\(B\)</span> pairs, the loss is a row-wise softmax over the positives:</p>
+<div class="math block" data-tex="L=-\frac{1}{B}\sum_{i=1}^{B}
+\log\frac{\exp(u_i^\top v_i/\tau)}
+{\sum_{j=1}^{B}\exp(u_i^\top v_j/\tau)},
+\qquad (9)">
 \[L=-\frac{1}{B}\sum_{i=1}^{B}
 \log\frac{\exp(u_i^\top v_i/\tau)}
 {\sum_{j=1}^{B}\exp(u_i^\top v_j/\tau)},
 \qquad (9)\]
 </div>
-<p>where <span class="math inline">\(\tau\)</span> is the temperature. The positive for anchor <span class="math inline">\(i\)</span> is <span class="math inline">\(v_i\)</span>;
-every other <span class="math inline">\(v_j\)</span> is a negative. The diagonal target is what makes this a
+<p>where <span class="math inline" data-tex="\tau">\(\tau\)</span> is the temperature. The positive for anchor <span class="math inline" data-tex="i">\(i\)</span> is <span class="math inline" data-tex="v_i">\(v_i\)</span>;
+every other <span class="math inline" data-tex="v_j">\(v_j\)</span> is a negative. The diagonal target is what makes this a
 retrieval objective rather than a classification objective: the model is not
 learning a fixed label per sentence, it is learning a geometry in which the
 paired sentence is the nearest one.</p>
-<p>Let <span class="math inline">\(S_{ij}=u_i^\top v_j/\tau\)</span> and let <span class="math inline">\(P_{ij}\)</span> be the softmax of row
-<span class="math inline">\(i\)</span>. The gradient with respect to the scores is the predicted distribution
+<p>Let <span class="math inline" data-tex="S_{ij}=u_i^\top v_j/\tau">\(S_{ij}=u_i^\top v_j/\tau\)</span> and let <span class="math inline" data-tex="P_{ij}">\(P_{ij}\)</span> be the softmax of row
+<span class="math inline" data-tex="i">\(i\)</span>. The gradient with respect to the scores is the predicted distribution
 minus the one-hot target:</p>
-<div class="math block">
+<div class="math block" data-tex="\frac{\partial L}{\partial S_{ij}}
+=\frac{P_{ij}-\delta_{ij}}{B}.
+\qquad (10)">
 \[\frac{\partial L}{\partial S_{ij}}
 =\frac{P_{ij}-\delta_{ij}}{B}.
 \qquad (10)\]
 </div>
-<p>The <span class="math inline">\(1/B\)</span> is the mean in equation (9). Differentiating the bilinear score
+<p>The <span class="math inline" data-tex="1/B">\(1/B\)</span> is the mean in equation (9). Differentiating the bilinear score
 gives the gradients with respect to the two normalised vectors:</p>
-<div class="math block">
+<div class="math block" data-tex="\frac{\partial L}{\partial u_i}
+=\frac{1}{\tau}\sum_{j=1}^{B}
+\frac{\partial L}{\partial S_{ij}}v_j,
+\qquad
+\frac{\partial L}{\partial v_j}
+=\frac{1}{\tau}\sum_{i=1}^{B}
+\frac{\partial L}{\partial S_{ij}}u_i.
+\qquad (11)">
 \[\frac{\partial L}{\partial u_i}
 =\frac{1}{\tau}\sum_{j=1}^{B}
 \frac{\partial L}{\partial S_{ij}}v_j,
@@ -415,8 +442,14 @@ gives the gradients with respect to the two normalised vectors:</p>
 \frac{\partial L}{\partial S_{ij}}u_i.
 \qquad (11)\]
 </div>
-<p>The normalisation is the next chain link. If <span class="math inline">\(u=z/\lVert z\rVert\)</span>, then</p>
-<div class="math block">
+<p>The normalisation is the next chain link. If <span class="math inline" data-tex="u=z/\lVert z\rVert">\(u=z/\lVert z\rVert\)</span>, then</p>
+<div class="math block" data-tex="\frac{\partial L}{\partial z}
+=\frac{1}{\lVert z\rVert}
+\left(
+\frac{\partial L}{\partial u}
+-u\left(u^\top\frac{\partial L}{\partial u}\right)
+\right).
+\qquad (12)">
 \[\frac{\partial L}{\partial z}
 =\frac{1}{\lVert z\rVert}
 \left(
@@ -425,13 +458,18 @@ gives the gradients with respect to the two normalised vectors:</p>
 \right).
 \qquad (12)\]
 </div>
-<p>The subtraction removes the component of the gradient along <span class="math inline">\(u\)</span>, which is
+<p>The subtraction removes the component of the gradient along <span class="math inline" data-tex="u">\(u\)</span>, which is
 the direction that does not change the unit vector. The code applies this
 separately to the anchor and positive branches, then sums the parameter
-gradients because the two branches share <span class="math inline">\(E\)</span>, <span class="math inline">\(W\)</span> and <span class="math inline">\(b\)</span>.</p>
+gradients because the two branches share <span class="math inline" data-tex="E">\(E\)</span>, <span class="math inline" data-tex="W">\(W\)</span> and <span class="math inline" data-tex="b">\(b\)</span>.</p>
 <p>The projection and the mean pool are linear. With the row-vector convention
-<span class="math inline">\(z=sW+b\)</span>,</p>
-<div class="math block">
+<span class="math inline" data-tex="z=sW+b">\(z=sW+b\)</span>,</p>
+<div class="math block" data-tex="\frac{\partial L}{\partial s}
+=\frac{\partial L}{\partial z}W^\top,
+\qquad
+\frac{\partial L}{\partial E_{x_{i,t}}}
+=\frac{1}{T_i}\frac{\partial L}{\partial s_i}.
+\qquad (13)">
 \[\frac{\partial L}{\partial s}
 =\frac{\partial L}{\partial z}W^\top,
 \qquad
@@ -444,8 +482,13 @@ this gradient per occurrence. In code that is <code>np.add.at</code>, not <code>
 fancy-indexed array.</p>
 <h3 id="retrieval-accuracy">Retrieval accuracy <a class="header-anchor" href="#retrieval-accuracy">#</a></h3>
 <p>The demo compares sentence vectors by cosine similarity. For each test
-sentence <span class="math inline">\(i\)</span>, the nearest neighbour is the highest-scoring other sentence:</p>
-<div class="math block">
+sentence <span class="math inline" data-tex="i">\(i\)</span>, the nearest neighbour is the highest-scoring other sentence:</p>
+<div class="math block" data-tex="\mathrm{nn}(i)=\mathrm{argmax}_{j\ne i}
+\frac{s_i^\top s_j}{\lVert s_i\rVert\lVert s_j\rVert},
+\qquad
+\mathrm{acc}=\frac{1}{n}\sum_{i=1}^{n}
+\mathbf{1}[y_{\mathrm{nn}(i)}=y_i].
+\qquad (14)">
 \[\mathrm{nn}(i)=\mathrm{argmax}_{j\ne i}
 \frac{s_i^\top s_j}{\lVert s_i\rVert\lVert s_j\rVert},
 \qquad
@@ -453,9 +496,9 @@ sentence <span class="math inline">\(i\)</span>, the nearest neighbour is the hi
 \mathbf{1}[y_{\mathrm{nn}(i)}=y_i].
 \qquad (14)\]
 </div>
-<p>Excluding <span class="math inline">\(j=i\)</span> is essential: a sentence is always its own nearest
+<p>Excluding <span class="math inline" data-tex="j=i">\(j=i\)</span> is essential: a sentence is always its own nearest
 neighbour, so including it would make every method look perfect. The code
-fills the diagonal with <span class="math inline">\(-\infty\)</span> before the argmax.</p>
+fills the diagonal with <span class="math inline" data-tex="-\infty">\(-\infty\)</span> before the argmax.</p>
 <h2 id="code-walkthrough">Code walkthrough <a class="header-anchor" href="#code-walkthrough">#</a></h2>
 <p>The file has two layers: <code>SentenceEncoder</code> for the training-free and
 corpus-fitted poolings, and <code>SBertEncoder</code> for the trained siamese encoder.
@@ -494,7 +537,7 @@ branch is the eigendecomposition of equation (7): <code>eigh</code> returns asce
 eigenvalues and orthonormal eigenvectors, the clamp keeps the inverse square
 root finite, and the sandwich
 <code>(eigenvectors / sqrt(eigenvalues)) @ eigenvectors.T</code> is
-<span class="math inline">\(V\Lambda^{-1/2}V^\top\)</span>.</p>
+<span class="math inline" data-tex="V\Lambda^{-1/2}V^\top">\(V\Lambda^{-1/2}V^\top\)</span>.</p>
 <h3 id="the-weighted-average-and-the-projection">The weighted average and the projection <a class="header-anchor" href="#the-weighted-average-and-the-projection">#</a></h3>
 <p><code>_weighted</code> is short because the two operations are independent: a weighted
 mean, then an optional projection.</p>
@@ -557,7 +600,7 @@ diagonal target.</p>
         <span class="n">d_scores</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">size</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">size</span><span class="p">)]</span> <span class="o">-=</span> <span class="mf">1.0</span>
         <span class="n">d_scores</span> <span class="o">/=</span> <span class="n">size</span>
 </code></pre>
-<p><code>u @ v.T</code> is the <span class="math inline">\(B\times B\)</span> matrix of anchor-positive similarities, not a
+<p><code>u @ v.T</code> is the <span class="math inline" data-tex="B\times B">\(B\times B\)</span> matrix of anchor-positive similarities, not a
 self-similarity matrix: the anchors and positives are different sentences.
 That is what prevents the trivial solution in which every sentence matches
 itself. The row max is subtracted before exponentiation for numerical
@@ -572,11 +615,11 @@ the mean in equation (9).</p>
                         <span class="o">/</span> <span class="n">norm_positive</span><span class="p">)</span>
 </code></pre>
 <p><code>np.sum(d_u * u, axis=1, keepdims=True)</code> is the row-wise dot product
-<span class="math inline">\(u^\top\partial L/\partial u\)</span>. Subtracting <code>u</code> times that dot product
+<span class="math inline" data-tex="u^\top\partial L/\partial u">\(u^\top\partial L/\partial u\)</span>. Subtracting <code>u</code> times that dot product
 removes the radial component; dividing by the norm converts the derivative
 with respect to the unit vector into the derivative with respect to the
 pre-normalised vector. If you skip the subtraction, the model receives a
-gradient that tries to change the length of <span class="math inline">\(z\)</span>, which the loss cannot see.</p>
+gradient that tries to change the length of <span class="math inline" data-tex="z">\(z\)</span>, which the loss cannot see.</p>
 <h3 id="scatter-add-into-the-token-table">Scatter-add into the token table <a class="header-anchor" href="#scatter-add-into-the-token-table">#</a></h3>
 <p>The last step of the backward pass distributes each sentence gradient over
 its tokens.</p>
@@ -590,7 +633,7 @@ its tokens.</p>
 natural-looking <code>d_embeddings[sentence] += gradient / len(sentence)</code> performs
 one buffered assignment per index, so a token that appears three times gets
 one third of its due gradient. The gradient check catches this immediately:
-the analytic gradient is exactly <span class="math inline">\(1/3\)</span> of the finite-difference gradient for
+the analytic gradient is exactly <span class="math inline" data-tex="1/3">\(1/3\)</span> of the finite-difference gradient for
 the repeated tokens. The <code>strict=True</code> on <code>zip</code> turns a length mismatch into
 an exception rather than silently dropping the tail.</p>
 <h3 id="building-clean-batches">Building clean batches <a class="header-anchor" href="#building-clean-batches">#</a></h3>
@@ -652,24 +695,24 @@ it is a property of the representation. The final block is the trained model.</p
 <p>SBERT fits the training set perfectly, but the claim that matters is the test
 number. A model that memorised the training pairs would fail it.</p>
 <h2 id="complexity">Complexity <a class="header-anchor" href="#complexity">#</a></h2>
-<p>Let <span class="math inline">\(n\)</span> be the number of sentences, <span class="math inline">\(T\)</span> the average sentence length,
-<span class="math inline">\(d\)</span> the embedding dimension, <span class="math inline">\(V\)</span> the vocabulary size and <span class="math inline">\(E\)</span> the number
+<p>Let <span class="math inline" data-tex="n">\(n\)</span> be the number of sentences, <span class="math inline" data-tex="T">\(T\)</span> the average sentence length,
+<span class="math inline" data-tex="d">\(d\)</span> the embedding dimension, <span class="math inline" data-tex="V">\(V\)</span> the vocabulary size and <span class="math inline" data-tex="E">\(E\)</span> the number
 of training epochs. Encoding with mean, max, CLS or SIF pooling is
-<span class="math inline">\(O(nTd)\)</span>: each token is read once, and the reduction is linear. Memory is
-<span class="math inline">\(O(nd)\)</span> for the output plus <span class="math inline">\(O(Vd)\)</span> for the table.</p>
-<p>Fitting SIF weights is <span class="math inline">\(O(nT)\)</span> for the counts and <span class="math inline">\(O(nTd)\)</span> for the optional
-principal component. The SVD of the <span class="math inline">\(n\times d\)</span> sentence matrix costs
-<span class="math inline">\(O(nd^2)\)</span> when <span class="math inline">\(n>d\)</span>, which is the usual case. Fitting whitening is
-<span class="math inline">\(O(nd^2+d^3)\)</span>: the covariance is <span class="math inline">\(d\times d\)</span>, and the eigendecomposition
-is cubic in <span class="math inline">\(d\)</span>. Applying whitening is <span class="math inline">\(O(nd^2)\)</span>, which is more expensive
-than mean pooling when <span class="math inline">\(d\)</span> is large.</p>
-<p>SBERT has <span class="math inline">\(Vd+d^2+d\)</span> parameters: the token table, the projection and the
-bias. A forward pass over a batch of <span class="math inline">\(B\)</span> pairs costs <span class="math inline">\(O(BTd+Bd^2+B^2d)\)</span>
+<span class="math inline" data-tex="O(nTd)">\(O(nTd)\)</span>: each token is read once, and the reduction is linear. Memory is
+<span class="math inline" data-tex="O(nd)">\(O(nd)\)</span> for the output plus <span class="math inline" data-tex="O(Vd)">\(O(Vd)\)</span> for the table.</p>
+<p>Fitting SIF weights is <span class="math inline" data-tex="O(nT)">\(O(nT)\)</span> for the counts and <span class="math inline" data-tex="O(nTd)">\(O(nTd)\)</span> for the optional
+principal component. The SVD of the <span class="math inline" data-tex="n\times d">\(n\times d\)</span> sentence matrix costs
+<span class="math inline" data-tex="O(nd^2)">\(O(nd^2)\)</span> when <span class="math inline" data-tex="n&gt;d">\(n>d\)</span>, which is the usual case. Fitting whitening is
+<span class="math inline" data-tex="O(nd^2+d^3)">\(O(nd^2+d^3)\)</span>: the covariance is <span class="math inline" data-tex="d\times d">\(d\times d\)</span>, and the eigendecomposition
+is cubic in <span class="math inline" data-tex="d">\(d\)</span>. Applying whitening is <span class="math inline" data-tex="O(nd^2)">\(O(nd^2)\)</span>, which is more expensive
+than mean pooling when <span class="math inline" data-tex="d">\(d\)</span> is large.</p>
+<p>SBERT has <span class="math inline" data-tex="Vd+d^2+d">\(Vd+d^2+d\)</span> parameters: the token table, the projection and the
+bias. A forward pass over a batch of <span class="math inline" data-tex="B">\(B\)</span> pairs costs <span class="math inline" data-tex="O(BTd+Bd^2+B^2d)">\(O(BTd+Bd^2+B^2d)\)</span>
 for the pooling, the projection and the score matrix. The backward pass is
 the same order. Training is
-<span class="math inline">\(O(E n_{\mathrm{pairs}}(Td+d^2+Bd))\)</span> when the pairs are spread over batches
-of average size <span class="math inline">\(B\)</span>; the <span class="math inline">\(Bd\)</span> term is the in-batch negative cost per pair.
-Memory is <span class="math inline">\(O(Vd+d^2)\)</span> for the parameters and gradients, plus <span class="math inline">\(O(Bd)\)</span> for
+<span class="math inline" data-tex="O(E n_{\mathrm{pairs}}(Td+d^2+Bd))">\(O(E n_{\mathrm{pairs}}(Td+d^2+Bd))\)</span> when the pairs are spread over batches
+of average size <span class="math inline" data-tex="B">\(B\)</span>; the <span class="math inline" data-tex="Bd">\(Bd\)</span> term is the in-batch negative cost per pair.
+Memory is <span class="math inline" data-tex="O(Vd+d^2)">\(O(Vd+d^2)\)</span> for the parameters and gradients, plus <span class="math inline" data-tex="O(Bd)">\(O(Bd)\)</span> for
 the activations.</p>
 <p>The demo trains 300 epochs over 10 batches of five pairs, which is 3,000
 updates. The gradient check evaluates 14 entries with two perturbed losses
@@ -782,9 +825,9 @@ Benchmark</em>. The evaluation suite to use before trusting a sentence encoder.<
     <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/16-representation/sentence_embeddings.md">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../llms.txt">llms.txt</a><a href="../index.html">Home</a></nav>
   </div>
 </footer>
-<script src="../assets/site.js?v=7400b86a" defer></script>
-<script src="../assets/search.js?v=7400b86a" defer></script>
-<script src="../assets/nav.js?v=7400b86a" defer></script>
-<script src="../assets/reading.js?v=7400b86a" defer></script>
+<script src="../assets/site.js?v=36f2390e" defer></script>
+<script src="../assets/search.js?v=36f2390e" defer></script>
+<script src="../assets/nav.js?v=36f2390e" defer></script>
+<script src="../assets/reading.js?v=36f2390e" defer></script>
 </body>
 </html>

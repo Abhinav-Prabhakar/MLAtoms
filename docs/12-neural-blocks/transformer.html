@@ -40,7 +40,7 @@
 <meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og/12-neural-blocks/transformer.png">
 <meta name="twitter:image:alt" content="Transformer block · MLAtoms">
 <script type="application/ld+json">{"@type": "TechArticle", "headline": "Transformer block", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/12-neural-blocks/transformer.html", "description": "Encoder/decoder blocks with pre-LN and gated feed-forward. A transformer block is two mixing operations with a residual around each. Attention mixes across\u2026", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "MLAtoms", "url": "https://abhinav-prabhakar.github.io/MLAtoms/"}, "author": {"@type": "Person", "name": "Abhinav Prabhakar"}, "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
-<link rel="stylesheet" href="../assets/style.css?v=7400b86a">
+<link rel="stylesheet" href="../assets/style.css?v=36f2390e">
 <script>
   (function () {
     var d = document.documentElement, c = "system";
@@ -203,12 +203,15 @@ between 0.944 and 1.000 and the two causal blocks score 0.506 and 0.469.</p>
 </table>
 <p>The counts are for the demo: dimension 8, two heads, hidden width 16, two
 blocks, two classes. A block with one attention costs 568 parameters —
-<span class="math inline">\(288\)</span> for the four projections and <span class="math inline">\(280\)</span> for the ReLU pair — so two blocks plus
+<span class="math inline" data-tex="288">\(288\)</span> for the four projections and <span class="math inline" data-tex="280">\(280\)</span> for the ReLU pair — so two blocks plus
 an 18-parameter head give 1154.</p>
 <p><strong><code>post_ln</code></strong> is the original 2017 layout. Each addition is followed by a layer
 norm; attention reads the raw stream and the feed-forward reads the normalised
 post-attention stream:</p>
-<div class="math block">
+<div class="math block" data-tex="a=\mathrm{LN}\bigl(x+\mathrm{Attn}(x)\bigr),
+\qquad
+y=\mathrm{LN}\bigl(a+\mathrm{FFN}(a)\bigr).
+\qquad (1)">
 \[a=\mathrm{LN}\bigl(x+\mathrm{Attn}(x)\bigr),
 \qquad
 y=\mathrm{LN}\bigl(a+\mathrm{FFN}(a)\bigr).
@@ -226,7 +229,10 @@ even though its self-attention is masked.</p>
 <p><strong><code>cross_attention</code></strong> is the decoder's middle section in isolation: no
 self-attention at all, only a query from its input against a supplied memory.</p>
 <p><strong><code>swiglu_ffn</code></strong> keeps the pre-LN layout and replaces the ReLU pair with</p>
-<div class="math block">
+<div class="math block" data-tex="h=\mathrm{silu}(xW_1+b_1)\odot(xW_g+b_g),
+\qquad
+\mathrm{FFN}(x)=hW_2+b_2 .
+\qquad (2)">
 \[h=\mathrm{silu}(xW_1+b_1)\odot(xW_g+b_g),
 \qquad
 \mathrm{FFN}(x)=hW_2+b_2 .
@@ -240,8 +246,11 @@ dependency between the two halves, so their matrix products can be issued
 together.</p>
 <h2 id="derivation">Derivation <a class="header-anchor" href="#derivation">#</a></h2>
 <h3 id="scaled-dot-product-attention">Scaled dot-product attention <a class="header-anchor" href="#scaled-dot-product-attention">#</a></h3>
-<p>For a query <span class="math inline">\(q\)</span>, keys <span class="math inline">\(k_j\)</span> and values <span class="math inline">\(v_j\)</span>,</p>
-<div class="math block">
+<p>For a query <span class="math inline" data-tex="q">\(q\)</span>, keys <span class="math inline" data-tex="k_j">\(k_j\)</span> and values <span class="math inline" data-tex="v_j">\(v_j\)</span>,</p>
+<div class="math block" data-tex="\mathrm{Attn}(q,K,V)
+=\sum_j \frac{\exp(q\cdot k_j/\sqrt{d_k})}
+{\sum_{j&#x27;}\exp(q\cdot k_{j&#x27;}/\sqrt{d_k})}\,v_j .
+\qquad (3)">
 \[\mathrm{Attn}(q,K,V)
 =\sum_j \frac{\exp(q\cdot k_j/\sqrt{d_k})}
 {\sum_{j'}\exp(q\cdot k_{j'}/\sqrt{d_k})}\,v_j .
@@ -249,40 +258,51 @@ together.</p>
 </div>
 <p>The softmax weights sum to one, so the output is a convex combination of the
 values — attention can only select and blend what is already in the sequence.
-The scaling matters because <span class="math inline">\(q\cdot k\)</span> is a sum of <span class="math inline">\(d_k\)</span> products: if the
-entries have unit variance the dot product has variance <span class="math inline">\(d_k\)</span>, so without the
-<span class="math inline">\(1/\sqrt{d_k}\)</span> the spread of the logits grows with width and the softmax
-saturates as models get wider. Dividing by <span class="math inline">\(\sqrt{d_k}\)</span> makes the score
+The scaling matters because <span class="math inline" data-tex="q\cdot k">\(q\cdot k\)</span> is a sum of <span class="math inline" data-tex="d_k">\(d_k\)</span> products: if the
+entries have unit variance the dot product has variance <span class="math inline" data-tex="d_k">\(d_k\)</span>, so without the
+<span class="math inline" data-tex="1/\sqrt{d_k}">\(1/\sqrt{d_k}\)</span> the spread of the logits grows with width and the softmax
+saturates as models get wider. Dividing by <span class="math inline" data-tex="\sqrt{d_k}">\(\sqrt{d_k}\)</span> makes the score
 distribution width-independent.</p>
 <h3 id="multi-head">Multi-head <a class="header-anchor" href="#multi-head">#</a></h3>
-<p>One attention with depth <span class="math inline">\(d\)</span> has a single softmax per token. Splitting the
-width into <span class="math inline">\(H\)</span> heads of depth <span class="math inline">\(d_k=d/H\)</span> gives <span class="math inline">\(H\)</span> independent distributions:</p>
-<div class="math block">
+<p>One attention with depth <span class="math inline" data-tex="d">\(d\)</span> has a single softmax per token. Splitting the
+width into <span class="math inline" data-tex="H">\(H\)</span> heads of depth <span class="math inline" data-tex="d_k=d/H">\(d_k=d/H\)</span> gives <span class="math inline" data-tex="H">\(H\)</span> independent distributions:</p>
+<div class="math block" data-tex="\mathrm{MHA}(x)=\Bigl[\mathrm{head}_1;\dots;\mathrm{head}_H\Bigr]W_O,
+\qquad
+\mathrm{head}_i=\mathrm{Attn}\bigl(xW_i^Q,\,xW_i^K,\,xW_i^V\bigr).
+\qquad (4)">
 \[\mathrm{MHA}(x)=\Bigl[\mathrm{head}_1;\dots;\mathrm{head}_H\Bigr]W_O,
 \qquad
 \mathrm{head}_i=\mathrm{Attn}\bigl(xW_i^Q,\,xW_i^K,\,xW_i^V\bigr).
 \qquad (4)\]
 </div>
-<p>Each head is a <span class="math inline">\(d\times d_k\)</span> projection of the same input. The concatenation is
+<p>Each head is a <span class="math inline" data-tex="d\times d_k">\(d\times d_k\)</span> projection of the same input. The concatenation is
 an axis swap followed by a reshape, which is why the implementation transposes
 <code>(batch, length, heads, depth)</code> to <code>(batch, heads, length, depth)</code> once and
 never touches the layout again.</p>
 <h3 id="causal-masking">Causal masking <a class="header-anchor" href="#causal-masking">#</a></h3>
-<p>A decoder may not read the future, so scores with <span class="math inline">\(j>i\)</span> are set to a large
+<p>A decoder may not read the future, so scores with <span class="math inline" data-tex="j&gt;i">\(j>i\)</span> are set to a large
 negative number before the softmax:</p>
-<div class="math block">
+<div class="math block" data-tex="S_{ij}\leftarrow-\infty \quad\text{for } j&gt;i,
+\qquad
+P=\mathrm{softmax}(S).
+\qquad (5)">
 \[S_{ij}\leftarrow-\infty \quad\text{for } j>i,
 \qquad
 P=\mathrm{softmax}(S).
 \qquad (5)\]
 </div>
-<p>The implementation uses <span class="math inline">\(-10^{9}\)</span> rather than <span class="math inline">\(-\infty\)</span> to keep the array
+<p>The implementation uses <span class="math inline" data-tex="-10^{9}">\(-10^{9}\)</span> rather than <span class="math inline" data-tex="-\infty">\(-\infty\)</span> to keep the array
 finite; after subtracting the row maximum the exponential of a masked entry is
 exactly zero in float64, so the weights are exactly zero. The mask must also be
 reapplied in the backward pass, otherwise the upstream gradient would flow into
 entries the forward pass never used.</p>
 <h3 id="layer-normalisation">Layer normalisation <a class="header-anchor" href="#layer-normalisation">#</a></h3>
-<div class="math block">
+<div class="math block" data-tex="\mu=\frac1d\sum_i x_i,
+\qquad
+\sigma^2=\frac1d\sum_i (x_i-\mu)^2,
+\qquad
+y_i=\frac{x_i-\mu}{\sqrt{\sigma^2+\epsilon}} .
+\qquad (6)">
 \[\mu=\frac1d\sum_i x_i,
 \qquad
 \sigma^2=\frac1d\sum_i (x_i-\mu)^2,
@@ -290,8 +310,11 @@ entries the forward pass never used.</p>
 y_i=\frac{x_i-\mu}{\sqrt{\sigma^2+\epsilon}} .
 \qquad (6)\]
 </div>
-<p>For an upstream gradient <span class="math inline">\(g\)</span> and <span class="math inline">\(\hat y=(x-\mu)/\sigma\)</span>,</p>
-<div class="math block">
+<p>For an upstream gradient <span class="math inline" data-tex="g">\(g\)</span> and <span class="math inline" data-tex="\hat y=(x-\mu)/\sigma">\(\hat y=(x-\mu)/\sigma\)</span>,</p>
+<div class="math block" data-tex="\frac{\partial L}{\partial x}
+=\frac{1}{d\sigma}\Bigl(d\,g-\mathbf 1\sum_i g_i
+-\hat y\sum_i g_i\hat y_i\Bigr).
+\qquad (7)">
 \[\frac{\partial L}{\partial x}
 =\frac{1}{d\sigma}\Bigl(d\,g-\mathbf 1\sum_i g_i
 -\hat y\sum_i g_i\hat y_i\Bigr).
@@ -299,10 +322,16 @@ y_i=\frac{x_i-\mu}{\sqrt{\sigma^2+\epsilon}} .
 </div>
 <p>The first two terms remove the component of the gradient along the mean, the
 third removes the component along the variance. This is the derivative the code
-implements, with <code>centred</code> holding <span class="math inline">\(x-\mu\)</span> and <code>inverse</code> holding <span class="math inline">\(1/\sigma\)</span>.</p>
+implements, with <code>centred</code> holding <span class="math inline" data-tex="x-\mu">\(x-\mu\)</span> and <code>inverse</code> holding <span class="math inline" data-tex="1/\sigma">\(1/\sigma\)</span>.</p>
 <h3 id="rmsnorm">RMSNorm <a class="header-anchor" href="#rmsnorm">#</a></h3>
 <p>RMSNorm drops the mean subtraction and normalises by the root mean square:</p>
-<div class="math block">
+<div class="math block" data-tex="y=\frac{x}{r},
+\qquad
+r=\sqrt{\frac1d\sum_i x_i^2+\epsilon},
+\qquad
+\frac{\partial L}{\partial x}
+=\frac{1}{r}\Bigl(g-\frac{x\,(g\cdot x)}{d\,r^2}\Bigr).
+\qquad (8)">
 \[y=\frac{x}{r},
 \qquad
 r=\sqrt{\frac1d\sum_i x_i^2+\epsilon},
@@ -311,24 +340,27 @@ r=\sqrt{\frac1d\sum_i x_i^2+\epsilon},
 =\frac{1}{r}\Bigl(g-\frac{x\,(g\cdot x)}{d\,r^2}\Bigr).
 \qquad (8)\]
 </div>
-<p>Without the mean term there is no <span class="math inline">\(\mathbf 1\sum g_i\)</span> correction, and a constant
+<p>Without the mean term there is no <span class="math inline" data-tex="\mathbf 1\sum g_i">\(\mathbf 1\sum g_i\)</span> correction, and a constant
 offset in the input passes straight through. That is acceptable for a residual
 stream, whose mean carries no information, but not for standardised features.</p>
 <h3 id="post-ln-versus-pre-ln">Post-LN versus pre-LN <a class="header-anchor" href="#post-ln-versus-pre-ln">#</a></h3>
 <p>Post-LN puts the normaliser on the residual path, so the gradient from layer
-<span class="math inline">\(\ell+1\)</span> reaches layer <span class="math inline">\(\ell\)</span> through the layer-norm Jacobian of (7). That
+<span class="math inline" data-tex="\ell+1">\(\ell+1\)</span> reaches layer <span class="math inline" data-tex="\ell">\(\ell\)</span> through the layer-norm Jacobian of (7). That
 Jacobian has no identity term; it projects the gradient onto the
 zero-mean, zero-correlation subspace. Stacked deeply, the product of those
 projections shrinks, which is why the original transformer needed a learning-rate
 warm-up.</p>
 <p>Pre-LN moves the norm off the path:</p>
-<div class="math block">
+<div class="math block" data-tex="a=x+\mathrm{Attn}\bigl(\mathrm{LN}(x)\bigr),
+\qquad
+y=a+\mathrm{FFN}\bigl(\mathrm{LN}(a)\bigr).
+\qquad (9)">
 \[a=x+\mathrm{Attn}\bigl(\mathrm{LN}(x)\bigr),
 \qquad
 y=a+\mathrm{FFN}\bigl(\mathrm{LN}(a)\bigr).
 \qquad (9)\]
 </div>
-<p>Now <span class="math inline">\(\partial y/\partial a=I+\dots\)</span>, so the identity path is clean at every
+<p>Now <span class="math inline" data-tex="\partial y/\partial a=I+\dots">\(\partial y/\partial a=I+\dots\)</span>, so the identity path is clean at every
 depth. The cost is that the stream itself accumulates unscaled branch outputs,
 so its variance grows with depth and a final normalisation before the head is
 the usual remedy. The demo's two-block stack is too shallow for the growth to
@@ -336,35 +368,42 @@ hurt, but the effect is visible: at initialisation the SwiGLU model's loss is
 8.28 against 1.15 for post-LN, because the gated branch injects larger values
 into the stream.</p>
 <h3 id="the-backward-pass-through-the-softmax">The backward pass through the softmax <a class="header-anchor" href="#the-backward-pass-through-the-softmax">#</a></h3>
-<p>If <span class="math inline">\(P=\mathrm{softmax}(S)\)</span> and the upstream gradient is <span class="math inline">\(dP\)</span>, then</p>
-<div class="math block">
+<p>If <span class="math inline" data-tex="P=\mathrm{softmax}(S)">\(P=\mathrm{softmax}(S)\)</span> and the upstream gradient is <span class="math inline" data-tex="dP">\(dP\)</span>, then</p>
+<div class="math block" data-tex="dS_{ij}=P_{ij}\Bigl(dP_{ij}-\sum_{j&#x27;}dP_{ij&#x27;}P_{ij&#x27;}\Bigr).
+\qquad (10)">
 \[dS_{ij}=P_{ij}\Bigl(dP_{ij}-\sum_{j'}dP_{ij'}P_{ij'}\Bigr).
 \qquad (10)\]
 </div>
 <p>In matrix form the code computes <code>d_weights = d_context @ v.T</code>, then applies
 (10) row by row, zeroes the masked entries, and only then multiplies by
-<span class="math inline">\(1/\sqrt{d_k}\)</span>. The order matters: masking after the softmax derivative would
+<span class="math inline" data-tex="1/\sqrt{d_k}">\(1/\sqrt{d_k}\)</span>. The order matters: masking after the softmax derivative would
 leave a nonzero gradient in positions the forward pass never read.</p>
 <h3 id="parameter-count">Parameter count <a class="header-anchor" href="#parameter-count">#</a></h3>
-<p>For width <span class="math inline">\(d\)</span>, <span class="math inline">\(H\)</span> heads, hidden width <span class="math inline">\(h\)</span> and <span class="math inline">\(K\)</span> classes, one block with a
+<p>For width <span class="math inline" data-tex="d">\(d\)</span>, <span class="math inline" data-tex="H">\(H\)</span> heads, hidden width <span class="math inline" data-tex="h">\(h\)</span> and <span class="math inline" data-tex="K">\(K\)</span> classes, one block with a
 single attention and a ReLU pair has</p>
-<div class="math block">
+<div class="math block" data-tex="P_{\mathrm{block}}=4(d^2+d)+(dh+h)+(hd+d)
+=4d^2+4d+2dh+d+h .
+\qquad (11)">
 \[P_{\mathrm{block}}=4(d^2+d)+(dh+h)+(hd+d)
 =4d^2+4d+2dh+d+h .
 \qquad (11)\]
 </div>
-<p>At <span class="math inline">\(d=8\)</span>, <span class="math inline">\(h=16\)</span> that is <span class="math inline">\(288+144+136=568\)</span>; two blocks plus the <span class="math inline">\(dK+K=18\)</span>
-parameter head give 1154. SwiGLU adds <span class="math inline">\(dh+h=144\)</span> per block, and the decoder adds
-a second attention at <span class="math inline">\(4(d^2+d)=288\)</span> per block.</p>
+<p>At <span class="math inline" data-tex="d=8">\(d=8\)</span>, <span class="math inline" data-tex="h=16">\(h=16\)</span> that is <span class="math inline" data-tex="288+144+136=568">\(288+144+136=568\)</span>; two blocks plus the <span class="math inline" data-tex="dK+K=18">\(dK+K=18\)</span>
+parameter head give 1154. SwiGLU adds <span class="math inline" data-tex="dh+h=144">\(dh+h=144\)</span> per block, and the decoder adds
+a second attention at <span class="math inline" data-tex="4(d^2+d)=288">\(4(d^2+d)=288\)</span> per block.</p>
 <h3 id="optimiser">Optimiser <a class="header-anchor" href="#optimiser">#</a></h3>
-<div class="math block">
+<div class="math block" data-tex="\theta\leftarrow\theta-\eta\,
+\frac{m/(1-0.9^{t})}{\sqrt{v/(1-0.999^{t})}+\epsilon},
+\qquad
+m=0.9m+0.1g,\quad v=0.999v+0.001g^2,
+\qquad (12)">
 \[\theta\leftarrow\theta-\eta\,
 \frac{m/(1-0.9^{t})}{\sqrt{v/(1-0.999^{t})}+\epsilon},
 \qquad
 m=0.9m+0.1g,\quad v=0.999v+0.001g^2,
 \qquad (12)\]
 </div>
-<p>with <span class="math inline">\(t\)</span> the minibatch step. At 480 sequences and batch 64 the demo takes eight
+<p>with <span class="math inline" data-tex="t">\(t\)</span> the minibatch step. At 480 sequences and batch 64 the demo takes eight
 steps per epoch, 480 in total.</p>
 <h2 id="code-walkthrough">Code walkthrough <a class="header-anchor" href="#code-walkthrough">#</a></h2>
 <p>The softmax subtracts the row maximum before exponentiating, which is the only
@@ -384,8 +423,8 @@ numerically stable way to write it:</p>
         <span class="n">context</span> <span class="o">=</span> <span class="n">weights</span> <span class="o">@</span> <span class="n">v</span>
         <span class="n">merged</span> <span class="o">=</span> <span class="n">context</span><span class="o">.</span><span class="n">transpose</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="mi">2</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">)</span><span class="o">.</span><span class="n">reshape</span><span class="p">(</span><span class="n">batch</span><span class="p">,</span> <span class="n">length</span><span class="p">,</span> <span class="n">dim</span><span class="p">)</span>
 </code></pre>
-<p>The mask is built with <code>triu</code> one diagonal above the main one, so position <span class="math inline">\(i\)</span>
-may read positions <span class="math inline">\(0..i\)</span> and nothing later. With <code>length</code> and <code>places</code> allowed
+<p>The mask is built with <code>triu</code> one diagonal above the main one, so position <span class="math inline" data-tex="i">\(i\)</span>
+may read positions <span class="math inline" data-tex="0..i">\(0..i\)</span> and nothing later. With <code>length</code> and <code>places</code> allowed
 to differ, the same code serves self-attention and cross-attention.</p>
 <p>The backward pass is (10) verbatim, with the mask zeroed before the scale is
 applied:</p>
@@ -482,16 +521,16 @@ number, which is what makes the gate stable for large pre-activations.</p>
 cross-only block all have 1154, that SwiGLU has 1442, and that the decoder has
 1730.</p>
 <h2 id="complexity">Complexity <a class="header-anchor" href="#complexity">#</a></h2>
-<p>For batch <span class="math inline">\(B\)</span>, sequence length <span class="math inline">\(L\)</span>, width <span class="math inline">\(d\)</span>, <span class="math inline">\(H\)</span> heads, hidden width <span class="math inline">\(h\)</span> and
-depth <span class="math inline">\(N\)</span>:</p>
+<p>For batch <span class="math inline" data-tex="B">\(B\)</span>, sequence length <span class="math inline" data-tex="L">\(L\)</span>, width <span class="math inline" data-tex="d">\(d\)</span>, <span class="math inline" data-tex="H">\(H\)</span> heads, hidden width <span class="math inline" data-tex="h">\(h\)</span> and
+depth <span class="math inline" data-tex="N">\(N\)</span>:</p>
 <ul>
-<li><strong>Attention:</strong> <span class="math inline">\(O(BL^2d)\)</span> time for the scores and the weighted sum, <span class="math inline">\(O(BHL^2)\)</span>
+<li><strong>Attention:</strong> <span class="math inline" data-tex="O(BL^2d)">\(O(BL^2d)\)</span> time for the scores and the weighted sum, <span class="math inline" data-tex="O(BHL^2)">\(O(BHL^2)\)</span>
 memory for the weights when they are kept for the backward pass. This is the
 term that makes long sequences expensive.</li>
-<li><strong>Feed-forward:</strong> <span class="math inline">\(O(BLdh)\)</span> time, <span class="math inline">\(O(BLh)\)</span> memory for the hidden state.
-With the usual <span class="math inline">\(h=4d\)</span> this is the larger term for short sequences.</li>
-<li><strong>One block:</strong> <span class="math inline">\(O(BL^2d+BLdh)\)</span>; the decoder doubles the attention term.</li>
-<li><strong>A stack of <span class="math inline">\(N\)</span> blocks:</strong> <span class="math inline">\(N\)</span> times that, with <span class="math inline">\(O(Nd^2+Ndh)\)</span> parameters.</li>
+<li><strong>Feed-forward:</strong> <span class="math inline" data-tex="O(BLdh)">\(O(BLdh)\)</span> time, <span class="math inline" data-tex="O(BLh)">\(O(BLh)\)</span> memory for the hidden state.
+With the usual <span class="math inline" data-tex="h=4d">\(h=4d\)</span> this is the larger term for short sequences.</li>
+<li><strong>One block:</strong> <span class="math inline" data-tex="O(BL^2d+BLdh)">\(O(BL^2d+BLdh)\)</span>; the decoder doubles the attention term.</li>
+<li><strong>A stack of <span class="math inline" data-tex="N">\(N\)</span> blocks:</strong> <span class="math inline" data-tex="N">\(N\)</span> times that, with <span class="math inline" data-tex="O(Nd^2+Ndh)">\(O(Nd^2+Ndh)\)</span> parameters.</li>
 <li><strong>Parallel attention:</strong> the same arithmetic as separate attention and
 feed-forward blocks, but the two halves have no dependency, so their matrix
 products can be scheduled together.</li>
@@ -517,13 +556,13 @@ tokens 5 to 7 and asserting that positions 0 to 4 are bit-identical; the same
 check on the gradient would catch a missing mask.</p>
 <p><strong>Saturated softmax makes numerical gradient checks lie.</strong> With cross-entropy on
 a model whose logits are already confident, the probability of the true class can
-be <span class="math inline">\(10^{-7}\)</span>, and the relative rounding error of <code>1 + 1e-7</code> is <span class="math inline">\(10^{-9}\)</span>. A
-central difference with step <span class="math inline">\(10^{-6}\)</span> then reports errors of <span class="math inline">\(10^{-3}\)</span> on a
+be <span class="math inline" data-tex="10^{-7}">\(10^{-7}\)</span>, and the relative rounding error of <code>1 + 1e-7</code> is <span class="math inline" data-tex="10^{-9}">\(10^{-9}\)</span>. A
+central difference with step <span class="math inline" data-tex="10^{-6}">\(10^{-6}\)</span> then reports errors of <span class="math inline" data-tex="10^{-3}">\(10^{-3}\)</span> on a
 gradient that is exact. The demo avoids this by checking a random linear
 projection of the logits instead of the loss; all eight variants agree to at most
-<span class="math inline">\(1.3\times10^{-8}\)</span>.</p>
-<p><strong>The scale factor is not optional at width.</strong> Without <span class="math inline">\(1/\sqrt{d_k}\)</span> the logits
-of a wide model have standard deviation <span class="math inline">\(\sqrt{d_k}\)</span> and the softmax is saturated
+<span class="math inline" data-tex="1.3\times10^{-8}">\(1.3\times10^{-8}\)</span>.</p>
+<p><strong>The scale factor is not optional at width.</strong> Without <span class="math inline" data-tex="1/\sqrt{d_k}">\(1/\sqrt{d_k}\)</span> the logits
+of a wide model have standard deviation <span class="math inline" data-tex="\sqrt{d_k}">\(\sqrt{d_k}\)</span> and the softmax is saturated
 from the first step. The failure looks like a dead model, not like a bug.</p>
 <p><strong>The head count must divide the width.</strong> <code>dim=8, heads=3</code> is refused rather than
 silently truncated. Real implementations pad the width to a multiple of the head
@@ -590,9 +629,9 @@ ICLR. Equation (12).</li>
     <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/12-neural-blocks/transformer.md">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../llms.txt">llms.txt</a><a href="../index.html">Home</a></nav>
   </div>
 </footer>
-<script src="../assets/site.js?v=7400b86a" defer></script>
-<script src="../assets/search.js?v=7400b86a" defer></script>
-<script src="../assets/nav.js?v=7400b86a" defer></script>
-<script src="../assets/reading.js?v=7400b86a" defer></script>
+<script src="../assets/site.js?v=36f2390e" defer></script>
+<script src="../assets/search.js?v=36f2390e" defer></script>
+<script src="../assets/nav.js?v=36f2390e" defer></script>
+<script src="../assets/reading.js?v=36f2390e" defer></script>
 </body>
 </html>

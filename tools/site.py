@@ -93,6 +93,39 @@ def _math(src: str, opts: dict) -> str:
     return f"\\[{src}\\]" if opts["display_mode"] else f"\\({src}\\)"
 
 
+def _math_rule(
+    tag: str,
+    klass: str,
+    display: bool,
+    *,
+    label: bool = False,
+    pad: str = "",
+    tail: str = "",
+):
+    """Wrap MathJax input in the plugin's markup, and keep the TeX for copying.
+
+    MathJax draws SVG, which the browser would copy as glyphs or hidden MathML.
+    The wrapper carries the original source in `data-tex`; `site.js` swaps it
+    back in whenever a copy selection touches an equation.
+    """
+
+    def render(self, tokens, idx, options, env) -> str:
+        token = tokens[idx]
+        src = str(token.content).strip()
+        attrs = f' class="math {klass}" data-tex="{html.escape(src, quote=True)}"'
+        body = _math(src, {"display_mode": display})
+        if label:
+            ident = html.escape(str(token.info), quote=True)
+            attrs = f' id="{ident}"{attrs}'
+            body = (
+                f'<a href="#{ident}" class="mathlabel" '
+                f'title="Permalink to this equation">¶</a>\n{body}'
+            )
+        return f"<{tag}{attrs}>{pad}{body}{pad}</{tag}>{tail}"
+
+    return render
+
+
 def _highlight(code: str, lang: str, _attrs: str) -> str:
     if lang == "mermaid":
         return (
@@ -113,6 +146,16 @@ def make_markdown() -> MarkdownIt:
     md = MarkdownIt("commonmark", {"html": True, "highlight": _highlight})
     md.enable(["table", "strikethrough"])
     md.use(dollarmath_plugin, renderer=_math, allow_space=False)
+    # The plugin knows where math was written; these rules add the source.
+    md.add_render_rule("math_inline", _math_rule("span", "inline", False))
+    md.add_render_rule("math_inline_double", _math_rule("div", "inline", True))
+    md.add_render_rule(
+        "math_block", _math_rule("div", "block", True, pad="\n", tail="\n")
+    )
+    md.add_render_rule(
+        "math_block_label",
+        _math_rule("div", "block", True, label=True, pad="\n", tail="\n"),
+    )
     md.use(footnote_plugin)
     md.use(tasklists_plugin, enabled=True)
     md.use(anchors_plugin, min_level=2, max_level=3, permalink=True, permalinkSymbol="#")

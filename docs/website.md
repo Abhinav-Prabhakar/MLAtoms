@@ -71,9 +71,11 @@ why the chapter indexes can list the whole plan while the site stays green.
 | Markdown | atom companions | the original `.md` is served beside the page, and `Copy Markdown` fetches it |
 
 Math is rendered by MathJax from the same `$…$` and `$$…$$` the repository uses,
-so a formula that renders on GitHub renders here. The `mdmath` check in
-`tools/catalog.py` runs first and refuses `\operatorname`, which GitHub's
-sanitizer will not render.
+so a formula that renders on GitHub renders here. Every equation keeps its TeX
+source on the wrapper, so selecting one and copying puts `$…$` or `$$…$$` on the
+clipboard instead of SVG glyphs, even when the selection mixes prose and math.
+The `mdmath` check in `tools/catalog.py` runs first and refuses
+`\operatorname`, which GitHub's sanitizer will not render.
 
 ## Assets
 

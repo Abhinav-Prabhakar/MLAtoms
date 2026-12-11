@@ -40,7 +40,7 @@
 <meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og/13-training/quantization.png">
 <meta name="twitter:image:alt" content="Quantisation · MLAtoms">
 <script type="application/ld+json">{"@type": "TechArticle", "headline": "Quantisation", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/13-training/quantization.html", "description": "Fewer bits, mostly without losing accuracy. Quantisation replaces a float by an integer code and a scale. That is the whole idea, and everything hard about\u2026", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "MLAtoms", "url": "https://abhinav-prabhakar.github.io/MLAtoms/"}, "author": {"@type": "Person", "name": "Abhinav Prabhakar"}, "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
-<link rel="stylesheet" href="../assets/style.css?v=7400b86a">
+<link rel="stylesheet" href="../assets/style.css?v=36f2390e">
 <script>
   (function () {
     var d = document.documentElement, c = "system";
@@ -222,46 +222,55 @@ when they say &quot;int8&quot; or &quot;int4&quot; inference.</p>
 <h2 id="derivation">Derivation <a class="header-anchor" href="#derivation">#</a></h2>
 <h3 id="codes-and-scales">Codes and scales <a class="header-anchor" href="#codes-and-scales">#</a></h3>
 <p>A uniform quantiser maps a weight to an integer and back:</p>
-<div class="math block">
+<div class="math block" data-tex="\hat w=s\left(\mathrm{clip}\!\left(\mathrm{round}\!\left(\frac{w}{s}\right)+z,
+0,L\right)-z\right),\qquad L=2^b-1,
+\qquad (1)">
 \[\hat w=s\left(\mathrm{clip}\!\left(\mathrm{round}\!\left(\frac{w}{s}\right)+z,
 0,L\right)-z\right),\qquad L=2^b-1,
 \qquad (1)\]
 </div>
-<p>with bit width <span class="math inline">\(b\)</span>, step <span class="math inline">\(s\)</span> and integer zero point <span class="math inline">\(z\)</span>. Symmetric
-quantisation sets <span class="math inline">\(z=0\)</span> and uses one sign-magnitude grid:</p>
-<div class="math block">
+<p>with bit width <span class="math inline" data-tex="b">\(b\)</span>, step <span class="math inline" data-tex="s">\(s\)</span> and integer zero point <span class="math inline" data-tex="z">\(z\)</span>. Symmetric
+quantisation sets <span class="math inline" data-tex="z=0">\(z=0\)</span> and uses one sign-magnitude grid:</p>
+<div class="math block" data-tex="s=\frac{\max|w|}{2^{b-1}-1},\qquad |w-\hat w|\le \frac{s}{2}.
+\qquad (2)">
 \[s=\frac{\max|w|}{2^{b-1}-1},\qquad |w-\hat w|\le \frac{s}{2}.
 \qquad (2)\]
 </div>
-<p>Asymmetric quantisation spends the full <span class="math inline">\(2^b\)</span> codes on the observed range:</p>
-<div class="math block">
+<p>Asymmetric quantisation spends the full <span class="math inline" data-tex="2^b">\(2^b\)</span> codes on the observed range:</p>
+<div class="math block" data-tex="s=\frac{\max w-\min w}{2^b-1},\qquad
+z=\mathrm{round}\!\left(-\frac{\min w}{s}\right).
+\qquad (3)">
 \[s=\frac{\max w-\min w}{2^b-1},\qquad
 z=\mathrm{round}\!\left(-\frac{\min w}{s}\right).
 \qquad (3)\]
 </div>
 <p>Symmetric is cheaper (no zero point, and the multiply is a single integer
 instruction) and is what most weight-only kernels use. Asymmetric wins when the
-range is one-sided: the demo's values in <span class="math inline">\([0,2]\)</span> have an rmse of 0.071 with a
+range is one-sided: the demo's values in <span class="math inline" data-tex="[0,2]">\([0,2]\)</span> have an rmse of 0.071 with a
 symmetric grid and 0.033 with an asymmetric one, because half the symmetric
 codes describe negative numbers that never occur.</p>
 <h3 id="granularity">Granularity <a class="header-anchor" href="#granularity">#</a></h3>
 <p>One scale per row, and one per group of columns inside a row:</p>
-<div class="math block">
+<div class="math block" data-tex="s_i=\frac{\max_j|W_{ij}|}{2^{b-1}-1},\qquad
+s_{i,g}=\frac{\max_{j\in g}|W_{ij}|}{2^{b-1}-1}.
+\qquad (4)">
 \[s_i=\frac{\max_j|W_{ij}|}{2^{b-1}-1},\qquad
 s_{i,g}=\frac{\max_{j\in g}|W_{ij}|}{2^{b-1}-1}.
 \qquad (4)\]
 </div>
-<p>Under round-to-nearest the error in a block of step <span class="math inline">\(s\)</span> is roughly uniform on
-<span class="math inline">\([-s/2,s/2]\)</span>, so</p>
-<div class="math block">
+<p>Under round-to-nearest the error in a block of step <span class="math inline" data-tex="s">\(s\)</span> is roughly uniform on
+<span class="math inline" data-tex="[-s/2,s/2]">\([-s/2,s/2]\)</span>, so</p>
+<div class="math block" data-tex="\mathbb E\!\left[(w-\hat w)^2\right]\approx\frac{s^2}{12},
+\qquad (5)">
 \[\mathbb E\!\left[(w-\hat w)^2\right]\approx\frac{s^2}{12},
 \qquad (5)\]
 </div>
 <p>which is the entire argument for finer granularity: the error is quadratic in
 the block's range. The demo makes the spread explicit with rows scaled from
-<span class="math inline">\(10^{-2}\)</span> to <span class="math inline">\(10^{2}\)</span>: per-tensor rmse 2.927, per-channel 1.629, per-group
+<span class="math inline" data-tex="10^{-2}">\(10^{-2}\)</span> to <span class="math inline" data-tex="10^{2}">\(10^{2}\)</span>: per-tensor rmse 2.927, per-channel 1.629, per-group
 1.147. The cost is the scales themselves, stored in fp16:</p>
-<div class="math block">
+<div class="math block" data-tex="B=\frac{nb}{8}+2N_s,
+\qquad (6)">
 \[B=\frac{nb}{8}+2N_s,
 \qquad (6)\]
 </div>
@@ -271,13 +280,15 @@ reports 448 bytes against 2144, or 4.8×, because the biases and the per-matrix
 scales are not compressed.</p>
 <h3 id="bits-and-bytes">Bits and bytes <a class="header-anchor" href="#bits-and-bytes">#</a></h3>
 <p>The same error formula explains the bit-width sweep. Halving the number of
-levels doubles <span class="math inline">\(s\)</span> and quadruples the error, and the demo tracks it exactly:
+levels doubles <span class="math inline" data-tex="s">\(s\)</span> and quadruples the error, and the demo tracks it exactly:
 rmse 0.0065 at 8 bits, 0.0282 at 6, 0.1227 at 4, 0.2587 at 3, 0.7984 at 2,
 while the bytes fall from 266 to 74. Accuracy is a coarse instrument here; loss
 and output error are the sensitive ones.</p>
 <h3 id="post-training-quantisation-with-clipping">Post-training quantisation with clipping <a class="header-anchor" href="#post-training-quantisation-with-clipping">#</a></h3>
 <p>Percentile clipping picks a threshold below the maximum and saturates the tail:</p>
-<div class="math block">
+<div class="math block" data-tex="\tau_p=\mathrm{percentile}(|w|,p),\qquad
+\hat w=\mathrm{quantise}\big(\mathrm{clip}(w,-\tau_p,\tau_p)\big).
+\qquad (7)">
 \[\tau_p=\mathrm{percentile}(|w|,p),\qquad
 \hat w=\mathrm{quantise}\big(\mathrm{clip}(w,-\tau_p,\tau_p)\big).
 \qquad (7)\]
@@ -289,7 +300,11 @@ improves from 0.053 to 0.052 — a small effect at 4 bits, a large one at 3.</p>
 <h3 id="qat-and-the-straight-through-estimator">QAT and the straight-through estimator <a class="header-anchor" href="#qat-and-the-straight-through-estimator">#</a></h3>
 <p>Rounding has zero derivative almost everywhere, so training through it needs a
 surrogate:</p>
-<div class="math block">
+<div class="math block" data-tex="\frac{\partial L}{\partial w}
+=\frac{\partial L}{\partial\hat w}\cdot
+\frac{\partial\hat w}{\partial w}
+\approx\frac{\partial L}{\partial\hat w}.
+\qquad (8)">
 \[\frac{\partial L}{\partial w}
 =\frac{\partial L}{\partial\hat w}\cdot
 \frac{\partial\hat w}{\partial w}
@@ -300,7 +315,9 @@ surrogate:</p>
 pretends the quantiser was the identity. The demo keeps the fp32 weights as the
 latent parameters and updates them with gradients evaluated at the quantised
 copy:</p>
-<div class="math block">
+<div class="math block" data-tex="w\leftarrow w-\eta\,\nabla_{\hat w}L,\qquad
+\hat w=\mathrm{quantise}(w).
+\qquad (9)">
 \[w\leftarrow w-\eta\,\nabla_{\hat w}L,\qquad
 \hat w=\mathrm{quantise}(w).
 \qquad (9)\]
@@ -309,16 +326,21 @@ copy:</p>
 actually sees, which is why it wins the 2-bit loss table: 0.113 against 0.148.</p>
 <h3 id="gptq-choose-the-rounding-not-just-the-grid">GPTQ: choose the rounding, not just the grid <a class="header-anchor" href="#gptq-choose-the-rounding-not-just-the-grid">#</a></h3>
 <p>GPTQ treats quantisation as a layer-wise reconstruction problem. With
-calibration inputs <span class="math inline">\(X\)</span> and a weight matrix <span class="math inline">\(W\)</span> stored as (output, input),</p>
-<div class="math block">
+calibration inputs <span class="math inline" data-tex="X">\(X\)</span> and a weight matrix <span class="math inline" data-tex="W">\(W\)</span> stored as (output, input),</p>
+<div class="math block" data-tex="\min_{\hat W}\;\lVert XW^{\top}-X\hat W^{\top}\rVert_F^2
+=\min_{\hat W}\;\mathrm{tr}\!\left((W-\hat W)H(W-\hat W)^{\top}\right),
+\qquad (10)">
 \[\min_{\hat W}\;\lVert XW^{\top}-X\hat W^{\top}\rVert_F^2
 =\min_{\hat W}\;\mathrm{tr}\!\left((W-\hat W)H(W-\hat W)^{\top}\right),
 \qquad (10)\]
 </div>
-<p>where <span class="math inline">\(H=X^{\top}X\)</span> is the input Hessian. Quantising one output row at a time,
-the optimal update after committing element <span class="math inline">\(i\)</span> follows from the inverse
+<p>where <span class="math inline" data-tex="H=X^{\top}X">\(H=X^{\top}X\)</span> is the input Hessian. Quantising one output row at a time,
+the optimal update after committing element <span class="math inline" data-tex="i">\(i\)</span> follows from the inverse
 Hessian:</p>
-<div class="math block">
+<div class="math block" data-tex="\hat w_i=\mathrm{quantise}(w_i),\qquad
+w_j\leftarrow w_j-\frac{w_i-\hat w_i}{[H^{-1}]_{ii}}\,[H^{-1}]_{ij},
+\quad j&gt;i.
+\qquad (11)">
 \[\hat w_i=\mathrm{quantise}(w_i),\qquad
 w_j\leftarrow w_j-\frac{w_i-\hat w_i}{[H^{-1}]_{ii}}\,[H^{-1}]_{ij},
 \quad j>i.
@@ -334,20 +356,23 @@ dimension, which is why GPTQ is slower to apply than plain rounding.</p>
 <p>AWQ observes that a few input channels have much larger activations than the
 rest, and that quantisation error in those channels matters more. It scales
 each input channel before rounding and divides the scale back out afterwards:</p>
-<div class="math block">
+<div class="math block" data-tex="\hat W=\mathrm{quantise}(W\,\mathrm{diag}(s))\,\mathrm{diag}(s)^{-1},\qquad
+s_j=\left(\mathbb E|X_j|\right)^{\alpha}.
+\qquad (12)">
 \[\hat W=\mathrm{quantise}(W\,\mathrm{diag}(s))\,\mathrm{diag}(s)^{-1},\qquad
 s_j=\left(\mathbb E|X_j|\right)^{\alpha}.
 \qquad (12)\]
 </div>
 <p>The scale is normalised so its geometric mean is one, which keeps the overall
-dynamic range fixed. Setting <span class="math inline">\(s_j>1\)</span> for a large-activation channel divides its
-effective step by <span class="math inline">\(s_j\)</span>, buying resolution exactly where the error is
-multiplied by a large <span class="math inline">\(x_j\)</span>. On the demo's inputs spanning four orders of
+dynamic range fixed. Setting <span class="math inline" data-tex="s_j&gt;1">\(s_j>1\)</span> for a large-activation channel divides its
+effective step by <span class="math inline" data-tex="s_j">\(s_j\)</span>, buying resolution exactly where the error is
+multiplied by a large <span class="math inline" data-tex="x_j">\(x_j\)</span>. On the demo's inputs spanning four orders of
 magnitude, plain 4-bit groups leave 5.52 output error and AWQ leaves 3.47.</p>
 <h3 id="activations-are-the-other-operand">Activations are the other operand <a class="header-anchor" href="#activations-are-the-other-operand">#</a></h3>
 <p><code>int8</code> and <code>int4</code> quantise the activations as well, per tensor and dynamically
 per batch:</p>
-<div class="math block">
+<div class="math block" data-tex="a=\mathrm{quantise}(x),\qquad \hat y=f(a;\hat W).
+\qquad (13)">
 \[a=\mathrm{quantise}(x),\qquad \hat y=f(a;\hat W).
 \qquad (13)\]
 </div>
@@ -469,17 +494,17 @@ again to the hidden layer, so the network sees the same grid at every matmul:</p
     <span class="n">logits</span> <span class="o">=</span> <span class="n">hidden</span> <span class="o">@</span> <span class="n">weights</span><span class="p">[</span><span class="s2">"W2"</span><span class="p">]</span><span class="o">.</span><span class="n">T</span> <span class="o">+</span> <span class="n">weights</span><span class="p">[</span><span class="s2">"b2"</span><span class="p">]</span>
 </code></pre>
 <h2 id="complexity">Complexity <a class="header-anchor" href="#complexity">#</a></h2>
-<p>For a matrix with <span class="math inline">\(n\)</span> entries, <span class="math inline">\(d\)</span> input channels and <span class="math inline">\(c\)</span> output channels:</p>
+<p>For a matrix with <span class="math inline" data-tex="n">\(n\)</span> entries, <span class="math inline" data-tex="d">\(d\)</span> input channels and <span class="math inline" data-tex="c">\(c\)</span> output channels:</p>
 <ul>
 <li><strong>Uniform quantisation:</strong> one pass to find the block ranges, one to round —
-<span class="math inline">\(O(n)\)</span>, and the same again to dequantise. Every scheme in the first four rows
+<span class="math inline" data-tex="O(n)">\(O(n)\)</span>, and the same again to dequantise. Every scheme in the first four rows
 of the table is linear.</li>
-<li><strong>GPTQ:</strong> the Hessian costs <span class="math inline">\(O(cd^2)\)</span> to form, its inverse <span class="math inline">\(O(d^3)\)</span>, and the
-sequential loop <span class="math inline">\(O(cd^2)\)</span>. For a 4096×4096 layer that is tens of billions of
+<li><strong>GPTQ:</strong> the Hessian costs <span class="math inline" data-tex="O(cd^2)">\(O(cd^2)\)</span> to form, its inverse <span class="math inline" data-tex="O(d^3)">\(O(d^3)\)</span>, and the
+sequential loop <span class="math inline" data-tex="O(cd^2)">\(O(cd^2)\)</span>. For a 4096×4096 layer that is tens of billions of
 operations against 16.8 million weights — a calibration cost paid once per
 layer, not per token.</li>
-<li><strong>AWQ:</strong> one pass over the calibration activations plus the quantiser, <span class="math inline">\(O(n)\)</span>.
-The scale search over <span class="math inline">\(\alpha\)</span> adds a small constant factor.</li>
+<li><strong>AWQ:</strong> one pass over the calibration activations plus the quantiser, <span class="math inline" data-tex="O(n)">\(O(n)\)</span>.
+The scale search over <span class="math inline" data-tex="\alpha">\(\alpha\)</span> adds a small constant factor.</li>
 <li><strong>QAT:</strong> two forward passes' worth of work per step (one for the loss, one
 implicit in the quantise/dequantise) and an unchanged backward pass. The
 cost is training time, not inference time.</li>
@@ -491,7 +516,7 @@ kernel turns 4.8× fewer bytes into real speedup; a dequantise-then-matmul
 loop can be slower than fp32.</li>
 </ul>
 <h2 id="failure-modes">Failure modes <a class="header-anchor" href="#failure-modes">#</a></h2>
-<p><strong>One outlier sets the per-tensor scale.</strong> A single large weight makes <span class="math inline">\(s\)</span> large
+<p><strong>One outlier sets the per-tensor scale.</strong> A single large weight makes <span class="math inline" data-tex="s">\(s\)</span> large
 and every other weight coarse. That is the strongest reason to move to
 per-channel or per-group, and the demo's row-scaled matrix shows the gap
 (2.93 against 1.15).</p>
@@ -505,7 +530,7 @@ against a sample of inputs. A calibration set that does not resemble
 deployment turns the Hessian and the activation scales into noise. The demo
 uses the training split for both training and calibration, which is convenient
 and not a recommendation.</p>
-<p><strong>GPTQ's inverse needs damping.</strong> <span class="math inline">\(X^{\top}X\)</span> is singular whenever the
+<p><strong>GPTQ's inverse needs damping.</strong> <span class="math inline" data-tex="X^{\top}X">\(X^{\top}X\)</span> is singular whenever the
 calibration set has fewer examples than input channels, and nearly singular
 when features are correlated. Too little damping makes the compensation
 explode; too much turns it back into plain rounding. The demo's correlated
@@ -601,9 +626,9 @@ parameter.</li>
     <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/13-training/quantization.md">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../llms.txt">llms.txt</a><a href="../index.html">Home</a></nav>
   </div>
 </footer>
-<script src="../assets/site.js?v=7400b86a" defer></script>
-<script src="../assets/search.js?v=7400b86a" defer></script>
-<script src="../assets/nav.js?v=7400b86a" defer></script>
-<script src="../assets/reading.js?v=7400b86a" defer></script>
+<script src="../assets/site.js?v=36f2390e" defer></script>
+<script src="../assets/search.js?v=36f2390e" defer></script>
+<script src="../assets/nav.js?v=36f2390e" defer></script>
+<script src="../assets/reading.js?v=36f2390e" defer></script>
 </body>
 </html>

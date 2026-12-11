@@ -40,7 +40,7 @@
 <meta name="twitter:image" content="https://abhinav-prabhakar.github.io/MLAtoms/assets/og/14-generative/vq_vae.png">
 <meta name="twitter:image:alt" content="VQ-VAE · MLAtoms">
 <script type="application/ld+json">{"@type": "TechArticle", "headline": "VQ-VAE", "@context": "https://schema.org", "url": "https://abhinav-prabhakar.github.io/MLAtoms/14-generative/vq_vae.html", "description": "Discrete codebooks, straight-through gradients, codebook collapse. A VAE puts a continuous Gaussian behind every input. VQ-VAE puts a dictionary there\u2026", "inLanguage": "en", "isPartOf": {"@type": "WebSite", "name": "MLAtoms", "url": "https://abhinav-prabhakar.github.io/MLAtoms/"}, "author": {"@type": "Person", "name": "Abhinav Prabhakar"}, "license": "https://github.com/Abhinav-Prabhakar/MLAtoms/blob/main/LICENSE"}</script>
-<link rel="stylesheet" href="../assets/style.css?v=7400b86a">
+<link rel="stylesheet" href="../assets/style.css?v=36f2390e">
 <script>
   (function () {
     var d = document.documentElement, c = "system";
@@ -114,21 +114,21 @@
 <main id="main" class="shell">
 <div class="layout"><div><div class="prose"><p class="page-meta"><a href="index.html">14 · Generative models</a><span class="page-meta__sep">/</span><span class="pill pill--t2">tier 2</span><span class="page-meta__sep">/</span><span>6 variants</span><span class="page-meta__sep">/</span><a href="vq_vae.py.html">source</a><span class="page-meta__sep">/</span><button class="page-meta__action" type="button" data-copy-markdown="vq_vae.md" aria-label="Copy Markdown" title="Copy this atom as Markdown">Copy Markdown</button></p><h1>VQ-VAE — a codebook instead of a Gaussian</h1>
 <p>A VAE puts a continuous Gaussian behind every input. VQ-VAE puts a <em>dictionary</em>
-there instead: the encoder's output is snapped to the nearest of <span class="math inline">\(K\)</span> learned
+there instead: the encoder's output is snapped to the nearest of <span class="math inline" data-tex="K">\(K\)</span> learned
 vectors, and only that vector reaches the decoder. The latent is an integer.</p>
 <p>That one change buys three things a Gaussian VAE cannot offer. The posterior
 can be a point mass, so the decoder never averages two explanations into a blur.
-The latent costs <span class="math inline">\(\log_2 K\)</span> bits instead of a float vector. And an integer is a
+The latent costs <span class="math inline" data-tex="\log_2 K">\(\log_2 K\)</span> bits instead of a float vector. And an integer is a
 token, so a second model — a transformer, a PixelCNN — can learn the
 distribution over tokens and generate by sampling them.</p>
 <p>The price is a derivative that does not exist. Nearest-neighbour is piecewise
-constant, so <span class="math inline">\(\partial z_q/\partial z_e = 0\)</span> almost everywhere and the encoder
+constant, so <span class="math inline" data-tex="\partial z_q/\partial z_e = 0">\(\partial z_q/\partial z_e = 0\)</span> almost everywhere and the encoder
 receives no gradient at all. Every variant below is an answer to that one
 problem, and every failure below is a consequence of it.</p>
 <h2 id="intuition">Intuition <a class="header-anchor" href="#intuition">#</a></h2>
 <p>Consider the eight blobs this chapter keeps returning to. The trouble with a
 Gaussian latent is not that the posterior is unimodal but that the <em>prior</em> is:
-<span class="math inline">\(\mathcal{N}(0, I)\)</span> puts density everywhere on the plane, including in the gaps
+<span class="math inline" data-tex="\mathcal{N}(0, I)">\(\mathcal{N}(0, I)\)</span> puts density everywhere on the plane, including in the gaps
 between blobs. The model must explain that density somehow, and the cheapest
 explanation a smooth decoder can offer is to put mass between the modes. The
 standard normal also pulls the aggregate posterior toward a single blob, so the
@@ -143,27 +143,27 @@ those points only.</p>
    continuous, ordered          discrete, no neighbours
    decoder must hedge           decoder commits to a cell
 </code></pre>
-<p>The dictionary is tiny: <span class="math inline">\(K\)</span> vectors of dimension <span class="math inline">\(D\)</span> describe the whole latent
-space, here <span class="math inline">\(16\times 8 = 128\)</span> numbers. Compare that with the 4866 parameters of
+<p>The dictionary is tiny: <span class="math inline" data-tex="K">\(K\)</span> vectors of dimension <span class="math inline" data-tex="D">\(D\)</span> describe the whole latent
+space, here <span class="math inline" data-tex="16\times 8 = 128">\(16\times 8 = 128\)</span> numbers. Compare that with the 4866 parameters of
 the decoder next to it. The model does not store the data in the codebook; it
 stores the <em>vocabulary</em> the decoder speaks, and the decoder stores the meaning.</p>
 <p>The awkward part is training. Write the forward pass as</p>
 <pre class="highlight"><code>   x ──► encoder ──► z_e ──► argmin_j ‖z_e - e_j‖ ──► e_k ──► decoder ──► x̂
 </code></pre>
-<p>and ask what <span class="math inline">\(\partial \hat{x}/\partial z_e\)</span> is. The argmin returns an index.
-Perturb <span class="math inline">\(z_e\)</span> by a hair and the index does not change, so the derivative is
+<p>and ask what <span class="math inline" data-tex="\partial \hat{x}/\partial z_e">\(\partial \hat{x}/\partial z_e\)</span> is. The argmin returns an index.
+Perturb <span class="math inline" data-tex="z_e">\(z_e\)</span> by a hair and the index does not change, so the derivative is
 exactly zero; perturb it enough to cross a boundary and the output jumps. The
 map has no usable derivative anywhere, which is why the encoder would never
 train by ordinary backpropagation.</p>
 <p>VQ-VAE's answer is to lie about the derivative in a controlled way and to fix up
 the lie with two extra loss terms. The reconstruction gradient is copied from
-<span class="math inline">\(z_q\)</span> to <span class="math inline">\(z_e\)</span> as if the quantiser were the identity (the <em>straight-through</em>
+<span class="math inline" data-tex="z_q">\(z_q\)</span> to <span class="math inline" data-tex="z_e">\(z_e\)</span> as if the quantiser were the identity (the <em>straight-through</em>
 estimator). The codebook is moved toward the encoder's outputs by a second term,
 and the encoder is pulled toward the codebook by a third. The three terms
 together are the whole algorithm.</p>
 <h2 id="variants">Variants <a class="header-anchor" href="#variants">#</a></h2>
 <p><strong><code>vq_vae</code></strong> — the original. One codebook of 16 vectors in 8 dimensions, trained
-with Adam on the codebook loss, <span class="math inline">\(\beta = 0.25\)</span>, straight-through gradients. This
+with Adam on the codebook loss, <span class="math inline" data-tex="\beta = 0.25">\(\beta = 0.25\)</span>, straight-through gradients. This
 is the paper's recipe with the paper's hyperparameters, and on this data it is
 the weakest model in the table: 0.0225 reconstruction error, 2.3 times the floor,
 with only 12 of its 16 codes carrying any mass.</p>
@@ -181,59 +181,67 @@ directly toward the mean of the vectors that chose it. It reaches 0.0118 with 11
 of 16 codes alive, and — the interesting part — its entries sit 0.059 of a latent
 norm from the mean of their own cell, against 0.388 for the gradient-trained
 <code>vq_vae</code>.</p>
-<p><strong><code>commitment_loss</code></strong> — the same architecture with <span class="math inline">\(\beta = 4\)</span> instead of
-<span class="math inline">\(0.25\)</span>. One number, and the best reconstruction in the discrete half of the
+<p><strong><code>commitment_loss</code></strong> — the same architecture with <span class="math inline" data-tex="\beta = 4">\(\beta = 4\)</span> instead of
+<span class="math inline" data-tex="0.25">\(0.25\)</span>. One number, and the best reconstruction in the discrete half of the
 table: 0.0079, below the data's own variance, because the decoder has learned to
 denoise. It is also the variant whose codebook actually converges, for a reason
-the derivation makes precise: <span class="math inline">\(\beta\)</span> is the coefficient on the term that stops
+the derivation makes precise: <span class="math inline" data-tex="\beta">\(\beta\)</span> is the coefficient on the term that stops
 the encoder from running away from the codes.</p>
 <p><strong><code>straight_through</code></strong> — replaces the identity surrogate with the exact gradient
 of a temperature-relaxed quantiser, evaluated at the hard assignment. No lie:
-the relaxed map <span class="math inline">\(z_q = \sum_k w_k(z)e_k\)</span> is differentiable, and its Jacobian turns
-out to be a covariance matrix. Here <span class="math inline">\(\tau = 1\)</span> relative to the codebook's own
-spread, and the relaxed gradient has cosine <span class="math inline">\(+0.53\)</span> with the straight-through
+the relaxed map <span class="math inline" data-tex="z_q = \sum_k w_k(z)e_k">\(z_q = \sum_k w_k(z)e_k\)</span> is differentiable, and its Jacobian turns
+out to be a covariance matrix. Here <span class="math inline" data-tex="\tau = 1">\(\tau = 1\)</span> relative to the codebook's own
+spread, and the relaxed gradient has cosine <span class="math inline" data-tex="+0.53">\(+0.53\)</span> with the straight-through
 one — same direction on average, very different per coordinate.</p>
 <p><strong><code>residual_vq</code></strong> — two codebooks, the second quantising the first one's
-residual. The vocabulary becomes <span class="math inline">\(K^2 = 256\)</span> nominal pairs, the latent becomes a
+residual. The vocabulary becomes <span class="math inline" data-tex="K^2 = 256">\(K^2 = 256\)</span> nominal pairs, the latent becomes a
 sum of two codes, and the error falls to 0.0026, 3.7 times below the floor. This
 is the construction behind SoundStream, EnCodec and DAC: a stack of codebooks,
 each fixing what the previous one missed, traded off against bitrate.</p>
 <h2 id="derivation">Derivation <a class="header-anchor" href="#derivation">#</a></h2>
 <h3 id="the-three-terms">The three terms <a class="header-anchor" href="#the-three-terms">#</a></h3>
-<p>Let <span class="math inline">\(z_e(x)\)</span> be the encoder output and <span class="math inline">\(e_1,\dots,e_K\)</span> the codebook. The
+<p>Let <span class="math inline" data-tex="z_e(x)">\(z_e(x)\)</span> be the encoder output and <span class="math inline" data-tex="e_1,\dots,e_K">\(e_1,\dots,e_K\)</span> the codebook. The
 quantiser is a hard nearest-neighbour lookup:</p>
-<div class="math block">
+<div class="math block" data-tex="z_q(x) = e_k, \qquad k = \arg\min_j \lVert z_e(x) - e_j \rVert^2 .
+\qquad (1)">
 \[z_q(x) = e_k, \qquad k = \arg\min_j \lVert z_e(x) - e_j \rVert^2 .
 \qquad (1)\]
 </div>
 <p>The objective has three pieces, and the placement of the stop-gradient operator
-<span class="math inline">\(\mathrm{sg}\)</span> is the whole design:</p>
-<div class="math block">
+<span class="math inline" data-tex="\mathrm{sg}">\(\mathrm{sg}\)</span> is the whole design:</p>
+<div class="math block" data-tex="\mathcal{L} = \log p(x \mid z_q(x))
+ + \lVert \mathrm{sg}[z_e(x)] - e \rVert^2
+ + \beta \lVert z_e(x) - \mathrm{sg}[e] \rVert^2 .
+\qquad (2)">
 \[\mathcal{L} = \log p(x \mid z_q(x))
  + \lVert \mathrm{sg}[z_e(x)] - e \rVert^2
  + \beta \lVert z_e(x) - \mathrm{sg}[e] \rVert^2 .
 \qquad (2)\]
 </div>
 <p>The first term trains the encoder and decoder through the surrogate derivative.
-The second trains only the codebook: <span class="math inline">\(\mathrm{sg}\)</span> freezes <span class="math inline">\(z_e\)</span>, so
-<span class="math inline">\(\nabla_{e}\mathcal{L} = 2(e - z_e)\)</span>. The third trains only the encoder:
-<span class="math inline">\(\mathrm{sg}\)</span> freezes <span class="math inline">\(e\)</span>, so the gradient reaches <span class="math inline">\(z_e\)</span> and stops. Read the
+The second trains only the codebook: <span class="math inline" data-tex="\mathrm{sg}">\(\mathrm{sg}\)</span> freezes <span class="math inline" data-tex="z_e">\(z_e\)</span>, so
+<span class="math inline" data-tex="\nabla_{e}\mathcal{L} = 2(e - z_e)">\(\nabla_{e}\mathcal{L} = 2(e - z_e)\)</span>. The third trains only the encoder:
+<span class="math inline" data-tex="\mathrm{sg}">\(\mathrm{sg}\)</span> freezes <span class="math inline" data-tex="e">\(e\)</span>, so the gradient reaches <span class="math inline" data-tex="z_e">\(z_e\)</span> and stops. Read the
 second and third terms as a leash: the codebook chases the encoder, the encoder
 is held near the codebook, and the two meet in the middle.</p>
 <p>The reconstruction term is a fixed-variance Gaussian,
-<span class="math inline">\(\log p(x\mid z_q) = -\lVert x - \hat{x}\rVert^2/(2\sigma^2) + \mathrm{const}\)</span>,
-with <span class="math inline">\(\sigma\)</span> set to the data's own spread rather than learned. That is why the
-demo's <code>/floor</code> column is the reconstruction error divided by <span class="math inline">\(2\sigma^2\)</span>: a
+<span class="math inline" data-tex="\log p(x\mid z_q) = -\lVert x - \hat{x}\rVert^2/(2\sigma^2) + \mathrm{const}">\(\log p(x\mid z_q) = -\lVert x - \hat{x}\rVert^2/(2\sigma^2) + \mathrm{const}\)</span>,
+with <span class="math inline" data-tex="\sigma">\(\sigma\)</span> set to the data's own spread rather than learned. That is why the
+demo's <code>/floor</code> column is the reconstruction error divided by <span class="math inline" data-tex="2\sigma^2">\(2\sigma^2\)</span>: a
 perfect model scores 1.0, and the number is the excess negative log-likelihood up
 to a constant every row shares.</p>
 <h3 id="why-the-codebook-term-is-k-means">Why the codebook term is k-means <a class="header-anchor" href="#why-the-codebook-term-is-k-means">#</a></h3>
 <p>Sum the second term over a batch and drop the stop-gradient, which does not
 affect the minimiser:</p>
-<div class="math block">
+<div class="math block" data-tex="\sum_i \lVert z_{e,i} - e_{k_i} \rVert^2 .">
 \[\sum_i \lVert z_{e,i} - e_{k_i} \rVert^2 .\]
 </div>
-<p>Differentiate with respect to one entry <span class="math inline">\(e_j\)</span> and set to zero:</p>
-<div class="math block">
+<p>Differentiate with respect to one entry <span class="math inline" data-tex="e_j">\(e_j\)</span> and set to zero:</p>
+<div class="math block" data-tex="\frac{\partial}{\partial e_j} \sum_i \lVert z_{e,i} - e_{k_i} \rVert^2
+ = -2 \sum_{i \,:\, k_i = j} (z_{e,i} - e_j) = 0
+\;\Rightarrow\;
+e_j = \frac{1}{n_j} \sum_{i \,:\, k_i = j} z_{e,i} .
+\qquad (3)">
 \[\frac{\partial}{\partial e_j} \sum_i \lVert z_{e,i} - e_{k_i} \rVert^2
  = -2 \sum_{i \,:\, k_i = j} (z_{e,i} - e_j) = 0
 \;\Rightarrow\;
@@ -245,10 +253,11 @@ latent half of VQ-VAE is running k-means on the encoder's outputs, jointly with
 representation learning — the encoder reshapes the point cloud and k-means tiles
 it. The demo checks the fixed point directly: a converged code sits 0.038 to
 0.059 of a latent norm from the mean of its own cell, while <code>vq_vae</code> at
-<span class="math inline">\(\beta = 0.25\)</span> sits 0.388 away because its encoder never stops moving.</p>
-<p>This also explains the collapse. If no point chooses <span class="math inline">\(e_j\)</span>, then <span class="math inline">\(n_j = 0\)</span>, the
+<span class="math inline" data-tex="\beta = 0.25">\(\beta = 0.25\)</span> sits 0.388 away because its encoder never stops moving.</p>
+<p>This also explains the collapse. If no point chooses <span class="math inline" data-tex="e_j">\(e_j\)</span>, then <span class="math inline" data-tex="n_j = 0">\(n_j = 0\)</span>, the
 sum in (3) is empty, and</p>
-<div class="math block">
+<div class="math block" data-tex="n_j = 0 \;\Rightarrow\; \nabla_{e_j}\mathcal{L} = 0 ,
+\qquad (4)">
 \[n_j = 0 \;\Rightarrow\; \nabla_{e_j}\mathcal{L} = 0 ,
 \qquad (4)\]
 </div>
@@ -257,28 +266,35 @@ state, not a slow drift. Fixing it needs an intervention — a re-seed or an EMA
 that carries a prior count — not more training.</p>
 <h3 id="the-straight-through-surrogate">The straight-through surrogate <a class="header-anchor" href="#the-straight-through-surrogate">#</a></h3>
 <p>The estimator is one line:</p>
-<div class="math block">
+<div class="math block" data-tex="\frac{\partial \mathcal{L}}{\partial z_e}
+ := \frac{\partial \mathcal{L}}{\partial z_q} .
+\qquad (5)">
 \[\frac{\partial \mathcal{L}}{\partial z_e}
  := \frac{\partial \mathcal{L}}{\partial z_q} .
 \qquad (5)\]
 </div>
-<p>Forward, <span class="math inline">\(z_q = e\)</span>; backward, pretend <span class="math inline">\(z_q = z_e\)</span>. It is biased, and the bias is
+<p>Forward, <span class="math inline" data-tex="z_q = e">\(z_q = e\)</span>; backward, pretend <span class="math inline" data-tex="z_q = z_e">\(z_q = z_e\)</span>. It is biased, and the bias is
 easy to state: it ignores the change in <em>which</em> code is selected. If a step
-moves <span class="math inline">\(z_e\)</span> across a Voronoi boundary, the true loss jumps and the surrogate
+moves <span class="math inline" data-tex="z_e">\(z_e\)</span> across a Voronoi boundary, the true loss jumps and the surrogate
 does not see it. In practice the direction is right often enough to train, which
 is why a one-line lie has survived nearly a decade of production codecs.</p>
 <h3 id="the-relaxed-quantiser-and-its-covariance">The relaxed quantiser and its covariance <a class="header-anchor" href="#the-relaxed-quantiser-and-its-covariance">#</a></h3>
 <p>There is a smooth alternative. Replace the argmin with a softmax over negative
 squared distances,</p>
-<div class="math block">
+<div class="math block" data-tex="w_k(z) = \frac{\exp(-d_k(z)/\tau s)}{\sum_j \exp(-d_j(z)/\tau s)},
+\qquad d_k = \lVert z - e_k \rVert^2 ,
+\qquad (6)">
 \[w_k(z) = \frac{\exp(-d_k(z)/\tau s)}{\sum_j \exp(-d_j(z)/\tau s)},
 \qquad d_k = \lVert z - e_k \rVert^2 ,
 \qquad (6)\]
 </div>
-<p>and form <span class="math inline">\(z_q = \sum_k w_k e_k\)</span>. Write <span class="math inline">\(\bar{e}_w = \sum_k w_k e_k\)</span> for that
-same weighted mean. Differentiating <span class="math inline">\(w_k\)</span> with respect to <span class="math inline">\(z\)</span> gives
-<span class="math inline">\(\partial w_k/\partial z = (2/\tau s)\,w_k(e_k - \bar{e}_w)\)</span>, so</p>
-<div class="math block">
+<p>and form <span class="math inline" data-tex="z_q = \sum_k w_k e_k">\(z_q = \sum_k w_k e_k\)</span>. Write <span class="math inline" data-tex="\bar{e}_w = \sum_k w_k e_k">\(\bar{e}_w = \sum_k w_k e_k\)</span> for that
+same weighted mean. Differentiating <span class="math inline" data-tex="w_k">\(w_k\)</span> with respect to <span class="math inline" data-tex="z">\(z\)</span> gives
+<span class="math inline" data-tex="\partial w_k/\partial z = (2/\tau s)\,w_k(e_k - \bar{e}_w)">\(\partial w_k/\partial z = (2/\tau s)\,w_k(e_k - \bar{e}_w)\)</span>, so</p>
+<div class="math block" data-tex="\frac{\partial z_q}{\partial z}
+ = \frac{2}{\tau s} \sum_k w_k (e_k - \bar{e}_w)(e_k - \bar{e}_w)^\top
+ = \frac{2}{\tau s}\,\mathrm{Cov}_w(e),
+\qquad (7)">
 \[\frac{\partial z_q}{\partial z}
  = \frac{2}{\tau s} \sum_k w_k (e_k - \bar{e}_w)(e_k - \bar{e}_w)^\top
  = \frac{2}{\tau s}\,\mathrm{Cov}_w(e),
@@ -286,43 +302,53 @@ same weighted mean. Differentiating <span class="math inline">\(w_k\)</span> wit
 </div>
 <p>the weighted covariance of the codes under the soft assignment. The Jacobian is
 symmetric and positive semidefinite, and the chain rule gives</p>
-<div class="math block">
+<div class="math block" data-tex="\frac{\partial \mathcal{L}}{\partial z}
+ = \frac{2}{\tau s}\,\mathrm{Cov}_w(e)\,
+   \frac{\partial \mathcal{L}}{\partial z_q} .
+\qquad (8)">
 \[\frac{\partial \mathcal{L}}{\partial z}
  = \frac{2}{\tau s}\,\mathrm{Cov}_w(e)\,
    \frac{\partial \mathcal{L}}{\partial z_q} .
 \qquad (8)\]
 </div>
-<p>Two consequences follow immediately. As <span class="math inline">\(\tau \to 0\)</span> the weights become one-hot,
-<span class="math inline">\(\mathrm{Cov}_w(e) \to 0\)</span>, and the gradient vanishes <em>exponentially</em> while the
-prefactor <span class="math inline">\(1/\tau\)</span> grows only polynomially — the relaxed gradient is not a
-low-temperature limit of anything useful. And the scale <span class="math inline">\(s\)</span> is the codebook's
-own spread, so <span class="math inline">\(\tau\)</span> is dimensionless: the same <span class="math inline">\(\tau\)</span> means the same
+<p>Two consequences follow immediately. As <span class="math inline" data-tex="\tau \to 0">\(\tau \to 0\)</span> the weights become one-hot,
+<span class="math inline" data-tex="\mathrm{Cov}_w(e) \to 0">\(\mathrm{Cov}_w(e) \to 0\)</span>, and the gradient vanishes <em>exponentially</em> while the
+prefactor <span class="math inline" data-tex="1/\tau">\(1/\tau\)</span> grows only polynomially — the relaxed gradient is not a
+low-temperature limit of anything useful. And the scale <span class="math inline" data-tex="s">\(s\)</span> is the codebook's
+own spread, so <span class="math inline" data-tex="\tau">\(\tau\)</span> is dimensionless: the same <span class="math inline" data-tex="\tau">\(\tau\)</span> means the same
 relaxation whether the latent norm is 1 or 20.</p>
 <p>The file computes (8) without ever forming the matrix, because only the product
-with <span class="math inline">\(\partial \mathcal{L}/\partial z_q\)</span> is needed:</p>
-<div class="math block">
+with <span class="math inline" data-tex="\partial \mathcal{L}/\partial z_q">\(\partial \mathcal{L}/\partial z_q\)</span> is needed:</p>
+<div class="math block" data-tex="\frac{\partial \mathcal{L}}{\partial z}
+ = \frac{2}{\tau s}\Bigl[\sum_k w_k (e_k \cdot g)\, e_k
+   - (\bar{e}_w \cdot g)\,\bar{e}_w\Bigr],
+\qquad g = \frac{\partial \mathcal{L}}{\partial z_q} .
+\qquad (9)">
 \[\frac{\partial \mathcal{L}}{\partial z}
  = \frac{2}{\tau s}\Bigl[\sum_k w_k (e_k \cdot g)\, e_k
    - (\bar{e}_w \cdot g)\,\bar{e}_w\Bigr],
 \qquad g = \frac{\partial \mathcal{L}}{\partial z_q} .
 \qquad (9)\]
 </div>
-<p>The demo checks this against central differences to <span class="math inline">\(5\times 10^{-9}\)</span>, and
+<p>The demo checks this against central differences to <span class="math inline" data-tex="5\times 10^{-9}">\(5\times 10^{-9}\)</span>, and
 builds the covariance matrix of (7) and checks it against a finite-difference
-Jacobian to <span class="math inline">\(4.8\times 10^{-10}\)</span>.</p>
+Jacobian to <span class="math inline" data-tex="4.8\times 10^{-10}">\(4.8\times 10^{-10}\)</span>.</p>
 <h3 id="exponential-moving-average">Exponential moving average <a class="header-anchor" href="#exponential-moving-average">#</a></h3>
 <p>The VQ-VAE-2 codebook update keeps two running sums per entry, a count and a
 vector sum, and divides:</p>
-<div class="math block">
+<div class="math block" data-tex="N_j \leftarrow \gamma N_j + (1-\gamma) n_j, \qquad
+m_j \leftarrow \gamma m_j + (1-\gamma) \sum_{i \in j} z_i, \qquad
+e_j \leftarrow \frac{m_j}{N_j} .
+\qquad (10)">
 \[N_j \leftarrow \gamma N_j + (1-\gamma) n_j, \qquad
 m_j \leftarrow \gamma m_j + (1-\gamma) \sum_{i \in j} z_i, \qquad
 e_j \leftarrow \frac{m_j}{N_j} .
 \qquad (10)\]
 </div>
-<p>In the limit <span class="math inline">\(\gamma \to 0\)</span> this is the batch mean; at <span class="math inline">\(\gamma = 0.99\)</span> it is an
-exponential average of batch means with effective window <span class="math inline">\(1/(1-\gamma) = 100\)</span>
+<p>In the limit <span class="math inline" data-tex="\gamma \to 0">\(\gamma \to 0\)</span> this is the batch mean; at <span class="math inline" data-tex="\gamma = 0.99">\(\gamma = 0.99\)</span> it is an
+exponential average of batch means with effective window <span class="math inline" data-tex="1/(1-\gamma) = 100">\(1/(1-\gamma) = 100\)</span>
 steps. Dividing by the decayed count rather than a constant is what makes it a
-mean instead of a scaled sum. The paper also adds a small constant to <span class="math inline">\(N_j\)</span>
+mean instead of a scaled sum. The paper also adds a small constant to <span class="math inline" data-tex="N_j">\(N_j\)</span>
 before the division, so an entry with very few assignments is not divided by
 nearly zero and flung across the latent space by one unlucky batch.</p>
 <p>The point is that (10) has (3) as its fixed point, so it solves the same problem
@@ -332,7 +358,10 @@ The measured gap is 0.059 of a latent norm, the third tightest in the table.</p>
 <p>One codebook has a ceiling: the error left over after quantisation is bounded
 below by the cell radius, and 16 codes in 8 dimensions cannot tile the encoder's
 output finely. Residual VQ spends a second codebook on that leftover:</p>
-<div class="math block">
+<div class="math block" data-tex="r_0 = z_e, \qquad
+r_l = r_{l-1} - e_{l,k_l}(r_{l-1}), \qquad
+z_q = \sum_{l=1}^{L} e_{l,k_l} .
+\qquad (11)">
 \[r_0 = z_e, \qquad
 r_l = r_{l-1} - e_{l,k_l}(r_{l-1}), \qquad
 z_q = \sum_{l=1}^{L} e_{l,k_l} .
@@ -342,18 +371,21 @@ z_q = \sum_{l=1}^{L} e_{l,k_l} .
 greedy and the reconstruction error is the residual left after the last one. The
 demo's two levels take the error from 0.0098 to 0.0026, a factor of 3.7; more
 levels keep helping until the residual is pure noise. The cost is a vocabulary
-that is nominally <span class="math inline">\(K^L\)</span> — and actually much smaller, because only the pairs the
+that is nominally <span class="math inline" data-tex="K^L">\(K^L\)</span> — and actually much smaller, because only the pairs the
 data visits are reachable.</p>
 <h3 id="the-elbo-reading">The ELBO reading <a class="header-anchor" href="#the-elbo-reading">#</a></h3>
 <p>It is worth seeing why no KL term appears in (2). Take the posterior to be a
-point mass on the chosen code and the prior to be uniform over <span class="math inline">\(K\)</span> codes. Then</p>
-<div class="math block">
+point mass on the chosen code and the prior to be uniform over <span class="math inline" data-tex="K">\(K\)</span> codes. Then</p>
+<div class="math block" data-tex="\log p(x) \ge \mathbb{E}_{q}[\log p(x \mid z)]
+ - \mathrm{KL}(q \Vert p)
+ = \mathbb{E}_{q}[\log p(x\mid z)] - \log K ,
+\qquad (12)">
 \[\log p(x) \ge \mathbb{E}_{q}[\log p(x \mid z)]
  - \mathrm{KL}(q \Vert p)
  = \mathbb{E}_{q}[\log p(x\mid z)] - \log K ,
 \qquad (12)\]
 </div>
-<p>and <span class="math inline">\(\log K\)</span> is the same for every input, so it contributes no gradient. VQ-VAE
+<p>and <span class="math inline" data-tex="\log K">\(\log K\)</span> is the same for every input, so it contributes no gradient. VQ-VAE
 is a VAE with a degenerate posterior and a uniform prior, and the whole
 interesting part of the ELBO has moved into the reconstruction term. Posteriors
 cannot collapse toward the prior here, because the KL <em>is</em> the prior's entropy
@@ -444,7 +476,7 @@ is 16.0 for a perfectly uniform codebook. <code>to cell</code> is the distance f
 code to the mean of the vectors that chose it, divided by the mean latent norm —
 the direct measure of whether (3) has been reached. <code>q. err</code> is the squared
 quantisation error divided by the latent energy.</p>
-<p>Three things stand out. The paper's <span class="math inline">\(\beta = 0.25\)</span> is the <em>worst</em> setting here,
+<p>Three things stand out. The paper's <span class="math inline" data-tex="\beta = 0.25">\(\beta = 0.25\)</span> is the <em>worst</em> setting here,
 not a good default: it leaves the encoder free to inflate the latent until the
 codebook cannot follow, and both <code>to cell</code> and <code>q. err</code> are an order of magnitude
 worse than everything else. Coverage and convergence are not the same axis —
@@ -470,9 +502,9 @@ an empirical histogram is no longer a plausible prior.</p>
             <span class="n">picks</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">k</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">zq</span><span class="p">,</span> <span class="n">picks</span>
 </code></pre>
-<p><code>resid[:, None, :] - self.E[level][None]</code> is the <span class="math inline">\((n, K, D)\)</span> table of
+<p><code>resid[:, None, :] - self.E[level][None]</code> is the <span class="math inline" data-tex="(n, K, D)">\((n, K, D)\)</span> table of
 differences, and the
-sum over the last axis turns it into <span class="math inline">\((n, K)\)</span> distances. One level is a lookup;
+sum over the last axis turns it into <span class="math inline" data-tex="(n, K)">\((n, K)\)</span> distances. One level is a lookup;
 more levels repeat the lookup on the leftover, which is (11) in four lines. The
 same loop is written out twice more — in <code>reconstruct</code> (with a stopping level)
 and in <code>distances</code> — because each needs a different output, and a shared helper
@@ -486,9 +518,9 @@ would return a tuple nobody fully uses.</p>
         <span class="k">return</span> <span class="p">(</span><span class="mf">2.0</span> <span class="o">/</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">tau</span> <span class="o">*</span> <span class="n">scale</span><span class="p">))</span> <span class="o">*</span> <span class="p">(</span>
             <span class="n">proj</span> <span class="o">@</span> <span class="bp">self</span><span class="o">.</span><span class="n">E</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="n">proj</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="o">*</span> <span class="n">bar</span><span class="p">)</span>
 </code></pre>
-<p><code>proj</code> is <span class="math inline">\(w_k (e_k \cdot g)\)</span> for every <span class="math inline">\(k\)</span> and every row, so <code>proj @ E</code> is the
+<p><code>proj</code> is <span class="math inline" data-tex="w_k (e_k \cdot g)">\(w_k (e_k \cdot g)\)</span> for every <span class="math inline" data-tex="k">\(k\)</span> and every row, so <code>proj @ E</code> is the
 first sum in (9) and <code>proj.sum(axis=1, keepdims=True) * bar</code> is
-<span class="math inline">\((\bar{e}_w\cdot g)\bar{e}_w\)</span>. The <code>1e-9</code> keeps the scale finite when the
+<span class="math inline" data-tex="(\bar{e}_w\cdot g)\bar{e}_w">\((\bar{e}_w\cdot g)\bar{e}_w\)</span>. The <code>1e-9</code> keeps the scale finite when the
 codebook has not spread yet, which happens on step 0.</p>
 <p>The scale is recomputed rather than cached because the codebook moves every
 step, and the value that matters is the one at the point where the gradient is
@@ -507,10 +539,10 @@ and backward passes cannot drift apart.</p>
     <span class="k">return</span> <span class="n">w</span> <span class="o">/</span> <span class="n">w</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdims</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span> <span class="n">d2</span>
 </code></pre>
 <p>Subtracting the row minimum before the exponential guarantees that the largest
-weight is <span class="math inline">\(e^0 = 1\)</span>, so the denominator can never be zero and the division is
+weight is <span class="math inline" data-tex="e^0 = 1">\(e^0 = 1\)</span>, so the denominator can never be zero and the division is
 always defined. It leaves the ratio unchanged and makes the result independent
 of where the encoder puts the origin. It does <em>not</em> protect the other weights:
-when the spread of distances dwarfs <span class="math inline">\(\tau s\)</span> they underflow to zero and the
+when the spread of distances dwarfs <span class="math inline" data-tex="\tau s">\(\tau s\)</span> they underflow to zero and the
 softmax becomes exactly one-hot, which is the failure described further down.</p>
 <h3 id="the-training-step">The training step <a class="header-anchor" href="#the-training-step">#</a></h3>
 <pre class="highlight"><code>        <span class="k">for</span> <span class="n">step</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">train_steps</span><span class="p">):</span>
@@ -537,14 +569,14 @@ softmax becomes exactly one-hot, which is the failure described further down.</p
                 <span class="n">resid</span> <span class="o">=</span> <span class="n">resid</span> <span class="o">-</span> <span class="n">eq</span>
 </code></pre>
 <p>Read the three gradient streams separately. <code>dq</code> is
-<span class="math inline">\(\partial \mathcal{L}/\partial z_q\)</span> from the decoder; under straight-through it
+<span class="math inline" data-tex="\partial \mathcal{L}/\partial z_q">\(\partial \mathcal{L}/\partial z_q\)</span> from the decoder; under straight-through it
 <em>is</em> the encoder's gradient, which is <code>dq.copy()</code>. <code>g_E</code> is the codebook's
 gradient, scattered with <code>np.add.at</code> because several rows can choose the same
 code and a plain fancy-index assignment would keep only the last. <code>g_ze</code> then
 gathers one commitment gradient per level.</p>
 <p>That last part deserves a note for the residual model. The decoder sees
-<span class="math inline">\(z_q = \sum_l e_{l,k_l}\)</span> and hands back one gradient with respect to the sum.
-Since <span class="math inline">\(\partial z_q/\partial r_l = 1\)</span> for every level's residual, a single
+<span class="math inline" data-tex="z_q = \sum_l e_{l,k_l}">\(z_q = \sum_l e_{l,k_l}\)</span> and hands back one gradient with respect to the sum.
+Since <span class="math inline" data-tex="\partial z_q/\partial r_l = 1">\(\partial z_q/\partial r_l = 1\)</span> for every level's residual, a single
 <code>g_ze = dq</code> is already correct at every level; the loop adds only the commitment
 gradients, one per level. For one level the loop does one iteration and the code
 is the textbook version.</p>
@@ -569,9 +601,9 @@ error is invisible in the loss — the codebook just learns a biased mean.</p>
                 <span class="n">counts</span><span class="p">[</span><span class="n">level</span><span class="p">][</span><span class="n">j</span><span class="p">]</span> <span class="o">=</span> <span class="n">nk</span>
             <span class="n">resid</span> <span class="o">=</span> <span class="n">resid</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">E</span><span class="p">[</span><span class="n">level</span><span class="p">][</span><span class="n">k</span><span class="p">]</span>
 </code></pre>
-<p>This is (10) verbatim, with <code>counts</code> playing <span class="math inline">\(N_j\)</span> and <code>tot</code> playing <span class="math inline">\(m_j\)</span>. The
-<code>continue</code> on <code>nj == 0</code> is not an optimisation: with <span class="math inline">\(n_j = 0\)</span> the numerator is
-<span class="math inline">\(\gamma m_j\)</span> and the denominator <span class="math inline">\(\gamma N_j\)</span>, so the entry would be unchanged
+<p>This is (10) verbatim, with <code>counts</code> playing <span class="math inline" data-tex="N_j">\(N_j\)</span> and <code>tot</code> playing <span class="math inline" data-tex="m_j">\(m_j\)</span>. The
+<code>continue</code> on <code>nj == 0</code> is not an optimisation: with <span class="math inline" data-tex="n_j = 0">\(n_j = 0\)</span> the numerator is
+<span class="math inline" data-tex="\gamma m_j">\(\gamma m_j\)</span> and the denominator <span class="math inline" data-tex="\gamma N_j">\(\gamma N_j\)</span>, so the entry would be unchanged
 anyway, but the early exit makes the equality explicit.</p>
 <p>A vectorised version would group by <code>k</code> with <code>np.bincount</code> and a matrix product.
 It is faster and it is easier to get subtly wrong, because the decayed count has
@@ -624,7 +656,7 @@ codebook.</p>
 </code></pre>
 <p>Sampling needs a prior over codes, and this one is the empirical histogram of the
 training set — a lookup table, not a model. <code>_joint</code> packs the levels as digits,
-<span class="math inline">\(k_1 K^{L-1} + \cdots + k_L\)</span>, so decoding walks the levels from the last to the
+<span class="math inline" data-tex="k_1 K^{L-1} + \cdots + k_L">\(k_1 K^{L-1} + \cdots + k_L\)</span>, so decoding walks the levels from the last to the
 first with <code>% K</code> and <code>// K</code>. <code>reversed</code> is doing real work: the levels are stored
 most-significant first, and iterating forward would assign each code to the wrong
 slot and still produce eight plausible blobs, which is exactly the kind of bug
@@ -654,20 +686,20 @@ best tiling of the representation it is given; where the encoder is still
 moving, no codebook can be optimal for a target that runs away, and the ratio
 stays near 4. The remaining error lives in the representation, not the tiling.</p>
 <h2 id="complexity">Complexity <a class="header-anchor" href="#complexity">#</a></h2>
-<p>Per point, the encoder and decoder cost <span class="math inline">\(O(dH + H^2)\)</span> each, with <span class="math inline">\(d = 2\)</span> the data
-dimension, <span class="math inline">\(D = 8\)</span> the latent and <span class="math inline">\(H = 64\)</span> the width. The quantiser costs
-<span class="math inline">\(O(KDL)\)</span> for <span class="math inline">\(L\)</span> levels, which is 128 multiply-adds at these sizes and 33k at
-image scale (<span class="math inline">\(K = 512\)</span>, <span class="math inline">\(D = 64\)</span>, <span class="math inline">\(L = 1\)</span>). One training step is
-<span class="math inline">\(O(B(KDL + dH + H^2))\)</span> with <span class="math inline">\(B = 256\)</span>.</p>
+<p>Per point, the encoder and decoder cost <span class="math inline" data-tex="O(dH + H^2)">\(O(dH + H^2)\)</span> each, with <span class="math inline" data-tex="d = 2">\(d = 2\)</span> the data
+dimension, <span class="math inline" data-tex="D = 8">\(D = 8\)</span> the latent and <span class="math inline" data-tex="H = 64">\(H = 64\)</span> the width. The quantiser costs
+<span class="math inline" data-tex="O(KDL)">\(O(KDL)\)</span> for <span class="math inline" data-tex="L">\(L\)</span> levels, which is 128 multiply-adds at these sizes and 33k at
+image scale (<span class="math inline" data-tex="K = 512">\(K = 512\)</span>, <span class="math inline" data-tex="D = 64">\(D = 64\)</span>, <span class="math inline" data-tex="L = 1">\(L = 1\)</span>). One training step is
+<span class="math inline" data-tex="O(B(KDL + dH + H^2))">\(O(B(KDL + dH + H^2))\)</span> with <span class="math inline" data-tex="B = 256">\(B = 256\)</span>.</p>
 <p>The demo trains eleven models — six variants and five commitment settings — for
 3000 steps each, so about 8.4 million point-steps through the encoder and
 decoder. At the codebook sizes used here the lookup is under 3% of the
 arithmetic; the networks dominate, which is the opposite of the situation at
 image resolution.</p>
-<p>Memory is the codebook's <span class="math inline">\(O(KDL)\)</span> floats plus the two networks: 9866 parameters
+<p>Memory is the codebook's <span class="math inline" data-tex="O(KDL)">\(O(KDL)\)</span> floats plus the two networks: 9866 parameters
 in total, of which the codebook is 128. Sampling stores the histogram, which is
 dense and therefore
-<span class="math inline">\(O(K^L)\)</span>: fine at <span class="math inline">\(16^2 = 256\)</span>, impossible at <span class="math inline">\(512^4 = 6.9\times 10^{10}\)</span>. That
+<span class="math inline" data-tex="O(K^L)">\(O(K^L)\)</span>: fine at <span class="math inline" data-tex="16^2 = 256">\(16^2 = 256\)</span>, impossible at <span class="math inline" data-tex="512^4 = 6.9\times 10^{10}">\(512^4 = 6.9\times 10^{10}\)</span>. That
 dense histogram is the atom's one genuinely non-scalable choice, and every
 production system replaces it with an autoregressive or masked prior.</p>
 <p>Comparison against the Gaussian VAE is a wash on arithmetic and a real win on
@@ -677,55 +709,55 @@ network. That ratio is the reason discrete latents won.</p>
 <p><strong>Codebook collapse.</strong> The headline failure, and the one the demo exists to show.
 <code>vq_vae</code> leaves 4 of 16 codes unassigned; by (4) those codes have exactly zero
 gradient and cannot recover. Re-seeding recovers all 16 in 48 interventions.
-EMA recovers only 11, and the reason is structural: with <span class="math inline">\(n_j = 0\)</span> the update
+EMA recovers only 11, and the reason is structural: with <span class="math inline" data-tex="n_j = 0">\(n_j = 0\)</span> the update
 in (10) is a no-op, so a dead entry stays exactly where it is and stays
 unwanted forever. EMA buys convergence for the entries that live, not coverage
 for the ones that do not. Neither fix is free: re-seeding takes coverage from 12
 to 16 but the error only falls from 2.29 to 1.07 floors, and
 <code>commitment_loss</code> beats both with 14 codes. Coverage is a necessary condition
 for a good codebook, not a sufficient one.</p>
-<p><strong>A commitment weight tuned for images.</strong> <span class="math inline">\(\beta = 0.25\)</span> is the original paper's
+<p><strong>A commitment weight tuned for images.</strong> <span class="math inline" data-tex="\beta = 0.25">\(\beta = 0.25\)</span> is the original paper's
 value, and on this data it is the worst of the five settings tried. The sweep is
-unambiguous: <span class="math inline">\(\beta = 0\)</span> lets the latent norm reach <span class="math inline">\(9.5\times10^4\)</span> and the error
+unambiguous: <span class="math inline" data-tex="\beta = 0">\(\beta = 0\)</span> lets the latent norm reach <span class="math inline" data-tex="9.5\times10^4">\(9.5\times10^4\)</span> and the error
 sit at 10 floors, because the encoder is free to expand and the codebook can
-never catch up; <span class="math inline">\(\beta = 0.25\)</span> still leaves the quantisation error at 30% of the
-latent energy; <span class="math inline">\(\beta = 4\)</span> reaches 0.80 floors with a latent norm of 2.65. The
-paper's <span class="math inline">\(\beta\)</span> was chosen for 256×256 images with 64-dimensional latents and a
+never catch up; <span class="math inline" data-tex="\beta = 0.25">\(\beta = 0.25\)</span> still leaves the quantisation error at 30% of the
+latent energy; <span class="math inline" data-tex="\beta = 4">\(\beta = 4\)</span> reaches 0.80 floors with a latent norm of 2.65. The
+paper's <span class="math inline" data-tex="\beta">\(\beta\)</span> was chosen for 256×256 images with 64-dimensional latents and a
 much larger decoder, where the encoder cannot easily inflate the latent; this
 data is two-dimensional with an eight-dimensional latent, and the same constant
 does not transfer. The number is a prior, not a law.</p>
-<p><strong>Pushing <span class="math inline">\(\beta\)</span> too far.</strong> At <span class="math inline">\(\beta = 64\)</span> the error is 0.0072, marginally the
+<p><strong>Pushing <span class="math inline" data-tex="\beta">\(\beta\)</span> too far.</strong> At <span class="math inline" data-tex="\beta = 64">\(\beta = 64\)</span> the error is 0.0072, marginally the
 best, but the latent norm has fallen to 1.11 — close to the data's own radius of
 0.8. The encoder has stopped expanding, so 16 codes must cover a ball about the
 size of the data cloud and the decoder is doing the work of separating the modes
 from a 4-bit index. The model is close to a plain 16-way vector quantiser with
 the representation learning removed. The limit is instructive: as
-<span class="math inline">\(\beta \to \infty\)</span> the encoder maps every input to one point, all codes chase
+<span class="math inline" data-tex="\beta \to \infty">\(\beta \to \infty\)</span> the encoder maps every input to one point, all codes chase
 that point, and the codebook collapses to a single entry.</p>
 <p><strong>An absolute temperature.</strong> The first version of the soft quantiser used
-<span class="math inline">\(\tau = 0.05\)</span> as a raw squared distance. With the encoder placing the latent at
+<span class="math inline" data-tex="\tau = 0.05">\(\tau = 0.05\)</span> as a raw squared distance. With the encoder placing the latent at
 norm 8, squared distances ran to a hundred or so, and after subtracting the row
 minimum every other weight underflowed to zero: the softmax was <em>exactly</em>
-one-hot, so <span class="math inline">\(\mathrm{Cov}_w = 0\)</span> and by (7) the encoder gradient was exactly
+one-hot, so <span class="math inline" data-tex="\mathrm{Cov}_w = 0">\(\mathrm{Cov}_w = 0\)</span> and by (7) the encoder gradient was exactly
 zero. Training ran, the loss fell, and the encoder never moved — 0.40 error, 2 of
-8 modes covered, worse than doing nothing. Normalising <span class="math inline">\(\tau\)</span> by the codebook's
+8 modes covered, worse than doing nothing. Normalising <span class="math inline" data-tex="\tau">\(\tau\)</span> by the codebook's
 own spread fixed it in one line and made the parameter dimensionless.</p>
 <p><strong>A temperature that trains is not a temperature that helps.</strong> Sweeping the
-normalised <span class="math inline">\(\tau\)</span> from 0.02 to 3 gives final errors between 0.0077 and 0.0388
+normalised <span class="math inline" data-tex="\tau">\(\tau\)</span> from 0.02 to 3 gives final errors between 0.0077 and 0.0388
 with no monotone trend; at one seed each most of that spread is noise, and Adam
 divides out the gradient's <em>scale</em>, so the only fatal setting is a gradient that
-is exactly zero. What <span class="math inline">\(\tau\)</span> changes is the direction — large <span class="math inline">\(\tau\)</span> mixes
-neighbouring codes into <span class="math inline">\(z_q\)</span>, small <span class="math inline">\(\tau\)</span> approaches the hard lookup. The
-measured cosine at <span class="math inline">\(\tau = 1\)</span> is <span class="math inline">\(+0.53\)</span>: the relaxed and straight-through
+is exactly zero. What <span class="math inline" data-tex="\tau">\(\tau\)</span> changes is the direction — large <span class="math inline" data-tex="\tau">\(\tau\)</span> mixes
+neighbouring codes into <span class="math inline" data-tex="z_q">\(z_q\)</span>, small <span class="math inline" data-tex="\tau">\(\tau\)</span> approaches the hard lookup. The
+measured cosine at <span class="math inline" data-tex="\tau = 1">\(\tau = 1\)</span> is <span class="math inline" data-tex="+0.53">\(+0.53\)</span>: the relaxed and straight-through
 surrogates agree on the average direction and disagree coordinate by coordinate.
 Neither is the true derivative, and the loss curve cannot tell you which one to
 use — only samples can.</p>
 <p><strong>A vocabulary that is nominally larger than it is.</strong> <code>residual_vq</code> reports
 69 of 256 pairs reachable. Any model trained on the nominal vocabulary would
-spend <span class="math inline">\(1 - 69/256 = 73\%\)</span> of its probability on pairs the encoder never produces,
+spend <span class="math inline" data-tex="1 - 69/256 = 73\%">\(1 - 69/256 = 73\%\)</span> of its probability on pairs the encoder never produces,
 and sampling from it would decode codes the decoder never saw. In production this
 is handled by learning the prior on the <em>observed</em> codes — the entropy coding in
-SoundStream is built on exactly this — but it is worth knowing that &quot;<span class="math inline">\(K^L\)</span> codes&quot;
+SoundStream is built on exactly this — but it is worth knowing that &quot;<span class="math inline" data-tex="K^L">\(K^L\)</span> codes&quot;
 is an upper bound on capacity, not a description of it.</p>
 <p><strong>Reconstruction error below the data floor is not a bug.</strong> <code>commitment_loss</code>
 scores 0.80 floors and the reconstruction's mean distance to a mode centre
@@ -736,10 +768,10 @@ the two are indistinguishable by MSE alone. The floor of exactly 1.0 for a
 centre-emitting decoder is why the demo prints the ratio rather than the raw
 number: 1.0 is the target, not 0.</p>
 <p><strong>Confusing quantisation error with reconstruction error.</strong> They are different
-quantities and they move in opposite directions as <span class="math inline">\(\beta\)</span> grows. <code>q. err</code> is how
+quantities and they move in opposite directions as <span class="math inline" data-tex="\beta">\(\beta\)</span> grows. <code>q. err</code> is how
 far the latent sits from its code, 0.033 for <code>commitment_loss</code>; the mse is how
-far the output sits from the data, 0.0079. A model with a large <span class="math inline">\(\beta\)</span> can have
-a tiny quantisation error and a poor decoder, and one with a small <span class="math inline">\(\beta\)</span> can
+far the output sits from the data, 0.0079. A model with a large <span class="math inline" data-tex="\beta">\(\beta\)</span> can have
+a tiny quantisation error and a poor decoder, and one with a small <span class="math inline" data-tex="\beta">\(\beta\)</span> can
 have the reverse. The demo keeps the two columns apart because the most common
 debugging mistake in this family is to watch the codebook loss fall and conclude
 that the model is learning.</p>
@@ -817,9 +849,9 @@ rather than a reconstruction one.</li>
     <nav aria-label="Footer"><a href="https://github.com/Abhinav-Prabhakar/MLAtoms/edit/main/14-generative/vq_vae.md">Edit this page</a><a href="../docs/index.html">Docs</a><a href="../llms.txt">llms.txt</a><a href="../index.html">Home</a></nav>
   </div>
 </footer>
-<script src="../assets/site.js?v=7400b86a" defer></script>
-<script src="../assets/search.js?v=7400b86a" defer></script>
-<script src="../assets/nav.js?v=7400b86a" defer></script>
-<script src="../assets/reading.js?v=7400b86a" defer></script>
+<script src="../assets/site.js?v=36f2390e" defer></script>
+<script src="../assets/search.js?v=36f2390e" defer></script>
+<script src="../assets/nav.js?v=36f2390e" defer></script>
+<script src="../assets/reading.js?v=36f2390e" defer></script>
 </body>
 </html>

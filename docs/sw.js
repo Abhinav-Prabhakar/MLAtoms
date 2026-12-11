@@ -14,7 +14,7 @@
  * the precached shell lives in its own cache and is never pruned.
  */
 
-const VERSION = "7400b86a";
+const VERSION = "36f2390e";
 
 const CACHE_PREFIX = "mlatoms-";
 const SHELL_CACHE = `${CACHE_PREFIX}shell-${VERSION}`;

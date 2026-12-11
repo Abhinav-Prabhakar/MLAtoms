@@ -239,6 +239,88 @@
     });
   }
 
+  /* ---------------------------------------------------------- math tex -- */
+
+  // MathJax paints equations as SVG, so a plain selection would copy glyphs
+  // or hidden MathML. Every wrapper carries its source in `data-tex`; when a
+  // copy touches one, rebuild the selection with `$…$` / `$$…$$` in its place.
+
+  const mathBlocks =
+    /^(ADDRESS|ARTICLE|ASIDE|BLOCKQUOTE|DD|DIV|DL|DT|FIGCAPTION|FIGURE|FOOTER|H[1-6]|HEADER|HR|LI|MAIN|NAV|OL|P|PRE|SECTION|TABLE|TBODY|TD|TFOOT|TH|THEAD|TR|UL)$/;
+
+  function mathAround(node) {
+    const el = node && (node.nodeType === 1 ? node : node.parentElement);
+    return el && el.closest ? el.closest(".math[data-tex]") : null;
+  }
+
+  function texFor(node) {
+    const tex = node.getAttribute("data-tex") || "";
+    return node.tagName === "DIV" ? `\n\n$$\n${tex}\n$$\n\n` : `$${tex}$`;
+  }
+
+  function textOfFragment(fragment) {
+    const parts = [];
+    const walk = (node) => {
+      if (node.nodeType === Node.TEXT_NODE) {
+        parts.push(node.nodeValue);
+        return;
+      }
+      if (node.nodeType !== Node.ELEMENT_NODE) return;
+      if (node.matches(".math[data-tex]")) {
+        parts.push(texFor(node));
+        return;
+      }
+      if (node.matches("a.header-anchor, .mathlabel, .copy-btn")) return;
+      if (node.tagName === "BR") {
+        parts.push("\n");
+        return;
+      }
+      const block = mathBlocks.test(node.tagName);
+      if (block) parts.push("\n");
+      node.childNodes.forEach(walk);
+      if (block) parts.push("\n");
+    };
+    fragment.childNodes.forEach(walk);
+    return parts
+      .join("")
+      .replace(/[ \t]+\n/g, "\n")
+      .replace(/\n{3,}/g, "\n\n")
+      .trim();
+  }
+
+  function initMathCopy() {
+    if (!document.querySelector(".math[data-tex]")) return;
+
+    document.addEventListener("copy", (event) => {
+      const selection = document.getSelection();
+      if (!selection || !selection.rangeCount || selection.isCollapsed) return;
+      const data = event.clipboardData;
+      if (!data) return;
+
+      const range = selection.getRangeAt(0);
+      const startMath = mathAround(range.startContainer);
+      const endMath = mathAround(range.endContainer);
+      if (!startMath && !endMath) {
+        let touches = false;
+        document.querySelectorAll(".math[data-tex]").forEach((node) => {
+          if (!touches && range.intersectsNode(node)) touches = true;
+        });
+        if (!touches) return;
+      }
+
+      // A selection that starts or ends inside an equation still copies the
+      // whole equation: half a set of SVG paths has no useful TeX.
+      const whole = range.cloneRange();
+      if (startMath) whole.setStartBefore(startMath);
+      if (endMath) whole.setEndAfter(endMath);
+
+      const text = textOfFragment(whole.cloneContents());
+      if (!text) return;
+      data.setData("text/plain", text);
+      event.preventDefault();
+    });
+  }
+
   /* ----------------------------------------------------------- mermaid -- */
 
   const diagrams = [];
@@ -371,6 +453,7 @@
   /* ---------------------------------------------------------------- init -- */
 
   addCopyButtons();
+  initMathCopy();
   initToc();
   initTheme();
   initMermaid();
